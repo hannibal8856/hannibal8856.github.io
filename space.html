@@ -44,13 +44,14 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .stat .money { font-family: var(--f-num); color: var(--gold); font-size: 16px; }
 .bar { height: 7px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 4px; }
+.bar.mo i { background: linear-gradient(90deg, #ff7ab0, #ffd36a); }
 .bar.hull i { background: linear-gradient(90deg, #ff6a3d, #ffb13d); } .bar.sh i { background: linear-gradient(90deg, #2aa8ff, #3fe0ff); } .bar.cg i { background: linear-gradient(90deg, #9a7bff, #c3a8ff); }
 .sysName { font-weight: 900; font-size: 13px; color: var(--cyan); }
 .hud .grow { flex: 1; }
 #mini { width: 110px; height: 110px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
 .tools { display: grid; gap: 6px; pointer-events: auto; }
 .tb { width: 38px; height: 38px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); font-size: 17px; display: grid; place-items: center; }
-.missions { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 112px); display: grid; gap: 4px; pointer-events: none; max-width: 230px; }
+.missions { position: fixed; left: max(8px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 132px); display: grid; gap: 4px; pointer-events: none; max-width: 230px; }
 .missions div { background: var(--panel); border-left: 3px solid var(--gold); border-radius: 6px; padding: 3px 7px; font-size: 11.5px; line-height: 1.4; }
 .missions div b { color: var(--gold); }
 .act { position: fixed; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); display: grid; gap: 8px; justify-items: end; }
@@ -71,7 +72,13 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .dlg h2 .grow { flex: 1; }
 .dlg p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
 .money2 { font-family: var(--f-num); color: var(--gold); font-size: 15px; }
-.tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+@media (max-width: 560px) { .tabs { grid-template-columns: repeat(3, 1fr); } }
+.slotRow { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 7px 9px; }
+.slotRow .ic { font-size: 22px; text-align: center; }
+.slotRow.empty { border-style: dashed; color: var(--muted); }
+.slotRow.cont { opacity: .45; }
+.slotRow.cat-w { border-left: 4px solid #ff7a5a; } .slotRow.cat-s { border-left: 4px solid #5ab8ff; } .slotRow.cat-l { border-left: 4px solid #ff8fd0; }
 .tabs button { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 10px; padding: 8px 2px; font-weight: 900; font-size: 13.5px; }
 .tabs button[aria-selected="true"] { background: rgba(63,224,255,.2); border-color: var(--cyan); color: #fff; }
 .pane { display: grid; gap: 6px; max-height: 56dvh; overflow-y: auto; }
@@ -118,10 +125,11 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     <div class="row"><span>船體</span><span id="hHullT"></span></div><div class="bar hull"><i id="hHull"></i></div>
     <div class="row"><span>護盾</span><span id="hShT"></span></div><div class="bar sh"><i id="hSh"></i></div>
     <div class="row"><span>貨艙</span><span id="hCgT"></span></div><div class="bar cg"><i id="hCg"></i></div>
+    <div class="row"><span>士氣</span><span id="hMoT"></span></div><div class="bar mo"><i id="hMo"></i></div>
   </div>
   <div class="grow"></div>
   <canvas id="mini" width="220" height="220"></canvas>
-  <div class="tools"><button class="tb" id="mapBtn" type="button" aria-label="星圖">🗺</button><button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button><button class="tb" id="pauseBtn" type="button" aria-label="暫停">⏸</button></div>
+  <div class="tools"><button class="tb" id="mapBtn" type="button" aria-label="星圖">🗺</button><button class="tb" id="layoutBtn" type="button" aria-label="船艙">🔧</button><button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button><button class="tb" id="pauseBtn" type="button" aria-label="暫停">⏸</button></div>
 </div>
 <div class="missions" id="mList"></div>
 <div class="act"><button class="bigBtn" id="dockBtn" type="button" hidden>停靠</button></div>
@@ -152,10 +160,18 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   <div class="dlg">
     <h2><span id="stName">新港站</span><small id="stSys"></small><span class="grow"></span><span class="money2" id="stMoney"></span></h2>
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-t="market">市場</button><button type="button" role="tab" data-t="missions">任務</button><button type="button" role="tab" data-t="refit">改裝</button><button type="button" role="tab" data-t="yard">船廠</button><button type="button" role="tab" data-t="map">星圖</button>
+      <button type="button" role="tab" data-t="market">市場</button><button type="button" role="tab" data-t="missions">任務</button><button type="button" role="tab" data-t="refit">改裝</button><button type="button" role="tab" data-t="fit">裝備</button><button type="button" role="tab" data-t="yard">船廠</button><button type="button" role="tab" data-t="map">星圖</button>
     </div>
     <div class="pane" id="pane"></div>
     <div class="foot"><button class="ghost" id="repairBtn" type="button">修理</button><button class="go" id="undockBtn" type="button">出發</button></div>
+  </div>
+</div>
+
+<div class="screen" id="layoutScr" hidden>
+  <div class="dlg" style="width:min(900px,100%)">
+    <h2><span id="lyTitle">船艙</span><span class="grow"></span><button class="sb" id="lyClose" type="button">關閉</button></h2>
+    <canvas id="lyCv" style="width:100%;height:auto;border-radius:12px;background:#050a12;touch-action:manipulation"></canvas>
+    <div class="pane" id="lyPane" style="max-height:34dvh"></div>
   </div>
 </div>
 
@@ -223,6 +239,26 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     plant: { name: '樹人', icon: '🌿', home: 2, desc: '藤蔓和葉片長成的活體船，<b>船體會自己慢慢長回來</b>，挖礦快 50%、貨艙大 15%，但速度慢 10%。', mods: { hull: 1.15, shield: .85, speed: .9, turn: .9, mine: 1.5, dmg: .95, cargo: 1.15 }, cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a'] },
     orca: { name: '虎鯨', icon: '🐋', home: 4, desc: '鯨魚造型的生物船，<b>速度快 20%、轉向靈活</b>，<b>撞到海盜會造成大傷害</b>（聲波衝撞），但貨艙小 10%。', mods: { hull: 1.05, shield: .9, speed: 1.2, turn: 1.3, mine: .9, dmg: 1.05, cargo: .9 }, cols: ['#2a2e36', '#262a32', '#22262e', '#1e222a', '#1a1e26'] },
   };
+  // 裝備槽: 船越大槽越多 (所有裝備共用); 船員人數
+  const SLOTS = [3, 5, 7, 9, 12], CREW = [4, 8, 14, 22, 32];
+  // 裝備: size 佔幾格, min 最小船級, cost 基本價格 (會依船級加價), morale 士氣上限加成
+  const MODS = {
+    turret: { name: '砲塔', icon: '🔫', cat: 'w', size: 1, min: 0, cost: 900, desc: '多一座砲塔，一起自動射擊' },
+    missile: { name: '飛彈發射器', icon: '🚀', cat: 'w', size: 1, min: 1, cost: 2400, desc: '追蹤飛彈，傷害高、射程遠。每座裝 8 發，要在太空站補充' },
+    railgun: { name: '電磁炮', icon: '⚡', cat: 'w', size: 2, min: 2, cost: 9000, desc: '射程很遠、單發傷害很大，但射得慢。巡洋艦以上才裝得下' },
+    ecm: { name: 'ECM 干擾器', icon: '📡', cat: 's', size: 1, min: 1, cost: 2600, desc: '干擾海盜：砲擊變得不準，飛彈容易失去目標' },
+    ciws: { name: 'CIWS 近迫防禦', icon: '🎯', cat: 's', size: 1, min: 1, cost: 3000, desc: '自動打掉飛來的飛彈，也會攔下一部分砲彈' },
+    turbo: { name: '渦輪引擎', icon: '💨', cat: 's', size: 1, min: 0, cost: 1500, desc: '速度 +18%' },
+    shieldb: { name: '護盾增強器', icon: '🔷', cat: 's', size: 1, min: 0, cost: 1800, desc: '護盾 +30%、回充 +30%' },
+    cargo: { name: '擴充貨艙', icon: '📦', cat: 's', size: 1, min: 0, cost: 1000, desc: '貨艙 +35%' },
+    drill: { name: '採礦雷射組', icon: '⛏️', cat: 's', size: 1, min: 0, cost: 1100, desc: '挖礦速度 +50%' },
+    bar: { name: '酒吧', icon: '🍺', cat: 'l', size: 1, min: 0, cost: 1200, morale: 15, desc: '士氣上限 +15' },
+    spa: { name: '水療池', icon: '♨️', cat: 'l', size: 1, min: 1, cost: 2000, morale: 18, desc: '士氣上限 +18，士氣回升更快' },
+    pool: { name: '游泳池', icon: '🏊', cat: 'l', size: 2, min: 1, cost: 3200, morale: 28, desc: '士氣上限 +28' },
+    holo: { name: '全像甲板', icon: '🎮', cat: 'l', size: 2, min: 2, cost: 6000, morale: 35, desc: '士氣上限 +35' },
+  };
+  const modCost = (k, cls = S.cls) => Math.round(MODS[k].cost * (1 + cls * .25) / 10) * 10;
+  const modCount = (mods, k) => (mods || []).filter(x => x === k).length;
   // 海盜
   const PIR = [
     { name: '海盜快艇', size: 18, hull: 45, dmg: 5, rate: 1.3, speed: 290, range: 380, bounty: 140, col: '#c0503a' },
@@ -238,18 +274,34 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   let W = null;        // 目前星系的物件 (不存檔)
   function newSave(name, race) {
     const home = RACES[race].home;
-    return { v: 2, name, race, credits: 800, rep: 0, kills: 0, cls: 0, up: { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 }, cargo: {}, sys: home, x: 0, y: 300, hull: null, shield: null,
+    return { v: 3, name, race, credits: 800, rep: 0, kills: 0, cls: 0, up: { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 }, cargo: { food: 6, meds: 2 }, mods: [null, null, null], morale: 70, ammo: 0, sys: home, x: 0, y: 300, hull: null, shield: null,
       missions: [], offers: {}, bossDead: false, time: 0, won: false, prices: {}, lastStation: home, seed: Math.random() * 1e9 | 0 };
   }
+  const shipNameX = 0;
   const shipName = (k, race = S.race) => RACES[race].name + SHIPS[k].name;
   // 船的數值 = 船級基本值 × 種族倍率 × 改裝
-  const stOf = (k, race, u) => {
-    const b = SHIPS[k], rm = RACES[race].mods, m = q => 1 + .15 * u[q];
-    const shield = b.shield * rm.shield * m('shield');
-    return { ...b, col: RACES[race].cols[k], hull: Math.round(b.hull * rm.hull * m('armor')), shield: Math.round(shield), cargo: Math.round(b.cargo * rm.cargo * m('cargo')), dmg: b.dmg * rm.dmg * m('weapon'),
-      speed: b.speed * rm.speed * (1 + .08 * u.engine), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining), regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) };
+  const stOf = (k, race, u, mods = [], morale = 70) => {
+    const b = SHIPS[k], rm = RACES[race].mods, m = q => 1 + .15 * u[q], c = q => modCount(mods, q);
+    const shield = b.shield * rm.shield * m('shield') * (1 + .3 * c('shieldb'));
+    // 士氣係數: 士氣 0 → 0.8 倍, 100 → 1.2 倍 (射速、挖礦、護盾回充)
+    const mf = .8 + .4 * clamp(morale, 0, 100) / 100;
+    const cargo0 = b.cargo * rm.cargo * m('cargo');
+    return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * rm.hull * m('armor')), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon'),
+      rate: b.rate * mf, speed: b.speed * rm.speed * (1 + .08 * u.engine) * (1 + .18 * Math.min(3, c('turbo'))), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining) * (1 + .5 * c('drill')) * mf,
+      regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) * (1 + .3 * c('shieldb')) * mf,
+      missiles: c('missile'), rails: c('railgun'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
+      moraleCap: Math.min(100, 55 + (mods || []).reduce((a, x) => a + (x && MODS[x] && MODS[x].morale || 0), 0)) };
   };
-  const st = () => stOf(S.cls, S.race, S.up);
+  const st = () => stOf(S.cls, S.race, S.up, S.mods, S.morale);
+  // 舊存檔補上新欄位; 槽位數跟著船級
+  function normalize(x) {
+    if (!x.mods) x.mods = [];
+    while (x.mods.length < SLOTS[x.cls]) x.mods.push(null);
+    if (x.morale == null) x.morale = 70;
+    if (x.ammo == null) x.ammo = 0;
+    if (x.moodT == null) x.moodT = 0;
+    return x;
+  }
   const cargoUsed = () => Object.values(S.cargo).reduce((a, b) => a + b, 0) + S.missions.filter(m => m.type === 'deliver').reduce((a, m) => a + m.n, 0);
 
   // ---------- 畫面 ----------
@@ -531,6 +583,73 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
 
   // 太空站: 中央艙段、環形居住區、太陽能板、燈號
+  // 太空站外型: human 人類金屬站 / plant 樹人巨樹 / orca 虎鯨珊瑚貝殼 / trade 中立貿易港 / smuggler 走私者小行星基地
+  const stationType = i => SYS[i].race || (SYS[i].name === '碎石荒原' ? 'smuggler' : 'trade');
+  function stationSpriteOf(type) {
+    if (type === 'human') return stationSprite();
+    const id = 'st-' + type; if (SPR.has(id)) return SPR.get(id);
+    const S0 = 240, c = mkC(S0 * 2 * SRES, S0 * 2 * SRES), x = c.getContext('2d'); x.scale(SRES, SRES); x.translate(S0, S0);
+    const R = prng(type.length * 31 + 7);
+    if (type === 'plant') {
+      // 樹根向外伸
+      x.strokeStyle = '#5a3a1e'; x.lineCap = 'round';
+      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + .3; x.lineWidth = 10; x.beginPath(); x.moveTo(Math.cos(a) * 40, Math.sin(a) * 40); x.bezierCurveTo(Math.cos(a + .4) * 110, Math.sin(a + .4) * 110, Math.cos(a - .3) * 150, Math.sin(a - .3) * 150, Math.cos(a + .2) * 205, Math.sin(a + .2) * 205); x.stroke(); x.lineWidth = 4; x.strokeStyle = '#7a5530'; x.stroke(); x.strokeStyle = '#5a3a1e'; }
+      // 樹冠: 很多團葉子
+      for (let k = 0; k < 46; k++) {
+        const a = R() * 6.283, d = 60 + R() * 110, r = 26 + R() * 30, cx = Math.cos(a) * d, cy = Math.sin(a) * d;
+        const lg = x.createRadialGradient(cx - r * .3, cy - r * .3, r * .1, cx, cy, r); lg.addColorStop(0, '#9ee07a'); lg.addColorStop(.6, '#3f9a3a'); lg.addColorStop(1, 'rgba(20,70,25,.9)');
+        x.fillStyle = lg; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+      }
+      // 發光果實 (停靠艙)
+      for (let k = 0; k < 14; k++) { const a = R() * 6.283, d = 70 + R() * 100, cx = Math.cos(a) * d, cy = Math.sin(a) * d; const fg = x.createRadialGradient(cx, cy, 0, cx, cy, 12); fg.addColorStop(0, '#fffbd0'); fg.addColorStop(.5, '#ffd040'); fg.addColorStop(1, 'rgba(255,160,0,0)'); x.fillStyle = fg; x.beginPath(); x.arc(cx, cy, 12, 0, 7); x.fill(); }
+      // 樹幹 (年輪)
+      const tg = x.createRadialGradient(-10, -10, 4, 0, 0, 50); tg.addColorStop(0, '#c69a62'); tg.addColorStop(.7, '#7a5530'); tg.addColorStop(1, '#3a2410');
+      x.fillStyle = tg; x.beginPath(); x.arc(0, 0, 48, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(60,35,15,.6)'; x.lineWidth = 2; for (let r = 10; r < 46; r += 8) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); }
+      x.strokeStyle = '#3fe08a'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.stroke();
+    } else if (type === 'orca') {
+      // 水環
+      const wg = x.createRadialGradient(0, 0, 120, 0, 0, 200); wg.addColorStop(0, 'rgba(40,150,230,0)'); wg.addColorStop(.6, 'rgba(60,170,240,.35)'); wg.addColorStop(1, 'rgba(40,120,220,0)');
+      x.fillStyle = wg; x.beginPath(); x.arc(0, 0, 200, 0, 7); x.fill();
+      // 珊瑚塔
+      for (let k = 0; k < 9; k++) {
+        const a = k / 9 * 6.283, col = ['#ff7a9a', '#ffa060', '#c070ff'][k % 3];
+        const coral = (x0, y0, a0, len, w, depth) => { const x1 = x0 + Math.cos(a0) * len, y1 = y0 + Math.sin(a0) * len; x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); if (depth > 0) { coral(x1, y1, a0 - .5, len * .7, w * .7, depth - 1); coral(x1, y1, a0 + .45, len * .65, w * .7, depth - 1); } };
+        coral(Math.cos(a) * 95, Math.sin(a) * 95, a, 40, 9, 3);
+      }
+      // 螺旋貝殼外殼
+      x.save(); x.rotate(.4);
+      for (let k = 0; k < 7; k++) { const r = 100 - k * 11; const sg = x.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r); sg.addColorStop(0, '#fff3e8'); sg.addColorStop(.7, k % 2 ? '#e8c8b0' : '#d8a888'); sg.addColorStop(1, '#8a5a48'); x.fillStyle = sg; x.beginPath(); x.ellipse(k * 6, k * 4, r, r * .92, 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(120,70,50,.5)'; x.lineWidth = 2; x.stroke(); }
+      x.restore();
+      // 珍珠圓頂
+      const pg = x.createRadialGradient(28, 10, 3, 34, 20, 38); pg.addColorStop(0, '#ffffff'); pg.addColorStop(.5, '#c8e8ff'); pg.addColorStop(1, '#5a8ac8');
+      x.fillStyle = pg; x.beginPath(); x.arc(34, 20, 36, 0, 7); x.fill();
+      x.strokeStyle = '#7fe0ff'; x.lineWidth = 3; x.beginPath(); x.arc(34, 20, 14, 0, 7); x.stroke();
+      for (let k = 0; k < 20; k++) { x.strokeStyle = 'rgba(200,240,255,.5)'; x.lineWidth = 1.2; x.beginPath(); x.arc((R() - .5) * 360, (R() - .5) * 360, 3 + R() * 6, 0, 7); x.stroke(); }
+    } else if (type === 'trade') {
+      // 八角形核心, 八條停泊臂上掛彩色貨櫃
+      for (let k = 0; k < 8; k++) {
+        x.save(); x.rotate(k / 8 * 6.283);
+        const ag = x.createLinearGradient(0, -7, 0, 7); ag.addColorStop(0, '#c8d0d8'); ag.addColorStop(1, '#5a646e'); x.fillStyle = ag; x.fillRect(55, -7, 140, 14);
+        for (let j = 0; j < 4; j++) { const cols = ['#d84a3a', '#3a8ad8', '#e0b030', '#3aa860', '#a050c0']; x.fillStyle = cols[(k + j) % 5]; x.fillRect(80 + j * 28, -18, 24, 11); x.fillRect(80 + j * 28, 7, 24, 11); x.strokeStyle = 'rgba(0,0,0,.4)'; x.lineWidth = 1; x.strokeRect(80 + j * 28, -18, 24, 11); x.strokeRect(80 + j * 28, 7, 24, 11); }
+        x.fillStyle = '#ffd860'; x.fillRect(192, -4, 8, 8);
+        x.restore();
+      }
+      const og = x.createRadialGradient(-15, -15, 5, 0, 0, 70); og.addColorStop(0, '#f2f5f8'); og.addColorStop(.6, '#9aa6b2'); og.addColorStop(1, '#3a444e');
+      x.fillStyle = og; x.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + .39; k ? x.lineTo(Math.cos(a) * 66, Math.sin(a) * 66) : x.moveTo(Math.cos(a) * 66, Math.sin(a) * 66); } x.closePath(); x.fill(); x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 2; x.stroke();
+      for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283; x.fillStyle = '#ffeebb'; x.fillRect(Math.cos(a) * 52 - 1.5, Math.sin(a) * 52 - 1.5, 3, 3); }
+      x.fillStyle = '#3fc48a'; x.font = '900 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$', 0, 2);
+    } else {
+      // 走私者: 挖空的小行星加鷹架
+      x.fillStyle = '#4a4440'; x.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283, r = 120 + (R() - .5) * 40; k ? x.lineTo(Math.cos(a) * r, Math.sin(a) * r) : x.moveTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath();
+      const rg = x.createRadialGradient(-40, -40, 10, 0, 0, 140); rg.addColorStop(0, '#8a827a'); rg.addColorStop(1, '#2a2622'); x.fillStyle = rg; x.fill();
+      for (let k = 0; k < 140; k++) { x.fillStyle = `rgba(0,0,0,${R() * .25})`; x.beginPath(); x.arc((R() - .5) * 200, (R() - .5) * 200, 2 + R() * 8, 0, 7); x.fill(); }
+      x.fillStyle = '#120e0c'; x.beginPath(); x.ellipse(10, 5, 48, 38, .3, 0, 7); x.fill();
+      x.strokeStyle = '#9a8a6a'; x.lineWidth = 3; for (let k = 0; k < 5; k++) { const a = k * 1.25; x.beginPath(); x.moveTo(Math.cos(a) * 90, Math.sin(a) * 90); x.lineTo(Math.cos(a) * 170, Math.sin(a) * 170); x.stroke(); x.strokeRect(Math.cos(a) * 170 - 10, Math.sin(a) * 170 - 10, 20, 20); }
+      for (let k = 0; k < 16; k++) { const a = R() * 6.283, d = 60 + R() * 60; x.fillStyle = R() < .5 ? '#ff6a3a' : '#ffd060'; x.fillRect(Math.cos(a) * d, Math.sin(a) * d, 3, 3); }
+    }
+    const o = { c, s: S0 }; SPR.set(id, o); return o;
+  }
   function stationSprite() {
     if (SPR.has('station')) return SPR.get('station');
     const S0 = 230, c = mkC(S0 * 2 * SRES, S0 * 2 * SRES), x = c.getContext('2d'); x.scale(SRES, SRES); x.translate(S0, S0);
@@ -567,8 +686,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   function drawStation(x, y, t) {
     g.save(); g.translate(x, y);
     g.strokeStyle = 'rgba(63,224,255,.12)'; g.lineWidth = 2; g.setLineDash([12, 14]); g.beginPath(); g.arc(0, 0, 650, 0, 7); g.stroke(); g.setLineDash([]);
-    const sp = stationSprite();
-    g.save(); g.rotate(t * .08); g.drawImage(sp.c, -sp.s, -sp.s, sp.s * 2, sp.s * 2); g.restore();
+    const type = stationType(W.i), sp = stationSpriteOf(type);
+    g.save(); g.rotate(t * (type === 'smuggler' ? .02 : type === 'plant' ? .03 : .08)); g.drawImage(sp.c, -sp.s, -sp.s, sp.s * 2, sp.s * 2); g.restore();
     // 閃爍燈與中心光
     g.globalCompositeOperation = 'lighter';
     const pulse = .5 + .5 * Math.sin(t * 3);
@@ -673,7 +792,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         rocks.push(mkRock(x, y, r, crystal, R));
       }
     }
-    W = { i, rocks, pirates: [], shots: [], parts: [], flashes: [], loot: [], gates: gatesOf(i), station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
+    W = { i, rocks, pirates: [], shots: [], missiles: [], tracers: [], parts: [], flashes: [], loot: [], gates: gatesOf(i), station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
     if (!sy.station) W.base = { x: 0, y: 0, r: 110, hp: 1 };
     // 一開始的海盜
     const n = [2, 6, 9, 12][sy.danger];
@@ -754,6 +873,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     else if (kind === 'coin') { o.type = 'triangle'; o.frequency.setValueAtTime(880, now); o.frequency.setValueAtTime(1320, now + .07); gn.gain.setValueAtTime(.08, now); gn.gain.exponentialRampToValueAtTime(.001, now + .2); o.start(now); o.stop(now + .22); }
     else if (kind === 'warp') { o.type = 'sine'; o.frequency.setValueAtTime(120, now); o.frequency.exponentialRampToValueAtTime(1400, now + .6); gn.gain.setValueAtTime(.12, now); gn.gain.exponentialRampToValueAtTime(.001, now + .7); o.start(now); o.stop(now + .72); }
     else if (kind === 'mine') { o.type = 'sine'; o.frequency.setValueAtTime(1500, now); gn.gain.setValueAtTime(.02, now); gn.gain.exponentialRampToValueAtTime(.001, now + .05); o.start(now); o.stop(now + .06); }
+    else if (kind === 'rail') { o.type = 'sawtooth'; o.frequency.setValueAtTime(1800, now); o.frequency.exponentialRampToValueAtTime(80, now + .35); gn.gain.setValueAtTime(.08, now); gn.gain.exponentialRampToValueAtTime(.001, now + .4); o.start(now); o.stop(now + .42); }
+    else if (kind === 'missile') { o.type = 'triangle'; o.frequency.setValueAtTime(300, now); o.frequency.exponentialRampToValueAtTime(900, now + .25); gn.gain.setValueAtTime(.05, now); gn.gain.exponentialRampToValueAtTime(.001, now + .3); o.start(now); o.stop(now + .32); }
+    else if (kind === 'ciws') { o.type = 'square'; o.frequency.setValueAtTime(1400, now); gn.gain.setValueAtTime(.03, now); gn.gain.exponentialRampToValueAtTime(.001, now + .05); o.start(now); o.stop(now + .06); }
     else if (kind === 'hit') { o.type = 'square'; o.frequency.setValueAtTime(180, now); gn.gain.setValueAtTime(.05, now); gn.gain.exponentialRampToValueAtTime(.001, now + .08); o.start(now); o.stop(now + .09); }
   }
   $('muteBtn').textContent = muted ? '🔇' : '🔊';
@@ -816,6 +938,54 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       }
       snd('shot');
     }
+    // 電磁炮和飛彈: 射程比較遠, 另外找目標
+    let far = null, fd = 1000;
+    for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < fd) { fd = d; far = p; } }
+    if (far && !pl.dead) {
+      pl.rcd = (pl.rcd || 0) - dt;
+      if (s.rails && pl.rcd <= 0 && fd < 950) {
+        pl.rcd = 1.8 / s.mf;
+        for (let i = 0; i < s.rails; i++) {
+          const aa = Math.atan2(far.y - pl.y, far.x - pl.x) + (i - (s.rails - 1) / 2) * .02;
+          W.shots.push({ x: pl.x + Math.cos(aa) * s.size, y: pl.y + Math.sin(aa) * s.size, vx: Math.cos(aa) * 2400, vy: Math.sin(aa) * 2400, life: .5, dmg: 110 * (1 + S.cls * .5) * (1 + .15 * S.up.weapon), mine: true, rail: true, w: 6 });
+        }
+        snd('rail');
+      }
+      pl.mcd = (pl.mcd || 0) - dt;
+      if (s.missiles && S.ammo > 0 && pl.mcd <= 0) {
+        pl.mcd = 3 / s.missiles / s.mf;
+        S.ammo--;
+        const side = (pl.mside = -(pl.mside || 1)), a0 = pl.a + side * 1.4;
+        W.missiles.push({ x: pl.x + Math.cos(a0) * s.size * .5, y: pl.y + Math.sin(a0) * s.size * .5, vx: Math.cos(a0) * 200 + pl.vx, vy: Math.sin(a0) * 200 + pl.vy, a: a0, sp: 520, turn: 4, life: 5, dmg: 45 * (1 + S.cls * .6) * (1 + .15 * S.up.weapon), mine: true, tgt: far });
+        snd('missile');
+      }
+    }
+    // 飛彈 (雙方)
+    for (let i = W.missiles.length - 1; i >= 0; i--) {
+      const m = W.missiles[i]; m.life -= dt;
+      let tx, ty;
+      if (m.mine) { if (!W.pirates.includes(m.tgt)) m.tgt = W.pirates.reduce((a, q) => !a || Math.hypot(q.x - m.x, q.y - m.y) < Math.hypot(a.x - m.x, a.y - m.y) ? q : a, null); if (m.tgt) { tx = m.tgt.x; ty = m.tgt.y; } }
+      else if (!m.lost && !pl.dead) { tx = pl.x; ty = pl.y; }
+      if (tx !== undefined) { const da = ang(Math.atan2(ty - m.y, tx - m.x) - m.a); m.a += clamp(da, -m.turn * dt, m.turn * dt); }
+      m.vx = lerp(m.vx, Math.cos(m.a) * m.sp, dt * 3); m.vy = lerp(m.vy, Math.sin(m.a) * m.sp, dt * 3);
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      if (Math.random() < .6) W.parts.push({ x: m.x - Math.cos(m.a) * 10, y: m.y - Math.sin(m.a) * 10, vx: rnd(-20, 20), vy: rnd(-20, 20), t: .35, col: m.mine ? '#9fdcff' : '#ffb070', r: 2.5 });
+      let boom = m.life <= 0;
+      if (m.mine) { for (const q of W.pirates) if (Math.hypot(q.x - m.x, q.y - m.y) < q.size * .8 + 6) { q.hp -= m.dmg; q.hit = .15; boom = true; if (q.hp <= 0) killPirate(q); break; } }
+      else if (!pl.dead && Math.hypot(pl.x - m.x, pl.y - m.y) < s.size * .8 + 6) { damage(m.dmg); boom = true; }
+      if (boom) { W.missiles.splice(i, 1); burst(m.x, m.y, '#ffa050', 14, .8); W.flashes.push({ x: m.x, y: m.y, r: 40, t: .35, t0: .35 }); }
+    }
+    // CIWS: 自動打掉靠近的海盜飛彈
+    if (s.ciws && !pl.dead) {
+      pl.ccd = (pl.ccd || 0) - dt;
+      if (pl.ccd <= 0) {
+        const m = W.missiles.filter(q => !q.mine).sort((a, b) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(b.x - pl.x, b.y - pl.y))[0];
+        if (m && Math.hypot(m.x - pl.x, m.y - pl.y) < 320) {
+          pl.ccd = .35 / s.ciws; W.missiles.splice(W.missiles.indexOf(m), 1);
+          W.tracers.push({ x1: pl.x, y1: pl.y, x2: m.x, y2: m.y, t: .12 }); burst(m.x, m.y, '#ffe080', 10, .6); snd('ciws');
+        }
+      }
+    }
     // 挖礦: 最近的小行星
     pl.mining = null;
     if (!pl.dead) {
@@ -860,10 +1030,24 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         p.cd = 1 / P.rate * rnd(.8, 1.2);
         const shotsN = p.boss ? 3 : 1;
         for (let k = 0; k < shotsN; k++) {
-          const lead = d / 600, aa = Math.atan2(pl.y + pl.vy * lead - p.y, pl.x + pl.vx * lead - p.x) + rnd(-.08, .08) + (k - 1) * .12 * (p.boss ? 1 : 0);
+          const spread = .08 * (1 + 1.3 * Math.min(3, s.ecm)), lead = d / 600, aa = Math.atan2(pl.y + pl.vy * lead - p.y, pl.x + pl.vx * lead - p.x) + rnd(-spread, spread) + (k - 1) * .12 * (p.boss ? 1 : 0);
           W.shots.push({ x: p.x + Math.cos(aa) * p.size * .6, y: p.y + Math.sin(aa) * p.size * .6, vx: Math.cos(aa) * 600, vy: Math.sin(aa) * 600, life: P.range / 600 + .2, dmg: P.dmg, mine: false, w: p.boss ? 5 : 3 });
         }
         snd('eshot');
+      }
+      // 海盜巡防艦以上會發射追蹤飛彈
+      if (p.t >= 2 && !pl.dead && d < 900 && !nearSafeStation()) {
+        p.mcd = (p.mcd ?? rnd(2, 6)) - dt;
+        if (p.mcd <= 0) {
+          p.mcd = p.boss ? 3 : rnd(6, 9);
+          for (let k = 0; k < (p.boss ? 2 : 1); k++) {
+            const a0 = p.a + (k ? 1.3 : -1.3);
+            // ECM: 每台有 25% 機率讓飛彈一發射就失去目標, 而且轉向變差
+            const lost = Math.random() < Math.min(.6, .25 * s.ecm);
+            W.missiles.push({ x: p.x, y: p.y, vx: Math.cos(a0) * 150 + p.vx, vy: Math.sin(a0) * 150 + p.vy, a: a0, sp: 380, turn: 2.4 * (s.ecm ? .55 : 1), life: 6, dmg: PIR[p.t].dmg * 3, mine: false, lost });
+          }
+          snd('missile');
+        }
       }
     }
     // 子彈
@@ -873,7 +1057,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (b.mine) {
         for (const p of W.pirates) if (Math.hypot(p.x - b.x, p.y - b.y) < p.size * .8) { p.hp -= b.dmg; p.hit = .12; hit = true; burst(b.x, b.y, '#7ff', 3, .4); if (p.hp <= 0) killPirate(p); break; }
       } else if (!pl.dead && Math.hypot(pl.x - b.x, pl.y - b.y) < s.size * .8) {
-        hit = true; damage(b.dmg); burst(b.x, b.y, '#fa6', 3, .4);
+        hit = true;
+        if (s.ciws && Math.random() < Math.min(.45, .15 * s.ciws)) { W.tracers.push({ x1: pl.x, y1: pl.y, x2: b.x, y2: b.y, t: .08 }); burst(b.x, b.y, '#ffe080', 4, .4); }
+        else { damage(b.dmg); burst(b.x, b.y, '#fa6', 3, .4); }
       }
       if (hit || b.life <= 0) W.shots.splice(i, 1);
     }
@@ -889,6 +1075,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     }
     // 粒子
     for (let i = W.flashes.length - 1; i >= 0; i--) { const f = W.flashes[i]; f.t -= dt; if (f.t <= 0) W.flashes.splice(i, 1); }
+    for (let i = W.tracers.length - 1; i >= 0; i--) { W.tracers[i].t -= dt; if (W.tracers[i].t <= 0) W.tracers.splice(i, 1); }
     for (let i = W.parts.length - 1; i >= 0; i--) { const q = W.parts[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.t -= dt; if (q.t <= 0) W.parts.splice(i, 1); }
     for (let i = W.floaters.length - 1; i >= 0; i--) { const f = W.floaters[i]; f.y -= 40 * dt; f.t -= dt * .8; if (f.t <= 0) W.floaters.splice(i, 1); }
     // 跳躍門
@@ -897,6 +1084,19 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const near = W.station && Math.hypot(pl.x, pl.y) < W.station.r + 160 + s.size && !pl.dead;
     $('dockBtn').hidden = !near;
     // 存檔
+    S.moodT += dt;
+    if (S.moodT >= 60) {
+      S.moodT = 0; S.mealN = (S.mealN || 0) + 1;
+      const needF = Math.ceil(s.crew / 8), needM = Math.ceil(s.crew / 16);
+      const hasF = (S.cargo.food || 0) >= needF, hasM = S.mealN % 2 ? true : (S.cargo.meds || 0) >= needM;
+      if (hasF) { S.cargo.food -= needF; if (!S.cargo.food) delete S.cargo.food; }
+      if (!(S.mealN % 2) && hasM) { S.cargo.meds -= needM; if (!S.cargo.meds) delete S.cargo.meds; }
+      let dm = (hasF ? 3 : -8) + (hasM ? 0 : -4) + modCount(S.mods, 'spa') * 2;
+      S.morale = clamp(S.morale + dm, 0, s.moraleCap);
+      if (!hasF) toast('🍞 船員沒東西吃，士氣下降！到市場買糧食');
+      else if (!hasM) toast('💊 醫藥用完了，士氣下降！到市場買醫藥');
+    }
+    if (S.morale > s.moraleCap) S.morale = s.moraleCap;
     saveT += dt; if (saveT > 20) { saveT = 0; save(); }
   }
   const nearSafeStation = () => W.station && Math.hypot(pl.x, pl.y) < 650;   // 太空站附近有防禦, 海盜不敢開火
@@ -1016,9 +1216,19 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     for (const b of W.shots) {
       const tx = b.x - b.vx * .035, ty = b.y - b.vy * .035;
+      if (b.rail) { g.strokeStyle = 'rgba(170,120,255,.35)'; g.lineWidth = 22; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .06, b.y - b.vy * .06); g.stroke(); g.strokeStyle = '#efe6ff'; g.lineWidth = 6; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .06, b.y - b.vy * .06); g.stroke(); continue; }
       g.strokeStyle = b.mine ? 'rgba(60,200,255,.35)' : 'rgba(255,90,40,.35)'; g.lineWidth = b.w * 3.2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(tx, ty); g.stroke();
       g.strokeStyle = b.mine ? '#9ff8ff' : '#ffb070'; g.lineWidth = b.w * 1.2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(tx, ty); g.stroke();
       g.strokeStyle = '#ffffff'; g.lineWidth = b.w * .45; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .015, b.y - b.vy * .015); g.stroke();
+    }
+    // CIWS 曳光
+    for (const t of W.tracers) { g.strokeStyle = `rgba(255,230,140,${t.t * 6})`; g.lineWidth = 2.5; g.beginPath(); g.moveTo(t.x1, t.y1); g.lineTo(t.x2, t.y2); g.stroke(); }
+    // 飛彈
+    for (const m of W.missiles) {
+      g.save(); g.translate(m.x, m.y); g.rotate(m.a);
+      const fl = g.createLinearGradient(-6, 0, -26, 0); fl.addColorStop(0, m.mine ? 'rgba(200,240,255,.95)' : 'rgba(255,230,160,.95)'); fl.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = fl; g.beginPath(); g.moveTo(-6, -3); g.lineTo(-26 - Math.random() * 6, 0); g.lineTo(-6, 3); g.fill();
+      g.restore();
     }
     // 爆炸閃光和衝擊波
     for (const f of W.flashes || []) {
@@ -1028,6 +1238,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       g.strokeStyle = `rgba(255,200,150,${(1 - k) * .6})`; g.lineWidth = 3 + f.r * .05; g.beginPath(); g.arc(f.x, f.y, f.r * (.3 + k * 2.2), 0, 7); g.stroke();
     }
     g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt';
+    // 飛彈本體 (不發光)
+    for (const m of W.missiles) { g.save(); g.translate(m.x, m.y); g.rotate(m.a); g.fillStyle = m.mine ? '#dfe8f0' : '#8a3a2a'; g.fillRect(-7, -2.5, 14, 5); g.fillStyle = m.mine ? '#3fa8ff' : '#ff5030'; g.beginPath(); g.moveTo(7, -2.5); g.lineTo(11, 0); g.lineTo(7, 2.5); g.fill(); g.fillRect(-7, -4.5, 3, 9); g.restore(); }
     // 粒子
     g.globalCompositeOperation = 'lighter';
     for (const q of W.parts) { g.globalAlpha = clamp(q.t * 1.5, 0, 1); g.fillStyle = q.col; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); g.globalAlpha *= .35; g.beginPath(); g.arc(q.x, q.y, q.r * 2.6, 0, 7); g.fill(); }
@@ -1076,6 +1288,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     $('hHull').style.width = clamp(pl.hull / s.hull * 100, 0, 100) + '%'; $('hHullT').textContent = `${fmt(pl.hull)}／${fmt(s.hull)}`;
     $('hSh').style.width = clamp(pl.shield / s.shield * 100, 0, 100) + '%'; $('hShT').textContent = `${fmt(pl.shield)}／${fmt(s.shield)}`;
     const cu = cargoUsed(); $('hCg').style.width = clamp(cu / s.cargo * 100, 0, 100) + '%'; $('hCgT').textContent = `${cu}／${s.cargo}`;
+    $('hMo').style.width = S.morale + '%'; $('hMoT').textContent = `${Math.round(S.morale)}／${s.moraleCap}` + (s.missiles ? `　🚀${S.ammo}` : '');
     $('mList').innerHTML = S.missions.map(m => `<div>${missionText(m, true)}</div>`).join('');
   }
   let hudT = 0;
@@ -1193,6 +1406,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         h += `<div class="item"><div><b>${u.icon} ${u.name}</b><span class="lvl">${[0, 1, 2, 3, 4].map(k => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span><small>${u.desc}</small></div><div class="btns">` +
           (lv >= 5 ? '<span class="sb" style="opacity:.6">滿級</span>' : `<button class="sb buy" data-up="${u.k}" type="button" ${S.credits < cost ? 'disabled' : ''}>$${fmt(cost)}</button>`) + `</div></div>`;
       }
+    } else if (tab === 'fit') {
+      h += fitHTML(true);
     } else if (tab === 'yard') {
       const own = SYS[i].race === S.race;
       h += own ? `<p>新船會換掉舊船（舊船折價 50% 抵用），改裝等級重新開始，貨艙裡的東西會搬過去。</p>` : `<p>這裡${SYS[i].race ? `是${RACES[SYS[i].race].name}的船廠，只賣${RACES[SYS[i].race].name}的船` : '是中立太空站，沒有船廠'}。<b>${RACES[S.race].name}的船要回${RACES[S.race].name}的太空站</b>（${SYS.filter(x => x.race === S.race).map(x => x.station).join('、')}）才買得到。</p>`;
@@ -1231,16 +1446,69 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (S.credits < cost || lv >= 5) return;
       const before = st(); S.credits -= cost; S.up[u.k]++; const after = st();
       pl.hull += after.hull - before.hull; pl.shield += after.shield - before.shield; snd('coin');
+    } else if (b.dataset.slot !== undefined || b.dataset.inst || b.dataset.unin !== undefined || b.dataset.ammo || b.dataset.layout || b.dataset.cancel !== undefined) {
+      fitClick(b); return;
     } else if (b.dataset.shipBuy) {
       const k = +b.dataset.shipBuy, cost = Math.max(0, SHIPS[k].price - Math.round(SHIPS[S.cls].price * .5));
       if (S.credits < cost || S.rep < SHIPS[k].rep || SYS[W.i].race !== S.race) return;
-      S.credits -= cost; S.cls = k; S.up = { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 };
+      S.credits -= cost; S.cls = k; S.up = { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 }; normalize(S);   // 裝備原封不動搬到新船, 多出來的槽是空的
       const s2 = st(); pl.hull = s2.hull; pl.shield = s2.shield;
       snd('coin');
-      showMsg(`🚀 換到${shipName(k)}！`, `船體 ${s2.hull}、護盾 ${s2.shield}、${s2.guns} 座砲塔、貨艙 ${s2.cargo}。` + (k === 4 ? '<br>現在可以去<b>黑霧星雲</b>挑戰海盜旗艦「赤牙」了！' : k === 3 ? '<br>海盜旗艦在黑霧星雲，最好換到戰艦再去。' : ''));
+      showMsg(`🚀 換到${shipName(k)}！`, `船體 ${s2.hull}、護盾 ${s2.shield}、${s2.guns} 座砲塔、貨艙 ${s2.cargo}、裝備槽 ${SLOTS[k]} 格、船員 ${CREW[k]} 人。原本的裝備都搬過來了。` + (k === 4 ? '<br>現在可以去<b>黑霧星雲</b>挑戰海盜旗艦「赤牙」了！' : k === 3 ? '<br>海盜旗艦在黑霧星雲，最好換到戰艦再去。' : ''));
     }
     save(); renderStation();
   });
+
+  // ---------- 裝備槽 ----------
+  let pickSlot = -1;
+  function slotFree(i, size) { if (i + size > S.mods.length) return false; for (let k = 0; k < size; k++) { const x = S.mods[i + k]; if (k === 0) { if (x === '#') return false; } else if (x && x !== '#') return false; } return true; }
+  function freeSlot(i) { const k = S.mods[i]; if (!k || k === '#') return; const sz = MODS[k].size; for (let j = 0; j < sz; j++) S.mods[i + j] = null; }
+  function fitHTML(docked) {
+    const s = st();
+    let h = `<p>裝備槽 ${S.mods.filter(x => x).length}／${S.mods.length} 格（${shipName(S.cls)}）。所有裝備共用槽位，大裝備佔 2 格。拆下來的裝備退一半的錢。船員 ${s.crew} 人，每分鐘吃 ${Math.ceil(s.crew / 8)} 箱糧食、每兩分鐘用 ${Math.ceil(s.crew / 16)} 箱醫藥（放在貨艙）。士氣 ${Math.round(S.morale)}／上限 ${s.moraleCap}，戰力 ×${s.mf.toFixed(2)}。</p>`;
+    h += `<button class="sb" data-layout="1" type="button" style="justify-self:start">🔍 查看船艙平面圖</button>`;
+    if (pickSlot >= 0) {
+      h += `<p><b>選擇要裝在第 ${pickSlot + 1} 格的裝備：</b></p>`;
+      for (const [k, m] of Object.entries(MODS)) {
+        const cur = S.mods[pickSlot], refund = cur && cur !== '#' ? Math.round(modCost(cur) / 2) : 0;
+        const saved = S.mods.slice(); freeSlot(pickSlot); const fits = slotFree(pickSlot, m.size); S.mods = saved;
+        const cost = modCost(k), ok = S.cls >= m.min && fits && S.credits + refund >= cost && cur !== k;
+        const why = S.cls < m.min ? `${SHIPS[m.min].name}以上` : !fits ? '後面一格要空著' : cur === k ? '已安裝' : `$${fmt(cost)}`;
+        h += `<div class="slotRow cat-${m.cat}"><span class="ic">${m.icon}</span><div><b>${m.name}</b>${m.size > 1 ? '（佔 2 格）' : ''}<small>${m.desc}</small></div><button class="sb buy" type="button" data-inst="${k}" ${ok ? '' : 'disabled'}>${why}</button></div>`;
+      }
+      h += `<button class="sb" data-cancel="1" type="button">取消</button>`;
+      return h;
+    }
+    S.mods.forEach((k, i) => {
+      if (k === '#') { h += `<div class="slotRow cont"><span class="ic">↑</span><div><small>（上一格裝備的第 2 格）</small></div><span></span></div>`; return; }
+      if (!k) { h += `<div class="slotRow empty"><span class="ic">＋</span><div>第 ${i + 1} 格：空的</div>${docked ? `<button class="sb buy" type="button" data-slot="${i}">安裝</button>` : '<span></span>'}</div>`; return; }
+      const m = MODS[k];
+      h += `<div class="slotRow cat-${m.cat}"><span class="ic">${m.icon}</span><div><b>${m.name}</b><small>${m.desc}${k === 'missile' ? `（彈藥 ${S.ammo}／${s.missiles * 8}）` : ''}</small></div><div class="btns">${docked ? `<button class="sb" type="button" data-slot="${i}">更換</button><button class="sb sell" type="button" data-unin="${i}">拆除</button>` : ''}</div></div>`;
+    });
+    if (s.missiles) { const need = s.missiles * 8 - S.ammo, price = 40 + S.cls * 15; h += `<div class="slotRow cat-w"><span class="ic">🚀</span><div><b>補充飛彈</b><small>每發 $${price}，目前 ${S.ammo}／${s.missiles * 8}</small></div><button class="sb buy" type="button" data-ammo="1" ${need > 0 && S.credits >= price ? '' : 'disabled'}>補滿 $${fmt(Math.min(need, Math.floor(S.credits / price)) * price)}</button></div>`; }
+    return h;
+  }
+  function fitClick(b) {
+    const s = st();
+    if (b.dataset.layout) { openLayout(); return; }
+    if (b.dataset.cancel !== undefined) pickSlot = -1;
+    else if (b.dataset.slot !== undefined) pickSlot = +b.dataset.slot;
+    else if (b.dataset.unin !== undefined) { const i = +b.dataset.unin, k = S.mods[i]; if (k && k !== '#') { S.credits += Math.round(modCost(k) / 2); freeSlot(i); snd('coin'); } }
+    else if (b.dataset.inst) {
+      const k = b.dataset.inst, i = pickSlot, cur = S.mods[i];
+      const refund = cur && cur !== '#' ? Math.round(modCost(cur) / 2) : 0;
+      const before = st(), saved = S.mods.slice();
+      freeSlot(i);
+      if (!slotFree(i, MODS[k].size) || S.credits + refund < modCost(k)) { S.mods = saved; return; }
+      S.credits += refund - modCost(k);
+      S.mods[i] = k; for (let j = 1; j < MODS[k].size; j++) S.mods[i + j] = '#';
+      const after = st(); pl.shield = Math.min(after.shield, pl.shield + Math.max(0, after.shield - before.shield));
+      pickSlot = -1; snd('coin'); toast(`安裝 ${MODS[k].icon} ${MODS[k].name}`);
+    } else if (b.dataset.ammo) { const price = 40 + S.cls * 15, n = Math.min(s.missiles * 8 - S.ammo, Math.floor(S.credits / price)); if (n > 0) { S.ammo += n; S.credits -= n * price; snd('coin'); } }
+    // 拆掉發射器時彈藥不能超過上限
+    S.ammo = Math.min(S.ammo, st().missiles * 8);
+    save(); if (inStation) renderStation(); if (!$('layoutScr').hidden) renderLayoutPanel();
+  }
   function galaxyHTML() {
     let svg = `<svg class="galaxy" viewBox="0 0 640 390">`;
     // 種族地盤 (淡色圓)
@@ -1270,6 +1538,112 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   $('mapClose').addEventListener('click', () => { $('mapScr').hidden = true; paused = false; });
   $('pauseBtn').addEventListener('click', () => { if (!W) return; paused = true; save(); showMsg('暫停', `${RACES[S.race].icon} ${esc(S.name)}艦長・${shipName(S.cls)}<br>遊戲時間 ${Math.floor(S.time / 60)} 分鐘・擊沉海盜 ${S.kills} 艘・聲望 ${S.rep}<br>已自動存檔。<br><button class="sb" id="toSlots" type="button" style="margin-top:8px">換艦長（回開始畫面）</button>`, () => {}); $('toSlots').onclick = () => { $('msgScr').hidden = true; msgCb = null; openStart(); }; });
 
+
+  // ---------- 船艙平面圖: 俯視, 艙室依裝備排, 船員走來走去 (虎鯨用游的) ----------
+  let LY = null;
+  function layoutRooms() {
+    // 固定艙室 + 每個裝備槽一間; 船頭艦橋、船尾引擎室各佔整個高度, 中間上下兩排, 中間是走廊
+    const rooms = [{ k: 'bridge', name: '艦橋', icon: '🧭', cat: 'f', w: 1.3 }, { k: 'quarters', name: '船員宿舍', icon: '🛏', cat: 'f', w: 1 }, { k: 'hold', name: '貨艙', icon: '📦', cat: 'f', w: 1 }];
+    S.mods.forEach((k, i) => { if (k === '#') return; rooms.push(k ? { k, slot: i, name: MODS[k].name, icon: MODS[k].icon, cat: MODS[k].cat, w: MODS[k].size } : { k: null, slot: i, name: '空槽', icon: '＋', cat: 'e', w: 1 }); });
+    rooms.push({ k: 'engine', name: '引擎室', icon: '⚙️', cat: 'f', w: 1.3 });
+    return rooms;
+  }
+  function openLayout() {
+    $('layoutScr').hidden = false; paused = true;
+    const vert = innerWidth < innerHeight && innerWidth < 640;
+    const cv2 = $('lyCv'), W2 = vert ? 420 : 900, H2 = vert ? 820 : 420; cv2.width = W2 * 2; cv2.height = H2 * 2;
+    const rooms = layoutRooms(), mid = rooms.slice(1, -1);
+    // 先用「船頭朝右」的座標排: 長軸 (船尾→船頭) 和短軸 (上排/下排); 直的時候再轉成船頭朝上
+    const A0 = vert ? 60 : 70, A1 = vert ? 780 : 830, B0 = vert ? 30 : 70, B1 = vert ? 390 : 350, corr = 36, bc = (B0 + B1) / 2;
+    const sideH = (B1 - B0 - corr) / 2;
+    const unitsTop = [], unitsBot = []; let ut = 0, ub = 0;
+    for (const r of mid) { if (ut <= ub) { unitsTop.push(r); ut += r.w; } else { unitsBot.push(r); ub += r.w; } }
+    const midUnits = Math.max(ut, ub, 1), ew = 95, bw = 110, uw = (A1 - A0 - ew - bw) / midUnits;
+    const put = (r, a, b, la, lb) => { if (vert) { r.x = b; r.y = A1 - a - la; r.wpx = lb; r.h = la; } else { r.x = a; r.y = b; r.wpx = la; r.h = lb; } };
+    put(rooms[rooms.length - 1], A0, B0, ew, B1 - B0);
+    put(rooms[0], A1 - bw, B0, bw, B1 - B0);
+    let aa = A0 + ew; for (const r of unitsTop) { put(r, aa, B0, r.w * uw, sideH); aa += r.w * uw; }
+    aa = A0 + ew; for (const r of unitsBot) { put(r, aa, bc + corr / 2, r.w * uw, sideH); aa += r.w * uw; }
+    for (const r of rooms) { r.cx = r.x + r.wpx / 2; r.cy = r.y + r.h / 2; }
+    const crew = Array.from({ length: Math.min(CREW[S.cls], 24) }, (_, i) => { const r = rooms[i % rooms.length]; return { x: r.cx + rnd(-12, 12), y: r.cy + rnd(-10, 10), path: [], wait: rnd(0, 3), ph: Math.random() * 6 }; });
+    LY = { rooms, crew, W2, H2, vert, corr, A0, A1, B0, B1, bc, sel: -1, t0: performance.now(), cy: bc, x0: A0, x1: A1 };
+    $('lyTitle').textContent = `${RACES[S.race].icon} ${shipName(S.cls)}・船艙平面圖`;
+    renderLayoutPanel();
+    requestAnimationFrame(layoutFrame);
+  }
+  $('layoutBtn').addEventListener('click', () => { if (W && !inStation) openLayout(); });
+  $('lyClose').addEventListener('click', () => { $('layoutScr').hidden = true; LY = null; if (!inStation) paused = false; });
+  $('lyCv').addEventListener('click', e => {
+    if (!LY) return;
+    const r0 = $('lyCv').getBoundingClientRect(), x = (e.clientX - r0.left) / r0.width * LY.W2, y = (e.clientY - r0.top) / r0.height * LY.H2;
+    LY.sel = LY.rooms.findIndex(r => x >= r.x && x <= r.x + r.wpx && y >= r.y && y <= r.y + r.h);
+    const r = LY.rooms[LY.sel]; if (r && r.slot !== undefined && inStation) pickSlot = r.slot;
+    renderLayoutPanel();
+  });
+  function renderLayoutPanel() {
+    if (!LY) return;
+    const r = LY.rooms[LY.sel];
+    let h = '';
+    if (r && r.slot === undefined) h += `<p><b>${r.icon} ${r.name}</b>：${{ bridge: '艦長和駕駛員在這裡開船、指揮砲塔。', quarters: `船員 ${CREW[S.cls]} 人住在這裡。`, hold: `貨艙 ${cargoUsed()}／${st().cargo}：` + (Object.entries(S.cargo).map(([k, n]) => GOODS.find(x => x.k === k).name + ' ' + n).join('、') || '空的'), engine: '推進器和發電機。' }[r.k]}</p>`;
+    if (inStation) {
+      if (r && r.slot !== undefined) pickSlot = r.slot;
+      h += fitHTML(true).replace(/<button class="sb" data-layout="1"[^>]*>.*?<\/button>/, '');
+    } else h += `<p>停靠太空站時，點艙室就可以安裝、更換或拆除裝備。</p>` + fitHTML(false).replace(/<button class="sb" data-layout="1"[^>]*>.*?<\/button>/, '');
+    $('lyPane').innerHTML = h;
+  }
+  $('lyPane').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { fitClick(b); if (b.dataset.inst || b.dataset.unin !== undefined) openLayout(); } });
+  function layoutFrame(t) {
+    if (!LY || $('layoutScr').hidden) return;
+    const c = $('lyCv').getContext('2d'), L = LY, dt = Math.min(.05, (t - (L.last || t)) / 1000); L.last = t;
+    c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, L.W2, L.H2);
+    const orca = S.race === 'orca', plant = S.race === 'plant';
+    // 船身外形 (放大的船圖, 半透明)
+    c.save(); c.globalAlpha = .55; c.translate(L.W2 / 2, L.H2 / 2 + (L.vert ? 10 : 0)); if (L.vert) c.rotate(-Math.PI / 2); const sc = (L.A1 - L.A0) / (SHIPS[S.cls].size * 2.6); c.scale(sc, sc * (L.B1 - L.B0) / (SHIPS[S.cls].size * 1.0) / sc * .5);
+    drawShip(c, S.cls, SHIPS[S.cls].size, null, { race: S.race }); c.restore();
+    // 走廊
+    c.fillStyle = orca ? 'rgba(40,120,200,.35)' : plant ? 'rgba(90,70,40,.55)' : 'rgba(60,70,85,.75)';
+    if (L.vert) c.fillRect(L.bc - L.corr / 2, L.H2 - L.A1, L.corr, L.A1 - L.A0); else c.fillRect(L.A0, L.bc - L.corr / 2, L.A1 - L.A0, L.corr);
+    // 艙室
+    const now = t / 1000;
+    L.rooms.forEach((r, i) => {
+      const col = { f: '#3a4656', w: '#5a2e2a', s: '#23405e', l: '#4e2a52', e: '#1a2230' }[r.cat];
+      c.fillStyle = plant ? shade(col, .1) : col; c.globalAlpha = .92; c.fillRect(r.x + 2, r.y + 2, r.wpx - 4, r.h - 4); c.globalAlpha = 1;
+      if (orca) { c.fillStyle = 'rgba(40,140,230,.22)'; c.fillRect(r.x + 2, r.y + 2, r.wpx - 4, r.h - 4); }
+      // 房間特效
+      if (r.k === 'pool' || r.k === 'spa') { const wg = c.createLinearGradient(0, r.y, 0, r.y + r.h); wg.addColorStop(0, '#3fb8ff'); wg.addColorStop(1, '#1a5aa8'); c.fillStyle = wg; c.fillRect(r.x + 12, r.y + 18, r.wpx - 24, r.h - 30); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; for (let k = 0; k < 3; k++) { c.beginPath(); for (let x = r.x + 14; x < r.x + r.wpx - 14; x += 4) c.lineTo(x, r.y + 30 + k * 14 + Math.sin(x * .1 + now * 3 + k) * 2.5); c.stroke(); } if (r.k === 'spa') { c.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(r.x + 20 + ((k * 23 + now * 10) % (r.wpx - 40)), r.y + 22 - ((now * 12 + k * 7) % 14), 3, 0, 7); c.fill(); } } }
+      if (r.k === 'holo') { c.strokeStyle = `rgba(80,255,220,${.35 + .2 * Math.sin(now * 4)})`; c.lineWidth = 1; for (let x = r.x + 8; x < r.x + r.wpx - 8; x += 12) { c.beginPath(); c.moveTo(x, r.y + 16); c.lineTo(x, r.y + r.h - 8); c.stroke(); } for (let y = r.y + 16; y < r.y + r.h - 8; y += 12) { c.beginPath(); c.moveTo(r.x + 8, y); c.lineTo(r.x + r.wpx - 8, y); c.stroke(); } }
+      if (r.k === 'bar') { c.fillStyle = '#7a4a22'; c.fillRect(r.x + 10, r.y + r.h - 26, r.wpx - 20, 10); c.fillStyle = '#ffd06a'; for (let k = 0; k < 4; k++) c.fillRect(r.x + 16 + k * 14, r.y + r.h - 34, 5, 8); }
+      if (r.k === 'engine') { const eg = c.createRadialGradient(r.cx - 20, r.cy, 0, r.cx - 20, r.cy, 50); eg.addColorStop(0, `rgba(90,200,255,${.5 + .2 * Math.sin(now * 8)})`); eg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = eg; c.fillRect(r.x, r.y, r.wpx, r.h); }
+      if (r.k === 'hold') { c.fillStyle = '#8a6a3a'; for (let k = 0; k < Math.min(8, Math.ceil(cargoUsed() / Math.max(1, st().cargo) * 8)); k++) c.fillRect(r.x + 10 + (k % 4) * 16, r.y + r.h - 22 - Math.floor(k / 4) * 14, 13, 12); }
+      if (r.k === 'railgun' || r.k === 'turret' || r.k === 'missile' || r.k === 'ciws') { c.fillStyle = 'rgba(255,120,90,.25)'; c.beginPath(); c.arc(r.cx, r.cy + 6, Math.min(r.wpx, r.h) * .28, 0, 7); c.fill(); }
+      c.strokeStyle = i === L.sel ? '#ffc94a' : r.cat === 'e' ? 'rgba(150,170,200,.5)' : 'rgba(180,210,240,.55)'; c.lineWidth = i === L.sel ? 3 : 1.5; if (r.cat === 'e') c.setLineDash([5, 4]); c.strokeRect(r.x + 2, r.y + 2, r.wpx - 4, r.h - 4); c.setLineDash([]);
+      c.font = '18px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(r.icon, r.cx, r.y + 18);
+      c.font = `700 ${L.vert ? 13 : 11}px "Noto Sans TC", sans-serif`; c.fillStyle = '#e8f4ff'; c.fillText(r.name, r.cx, r.y + 36);
+    });
+    // 船員: 從房間走到走廊, 沿走廊到目標房間
+    const em = orca ? '🐋' : plant ? '🌳' : '🧑‍🚀';
+    for (const p of L.crew) {
+      if (!p.path.length) {
+        p.wait -= dt;
+        if (p.wait <= 0) { const r = L.rooms[Math.floor(Math.random() * L.rooms.length)]; const tx = r.cx + rnd(-r.wpx * .3, r.wpx * .3), ty = r.y + r.h * rnd(.62, .85) /* 站在房間下半部, 不擋到房名 */; p.path = L.vert ? [[L.bc + rnd(-8, 8), p.y], [L.bc + rnd(-8, 8), ty], [tx, ty]] : [[p.x, L.bc + rnd(-8, 8)], [tx, L.bc + rnd(-8, 8)], [tx, ty]]; p.wait = rnd(1.5, 5); }
+      } else {
+        const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), sp = (orca ? 70 : plant ? 32 : 55) * dt;
+        if (d <= sp) { p.x = tx; p.y = ty; p.path.shift(); } else { p.x += dx / d * sp; p.y += dy / d * sp; p.dir = dx < 0 ? -1 : dx > 0 ? 1 : p.dir; }
+      }
+      p.ph += dt * (orca ? 3 : 8);
+      const bob = orca ? Math.sin(p.ph) * 3 : p.path.length ? -Math.abs(Math.sin(p.ph)) * 2 : 0;
+      c.save(); c.translate(p.x, p.y + bob); if ((p.dir || 1) < 0) c.scale(-1, 1); if (orca) c.rotate(Math.sin(p.ph) * .15);
+      c.font = `${(orca ? 17 : 15) * (L.vert ? 1.25 : 1)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(em, 0, 0); c.restore();
+    }
+    // 圖例
+    c.font = '700 12px "Noto Sans TC", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    const ly = L.vert ? L.H2 - 18 : 403;
+    [['#ff7a5a', '武器'], ['#5ab8ff', '系統'], ['#ff8fd0', '生活'], ['#8fa0b8', '固定']].forEach(([col, t], k) => { c.fillStyle = col; c.fillRect(20 + k * 66, ly - 11, 12, 12); c.fillStyle = '#cfe0f0'; c.fillText(t, 36 + k * 66, ly); });
+    c.fillStyle = '#ffd36a'; c.textAlign = 'right'; c.fillText(`士氣 ${Math.round(S.morale)}／${st().moraleCap}・船員 ${CREW[S.cls]} 人`, L.W2 - 20, L.vert ? 22 : 403);
+    c.fillStyle = 'rgba(200,230,255,.6)';
+    if (L.vert) { c.textAlign = 'left'; c.fillText('▲ 船頭', 20, 22); } else { c.fillText('船頭 ▶', 830, 50); c.textAlign = 'left'; c.fillText('◀ 船尾', 70, 50); }
+    requestAnimationFrame(layoutFrame);
+  }
   // ---------- 訊息 ----------
   let msgCb = null;
   function showMsg(t, html, cb) { paused = true; $('msgTitle').textContent = t; $('msgText').innerHTML = html; $('msgScr').hidden = false; msgCb = cb || null; }
@@ -1283,7 +1657,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   function save() { if (!S || !pl || slot < 0) return; S.x = pl.x; S.y = pl.y; S.hull = pl.dead ? null : pl.hull; S.shield = pl.dead ? null : pl.shield; S.sys = W.i; store.set(slotKey(slot), JSON.stringify(S)); }
   function loadSlot(i) { try { const s = JSON.parse(store.get(slotKey(i))); return s && typeof s.credits === 'number' && s.race ? s : null; } catch (e) { return null; } }
   function start(s, i) {
-    S = s; slot = i; buildSystem(S.sys); makePlayer();
+    S = normalize(s); slot = i; buildSystem(S.sys); makePlayer();
     $('startScr').hidden = true; $('hud').hidden = false; paused = false;
     if (!S.time) { const msg = `${RACES[S.race].icon} ${S.name}艦長，先在附近挖礦，再回${SYS[S.sys].station}賣掉！`; setTimeout(() => toast(msg), 600); }
     save();
@@ -1319,7 +1693,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   requestAnimationFrame(frame);
-  window.__sc = { get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
+  window.__sc = { MODS, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
 })();
 </script>
 </html>
