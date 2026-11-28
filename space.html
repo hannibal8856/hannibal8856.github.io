@@ -233,7 +233,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   // 種族: 能力倍率和特色; col 是 5 級船的主色
   const RACES = {
     human: { name: '人類', icon: '🧑‍🚀', home: 0, desc: '金屬打造的戰艦，各項能力平均，<b>護盾回充快 50%</b>。', mods: { hull: 1, shield: 1.1, speed: 1, turn: 1, mine: 1, dmg: 1, cargo: 1 }, cols: ['#9fc6e6', '#a9c3d6', '#c9cfd8', '#b8c2d4', '#d0d6de'] },
-    plant: { name: '樹人', icon: '🌿', home: 2, desc: '藤蔓和葉片長成的活體船，<b>船體會自己慢慢長回來</b>，挖礦快 50%、貨艙大 15%，但速度慢 10%。', mods: { hull: 1.15, shield: .85, speed: .9, turn: .9, mine: 1.5, dmg: .95, cargo: 1.15 }, cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a'] },
+    plant: { name: '樹人', icon: '🌿', home: 2, desc: '藤蔓和葉片長成的活體船，<b>船體會自己慢慢長回來</b>，挖礦快 50%、貨艙大 15%，但速度慢 10%。靠近恆星可以<b>光合作用</b>，自己長出糧食。', mods: { hull: 1.15, shield: .85, speed: .9, turn: .9, mine: 1.5, dmg: .95, cargo: 1.15 }, cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a'] },
     orca: { name: '虎鯨', icon: '🐋', home: 4, desc: '鯨魚造型的生物船，<b>速度快 20%、轉向靈活</b>，<b>撞到海盜會造成大傷害</b>（鯨躍衝撞），但貨艙小 10%。', mods: { hull: 1.05, shield: .9, speed: 1.2, turn: 1.3, mine: .9, dmg: 1.05, cargo: .9 }, cols: ['#2a2e36', '#262a32', '#22262e', '#1e222a', '#1a1e26'] },
   };
   // 裝備槽: 船越大槽越多 (所有裝備共用); 船員人數
@@ -837,9 +837,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         if (l === 2 && st0.a > .8) { g.fillStyle = `rgba(200,225,255,${st0.a * .35})`; g.fillRect(x - 4, y + st0.r / 2 - .5, 8 + st0.r, 1); g.fillRect(x + st0.r / 2 - .5, y - 4, 1, 8 + st0.r); }
       }
     }
-    // 行星 (遠景, 慢慢移動)
-    const pl0 = planetSprite(W.i), pr = Math.min(VW, VH) * .55;
-    g.drawImage(pl0.c, VW * .05 - cx * .02 - pr / 2, VH * .78 - cy * .02 - pr / 2, pr, pr);
+    // 遠景行星拿掉了: 現在星系裡有真的恆星和行星 (2026-11-28)
   }
 
 
@@ -852,18 +850,43 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   function buildSystem(i) {
     const sy = SYS[i], R = rng(S.seed + i * 977);
     const rocks = [];
-    // 小行星帶: 幾團
-    const nRocks = Math.round(sy.rocks * 1.7), clusters = 4 + Math.floor(nRocks / 14);   // 星系變大, 小行星也變多
+    // 恆星在中心, 行星繞著它轉. 太空站在原點: 一般星系蓋在重要行星旁邊, 採礦星系 (小行星 90 以上) 和海盜巢穴蓋在小行星帶裡
+    const L = rng(S.seed + i * 4241), th = L() * 6.283, Ds = 2300 + L() * 700;
+    const sx = Math.cos(th) * Ds, sy0 = Math.sin(th) * Ds, phi = th + Math.PI;   // phi: 從恆星看太空站的方向
+    const gates = gatesOf(i), farG = (x, y, d) => gates.every(q => Math.hypot(q.x - x, q.y - y) > d), inB = (x, y, m) => Math.abs(x) < m && Math.abs(y) < m;
+    const at = (r, a) => [sx + Math.cos(a) * r, sy0 + Math.sin(a) * r];
+    const sc = ['#ffd860', '#ffb050', '#ff7a4a', '#cfe6ff'][Math.floor(L() * 4)];
+    const stars = sy.name === '雙子星'
+      ? [{ x: sx + Math.cos(th + 1.57) * 420, y: sy0 + Math.sin(th + 1.57) * 420, r: 230, col: '#ffd860' }, { x: sx - Math.cos(th + 1.57) * 420, y: sy0 - Math.sin(th + 1.57) * 420, r: 170, col: '#ff7a4a' }]
+      : [{ x: sx, y: sy0, r: 260 + L() * 120, col: sc }];
+    const anchor = !sy.station || sy.rocks >= 90 ? 'belt' : 'planet';
+    const orbits = [Ds]; for (let r = 1000 + L() * 300; r < 7600; r += 1000 + L() * 500) if (Math.abs(r - Ds) > 600) orbits.push(r);
+    orbits.sort((x, y) => x - y);
+    const others = orbits.filter(r => r !== Ds), br = anchor === 'planet' && others.length ? others.reduce((m, r) => Math.abs(r - Ds) < Math.abs(m - Ds) ? r : m) : others.length ? others[Math.floor(L() * others.length)] : Ds + 1500;
+    // 小行星帶: 一團一團沿著軌道分布
+    const belts = anchor === 'belt' ? [{ r: Ds }, { r: br }] : [{ r: br }];
+    const nRocks = Math.round(sy.rocks * 1.7), clusters = 4 + Math.floor(nRocks / 14), clist = [];
     for (let c = 0; c < clusters; c++) {
-      const cx = (R() - .5) * WORLD * .8, cy = (R() - .5) * WORLD * .8;
+      const nearSt = c < 2, bl = nearSt ? belts[0] : belts[c % belts.length];
+      let ca = 0, ok = false;
+      for (let t = 0; t < 30 && !ok; t++) { ca = nearSt ? phi + (c ? -1 : 1) * (.45 + L() * .3) : L() * 6.283; const [x, y] = at(bl.r, ca); ok = inB(x, y, 4900) && Math.hypot(x, y) > 1100 && farG(x, y, 600); }
+      if (!ok) continue;
+      clist.push({ r: bl.r, a: ca });
       for (let k = 0; k < nRocks / clusters; k++) {
-        const x = cx + (R() - .5) * 900, y = cy + (R() - .5) * 900;
-        if (Math.hypot(x, y) < 900) continue;   // 太空站附近不放小行星, 要飛一段路
+        const [x, y] = at(bl.r + (R() - .5) * 600, ca + (R() - .5) * 1100 / bl.r);
+        if (Math.hypot(x, y) < 900 || !inB(x, y, 5400)) continue;   // 太空站附近不放小行星
         const crystal = R() < sy.crystal, r = 28 + R() * 46;
         rocks.push(mkRock(x, y, r, crystal, R));
       }
     }
-    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates: gatesOf(i), station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
+    // 行星: 名字 = 星系名 + 第幾條軌道
+    const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ'], planets = [];
+    if (anchor === 'planet') { const [x, y] = at(Ds, phi + 720 / Ds); planets.push({ x, y, r: 230, spr: (i + 3) % SYS.length, name: sy.name + ROMAN[orbits.indexOf(Ds)], home: true }); }
+    for (const r of others) {
+      if (r === br || L() < .3) continue;
+      for (let t = 0; t < 20; t++) { const a = L() * 6.283, [x, y] = at(r, a), pr = 110 + L() * 160; if (inB(x, y, 4900) && Math.hypot(x, y) > 1500 && farG(x, y, 700)) { planets.push({ x, y, r: pr, spr: Math.floor(L() * SYS.length), name: sy.name + ROMAN[orbits.indexOf(r)] }); break; } }
+    }
+    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
     if (!sy.station) W.base = { x: 0, y: 0, r: 110, hp: 1 };
     // 一開始的海盜
     const n = [3, 8, 12, 16][sy.danger];
@@ -874,7 +897,12 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 藏寶圖的寶藏
     if (S.treasure && S.treasure.sys === i) { W.chest = { x: S.treasure.x, y: S.treasure.y }; for (let k = 0; k < 2; k++) spawnGuard(W.chest.x, W.chest.y, 500); }
     // 可以探險的星球
-    if (PLANET_SYS.includes(i)) { const Rp = rng(S.seed + i * 31), a = Rp() * 6.283, d = 2600 + Rp() * 1800; W.planet = { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 320 }; }
+    if (PLANET_SYS.includes(i)) {
+      const Rp = rng(S.seed + i * 31), a = Rp() * 6.283, d = 2600 + Rp() * 1800; W.planet = { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 320 };
+      // 放到一條空的行星軌道上
+      const orb = others.filter(r => r !== br && !planets.some(q => Math.abs(Math.hypot(q.x - sx, q.y - sy0) - r) < 1));
+      for (let t = 0; t < 80 && orb.length; t++) { const r = orb[Math.floor(Rp() * orb.length)], a2 = Rp() * 6.283, [x, y] = at(r, a2); if (inB(x, y, 4700) && Math.hypot(x, y) > 2000 && farG(x, y, 900) && planets.every(q => Math.hypot(q.x - x, q.y - y) > q.r + 800)) { W.planet = { x, y, r: 320 }; break; } }
+    }
     for (let k = 0; k < npcWant(i).total; k++) spawnNpc(true);
   }
   function mkRock(x, y, r, crystal, R = Math.random) {
@@ -1200,6 +1228,17 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       // 樹人: 船體自己長回來 (沒被打時快一點)
       const dcp = offPower('dc'); if (dcp && pl.hull < s.hull) pl.hull = Math.min(s.hull, pl.hull + s.hull * .002 * dcp * dt);
       if (S.race === 'plant' && pl.hull < s.hull) pl.hull = Math.min(s.hull, pl.hull + s.hull * (pl.lastHit > 2 ? .012 : .003) * dt);
+      // 樹人: 靠近恆星行光合作用, 每 5 秒長出 1 箱糧食; 存量到 10 分鐘的伙食就停 (免得變成印鈔機)
+      if (S.race === 'plant' && W.stars) {
+        const sun = W.stars.find(o => Math.hypot(pl.x - o.x, pl.y - o.y) < o.r + 600);
+        if (sun) {
+          if (!pl.sunTold) { pl.sunTold = true; toast('🌞 樹人在恆星旁行光合作用，自己長出糧食'); }
+          if ((S.cargo.food || 0) < Math.max(10, Math.ceil(s.crew / 8) * 10) && cargoUsed() < s.cargo) {
+            pl.photo = (pl.photo || 0) + dt;
+            if (pl.photo >= 5) { pl.photo = 0; S.cargo.food = (S.cargo.food || 0) + 1; W.floaters.push({ x: pl.x, y: pl.y - 50, t: 1.2, text: '🌞 +1 糧食', col: '#b8ff7a' }); }
+          }
+        } else pl.sunTold = false;
+      }
       // 虎鯨: 高速撞上海盜造成大傷害
       if (S.race === 'orca') {
         const spd = Math.hypot(pl.vx, pl.vy);
@@ -1503,7 +1542,34 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (p.boss) { S.bossDead = true; setTimeout(() => { S.won = true; save(); showMsg('🏆 擊敗海盜旗艦「赤牙」！', `星系終於恢復和平了。你從一艘小小的護衛艦開始，花了 ${Math.floor(S.time / 60)} 分鐘，擊沉 ${S.kills} 艘海盜船。<br>遊戲可以繼續玩：海盜還會出現，你可以繼續賺錢、把船改裝到滿級。`); }, 1500); }
   }
   function burst(x, y, col, n, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = rnd(40, 220) * sp; W.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: rnd(.3, .9) * Math.min(2, sp), col, r: rnd(1.5, 4) * Math.min(2.5, sp) }); } }
-  function respawnRock(i) { if (!W || W.i !== i) return; const sy = SYS[i]; const a = Math.random() * 6.28, d = rnd(900, WORLD * .42); W.rocks.push(mkRock(Math.cos(a) * d, Math.sin(a) * d, 28 + Math.random() * 46, Math.random() < sy.crystal)); }
+  function respawnRock(i) {
+    if (!W || W.i !== i) return; const sy = SYS[i];
+    // 長回原本的小行星帶
+    for (let t = 0; t < 8; t++) {
+      let x, y;
+      if (W.belts && W.belts.length) { const c = pick(W.belts), r = c.r + rnd(-300, 300), a = c.a + rnd(-550, 550) / c.r; x = W.sun.x + Math.cos(a) * r; y = W.sun.y + Math.sin(a) * r; }
+      else { const a = Math.random() * 6.28, d = rnd(900, WORLD * .42); x = Math.cos(a) * d; y = Math.sin(a) * d; }
+      if (Math.hypot(x, y) < 900) continue;
+      W.rocks.push(mkRock(x, y, 28 + Math.random() * 46, Math.random() < sy.crystal)); return;
+    }
+  }
+  // 恆星: 光暈 + 光芒 + 亮核
+  function drawStar(o, t) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const R0 = o.r * 4, cg = g.createRadialGradient(o.x, o.y, o.r * .6, o.x, o.y, R0); cg.addColorStop(0, hexA(o.col, .95)); cg.addColorStop(.2, hexA(o.col, .4)); cg.addColorStop(.55, hexA(o.col, .1)); cg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = cg; g.beginPath(); g.arc(o.x, o.y, R0, 0, 7); g.fill();
+    g.strokeStyle = hexA(o.col, .25); g.lineWidth = 10; g.lineCap = 'round';
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + t * .05, l = o.r * (1.6 + .4 * Math.sin(t * 1.3 + k * 2.1)); g.beginPath(); g.moveTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); g.lineTo(o.x + Math.cos(a) * l, o.y + Math.sin(a) * l); g.stroke(); }
+    g.restore();
+    const core = g.createRadialGradient(o.x - o.r * .2, o.y - o.r * .2, o.r * .1, o.x, o.y, o.r); core.addColorStop(0, '#ffffff'); core.addColorStop(.55, shade2(o.col)); core.addColorStop(1, o.col);
+    g.fillStyle = core; g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.14)'; for (let k = 0; k < 14; k++) { const a = k * 2.4 + t * .1, d = o.r * (.3 + .55 * ((k * 37) % 10) / 10); g.beginPath(); g.arc(o.x + Math.cos(a) * d, o.y + Math.sin(a) * d, o.r * .12, 0, 7); g.fill(); }
+  }
+  // 行星: 亮面轉向恆星 (sprite 的亮面在左上 -135°)
+  function drawPlanetAt(idx, x, y, r) {
+    const sp = planetSprite(idx), sz = r * 2 / .78, a = W.sun ? Math.atan2(W.sun.y - y, W.sun.x - x) + Math.PI * .75 : 0;
+    g.save(); g.translate(x, y); g.rotate(a); g.drawImage(sp.c, -sz / 2, -sz / 2, sz, sz); g.restore();
+  }
 
   function jump(to) {
     warping = true; snd('warp');
@@ -1535,6 +1601,19 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const vis = (x, y, r = 0) => Math.abs(x - cx) < vw + r && Math.abs(y - cy) < vh + r;
     // 星系邊界
     g.strokeStyle = 'rgba(255,80,80,.25)'; g.lineWidth = 6; g.setLineDash([30, 20]); g.strokeRect(-WORLD / 2, -WORLD / 2, WORLD, WORLD); g.setLineDash([]);
+    // 行星軌道, 恆星, 行星
+    if (W.stars) {
+      const t = performance.now() / 1000;
+      g.strokeStyle = 'rgba(180,200,255,.1)'; g.lineWidth = 4; g.setLineDash([40, 30]);
+      for (const r of W.orbits) { g.beginPath(); g.arc(W.sun.x, W.sun.y, r, 0, 6.2832); g.stroke(); }
+      g.setLineDash([]);
+      for (const o of W.stars) if (vis(o.x, o.y, o.r * 4)) drawStar(o, t);
+      for (const q of W.planets) if (vis(q.x, q.y, q.r * 1.5)) {
+        drawPlanetAt(q.spr, q.x, q.y, q.r);
+        g.fillStyle = q.home ? '#9fe8ff' : 'rgba(220,230,255,.7)'; g.font = `900 ${q.home ? 26 : 22}px "Noto Sans TC", sans-serif`; g.textAlign = 'center';
+        g.fillText(q.home ? `${q.name}（${SYS[W.i].station}所在）` : q.name, q.x, q.y - q.r - 26);
+      }
+    }
     // 跳躍門
     for (const gt of W.gates) if (vis(gt.x, gt.y, 200)) {
       const t = performance.now() / 1000;
@@ -1554,7 +1633,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 可以探險的星球 (在小行星底下)
     if (W.planet && vis(W.planet.x, W.planet.y, W.planet.r * 2)) {
       const pp = W.planet, sp0 = planetSprite((W.i + 7) % SYS.length), sz = pp.r * 2 / .78;
-      g.drawImage(sp0.c, pp.x - sz / 2, pp.y - sz / 2, sz, sz);
+      drawPlanetAt((W.i + 7) % SYS.length, pp.x, pp.y, pp.r);
       g.fillStyle = '#ffe08a'; g.font = '900 26px "Noto Sans TC", sans-serif'; g.textAlign = 'center';
       const lastE = S.explored[W.i]; g.fillText(lastE != null && S.time - lastE < 600 ? '已探險（過一陣子再來）' : '🪐 可以降落探險的星球', pp.x, pp.y - pp.r - 30);
     }
@@ -1707,6 +1786,12 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const R = mini.width; mg.clearRect(0, 0, R, R);
     const k = R / WORLD, P = (x, y) => [R / 2 + x * k, R / 2 + y * k];
     mg.fillStyle = 'rgba(150,160,175,.6)'; for (const r of W.rocks) { const [x, y] = P(r.x, r.y); mg.fillStyle = r.crystal ? 'rgba(200,140,255,.8)' : 'rgba(150,160,175,.6)'; mg.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    if (W.stars) {
+      const [sx, sy] = P(W.sun.x, W.sun.y); mg.strokeStyle = 'rgba(180,200,255,.2)'; mg.lineWidth = 1;
+      for (const r of W.orbits) { mg.beginPath(); mg.arc(sx, sy, r * k, 0, 7); mg.stroke(); }
+      for (const o of W.stars) { const [x, y] = P(o.x, o.y); mg.fillStyle = o.col; mg.beginPath(); mg.arc(x, y, Math.max(4, o.r * k * 1.6), 0, 7); mg.fill(); }
+      for (const q of W.planets) { const [x, y] = P(q.x, q.y); mg.fillStyle = q.home ? '#9fe8ff' : '#8a9ab8'; mg.beginPath(); mg.arc(x, y, q.home ? 4 : 3, 0, 7); mg.fill(); }
+    }
     for (const gt of W.gates) { const [x, y] = P(gt.x, gt.y); mg.strokeStyle = '#8fd0ff'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, 7, 0, 7); mg.stroke(); }
     if (W.station) { const [x, y] = P(0, 0); mg.fillStyle = '#3fe0ff'; mg.fillRect(x - 6, y - 6, 12, 12); }
     if (W.base) { const [x, y] = P(0, 0); mg.fillStyle = '#ff5030'; mg.fillRect(x - 6, y - 6, 12, 12); }
