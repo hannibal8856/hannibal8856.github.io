@@ -237,7 +237,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   const RACES = {
     human: { name: '人類', icon: '🧑‍🚀', home: 0, desc: '金屬打造的戰艦，各項能力平均，<b>護盾回充快 50%</b>。', mods: { hull: 1, shield: 1.1, speed: 1, turn: 1, mine: 1, dmg: 1, cargo: 1 }, cols: ['#9fc6e6', '#a9c3d6', '#c9cfd8', '#b8c2d4', '#d0d6de'] },
     plant: { name: '樹人', icon: '🌿', home: 2, desc: '藤蔓和葉片長成的活體船，<b>船體會自己慢慢長回來</b>，挖礦快 50%、貨艙大 15%，但速度慢 10%。', mods: { hull: 1.15, shield: .85, speed: .9, turn: .9, mine: 1.5, dmg: .95, cargo: 1.15 }, cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a'] },
-    orca: { name: '虎鯨', icon: '🐋', home: 4, desc: '鯨魚造型的生物船，<b>速度快 20%、轉向靈活</b>，<b>撞到海盜會造成大傷害</b>（聲波衝撞），但貨艙小 10%。', mods: { hull: 1.05, shield: .9, speed: 1.2, turn: 1.3, mine: .9, dmg: 1.05, cargo: .9 }, cols: ['#2a2e36', '#262a32', '#22262e', '#1e222a', '#1a1e26'] },
+    orca: { name: '虎鯨', icon: '🐋', home: 4, desc: '鯨魚造型的生物船，<b>速度快 20%、轉向靈活</b>，<b>撞到海盜會造成大傷害</b>（鯨躍衝撞），但貨艙小 10%。', mods: { hull: 1.05, shield: .9, speed: 1.2, turn: 1.3, mine: .9, dmg: 1.05, cargo: .9 }, cols: ['#2a2e36', '#262a32', '#22262e', '#1e222a', '#1a1e26'] },
   };
   // 裝備槽: 船越大槽越多 (所有裝備共用); 船員人數
   const SLOTS = [3, 5, 7, 9, 12], CREW = [4, 8, 14, 22, 32];
@@ -254,7 +254,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     drill: { name: '採礦雷射組', icon: '⛏️', cat: 's', size: 1, min: 0, cost: 1100, desc: '挖礦速度 +50%' },
     hangar: { name: '艦載機機庫', icon: '🛩️', cat: 'w', race: 'human', size: 2, min: 2, cost: 14000, desc: '人類終極武器：放出 3 架艦載機自動追打海盜。被擊落的艦載機會在機庫補充' },
     spore: { name: '孢子槽', icon: '🍄', cat: 'w', race: 'plant', size: 2, min: 2, cost: 12000, desc: '樹人終極武器：靠近敵人時噴出孢子雲，孢子穿透護盾、附著在敵艦上慢慢腐蝕裝甲（可疊 3 層）' },
-    wave: { name: '浪擊聲吶', icon: '🌊', cat: 'w', race: 'orca', size: 2, min: 2, cost: 13000, desc: '虎鯨終極武器：像虎鯨群獵一樣，先用回聲定位標記附近的敵人（受到傷害 +40%），再掀起聲波巨浪把它們推開、震暈 2 秒' },
+    wave: { name: '引力潮汐', icon: '🌀', cat: 'w', race: 'orca', size: 2, min: 2, cost: 13000, desc: '虎鯨終極武器：像虎鯨群獵時一起掀浪沖下獵物。先用雷達定位標記附近的敵人（受到傷害 +40%），再放出引力波（時空本身的波動，真空裡也傳得到）把它們推開、震暈 2 秒' },
     bar: { name: '酒吧', icon: '🍺', cat: 'l', size: 1, min: 0, cost: 1200, morale: 15, desc: '士氣上限 +15' },
     spa: { name: '水療池', icon: '♨️', cat: 'l', size: 1, min: 1, cost: 2000, morale: 18, desc: '士氣上限 +18，士氣回升更快' },
     pool: { name: '游泳池', icon: '🏊', cat: 'l', size: 2, min: 1, cost: 3200, morale: 28, desc: '士氣上限 +28' },
@@ -879,7 +879,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     else if (kind === 'rail') { o.type = 'sawtooth'; o.frequency.setValueAtTime(1800, now); o.frequency.exponentialRampToValueAtTime(80, now + .35); gn.gain.setValueAtTime(.08, now); gn.gain.exponentialRampToValueAtTime(.001, now + .4); o.start(now); o.stop(now + .42); }
     else if (kind === 'missile') { o.type = 'triangle'; o.frequency.setValueAtTime(300, now); o.frequency.exponentialRampToValueAtTime(900, now + .25); gn.gain.setValueAtTime(.05, now); gn.gain.exponentialRampToValueAtTime(.001, now + .3); o.start(now); o.stop(now + .32); }
     else if (kind === 'spore') { o.type = 'sine'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(90, now + .5); gn.gain.setValueAtTime(.07, now); gn.gain.exponentialRampToValueAtTime(.001, now + .55); o.start(now); o.stop(now + .56); }
-    else if (kind === 'wave') { o.type = 'sine'; o.frequency.setValueAtTime(900, now); o.frequency.exponentialRampToValueAtTime(140, now + .7); gn.gain.setValueAtTime(.12, now); gn.gain.exponentialRampToValueAtTime(.001, now + .8); o.start(now); o.stop(now + .82); }
+    else if (kind === 'wave') { o.type = 'sine'; o.frequency.setValueAtTime(160, now); o.frequency.exponentialRampToValueAtTime(40, now + .7); gn.gain.setValueAtTime(.12, now); gn.gain.exponentialRampToValueAtTime(.001, now + .8); o.start(now); o.stop(now + .82); }
     else if (kind === 'ciws') { o.type = 'square'; o.frequency.setValueAtTime(1400, now); gn.gain.setValueAtTime(.03, now); gn.gain.exponentialRampToValueAtTime(.001, now + .05); o.start(now); o.stop(now + .06); }
     else if (kind === 'hit') { o.type = 'square'; o.frequency.setValueAtTime(180, now); gn.gain.setValueAtTime(.05, now); gn.gain.exponentialRampToValueAtTime(.001, now + .08); o.start(now); o.stop(now + .09); }
   }
@@ -921,7 +921,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
             p.hp -= dmg; p.hit = .2; p.ramCd = .7;
             const a = Math.atan2(p.y - pl.y, p.x - pl.x); p.vx += Math.cos(a) * 400; p.vy += Math.sin(a) * 400;
             W.flashes.push({ x: (p.x + pl.x) / 2, y: (p.y + pl.y) / 2, r: s.size, t: .4, t0: .4 }); burst(p.x, p.y, '#7fd8ff', 12, .8); snd('boom');
-            W.floaters.push({ x: p.x, y: p.y - p.size, t: 1, text: '聲波衝撞！' + Math.round(dmg), col: '#9fe8ff' });
+            W.floaters.push({ x: p.x, y: p.y - p.size, t: 1, text: '鯨躍衝撞！' + Math.round(dmg), col: '#9fe8ff' });
             damage(dmg * .08);
             if (p.hp <= 0) { killPirate(p); break; }
           }
@@ -1025,14 +1025,14 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
           snd('spore');
         }
       }
-      // 虎鯨: 浪擊聲吶 (範圍 600, 每 7 秒)
+      // 虎鯨: 引力潮汐 (範圍 620, 每 7 秒); 被打到的敵艦會翻轉晃動 (p.spin)
       pl.wT = (pl.wT || 0) - dt;
       if (s.waves && pl.wT <= 0 && W.pirates.some(q => Math.hypot(q.x - pl.x, q.y - pl.y) < 650)) {
         pl.wT = 7 / s.waves;
         W.waves.push({ x: pl.x, y: pl.y, t: 0, dur: .9, r: 620 });
         for (const q of W.pirates) {
           const d = Math.hypot(q.x - pl.x, q.y - pl.y);
-          if (d < 620 + q.size * .5) { const a = Math.atan2(q.y - pl.y, q.x - pl.x), push = (1 - d / 700) * 650 * (q.boss ? .25 : 1); q.vx += Math.cos(a) * push; q.vy += Math.sin(a) * push; q.x += Math.cos(a) * push * .15; q.y += Math.sin(a) * push * .15; q.mark = 6; q.stun = q.boss ? .8 : 2; q.hp -= 30 * (1 + S.cls * .4); if (q.hp <= 0) killPirate(q); }
+          if (d < 620 + q.size * .5) { const a = Math.atan2(q.y - pl.y, q.x - pl.x), push = (1 - d / 700) * 650 * (q.boss ? .25 : 1); q.vx += Math.cos(a) * push; q.vy += Math.sin(a) * push; q.x += Math.cos(a) * push * .15; q.y += Math.sin(a) * push * .15; q.mark = 6; q.stun = q.boss ? .8 : 2; q.spin = 1.2; q.hp -= 30 * (1 + S.cls * .4); if (q.hp <= 0) killPirate(q); }
         }
         snd('wave');
       }
@@ -1080,6 +1080,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       p.x = clamp(p.x + p.vx * dt, -WORLD / 2, WORLD / 2); p.y = clamp(p.y + p.vy * dt, -WORLD / 2, WORLD / 2);
       p.cd -= dt; p.hit = Math.max(0, p.hit - dt);
       if (p.mark > 0) p.mark -= dt;
+      if (p.spin > 0) p.spin -= dt;
       if (p.stun > 0) { p.stun -= dt; p.cd = Math.max(p.cd, .2); p.mcd = Math.max(p.mcd ?? 0, .2); }
       if (p.spore && p.spore.t > 0) { p.spore.t -= dt; p.hp -= p.spore.dps * p.spore.n * dt; if (Math.random() < .3) W.parts.push({ x: p.x + rnd(-p.size, p.size) * .5, y: p.y + rnd(-p.size, p.size) * .5, vx: rnd(-15, 15), vy: rnd(-15, 15), t: .8, col: '#b8e04a', r: 2.5 }); if (p.hp <= 0) { killPirate(p); break; } } else if (p.spore) p.spore = null;
       if (!pl.dead && d < P.range + s.size * .5 && p.cd <= 0 && !nearSafeStation()) {
@@ -1254,10 +1255,10 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     }
     // 海盜
     for (const p of W.pirates) if (vis(p.x, p.y, p.size)) {
-      g.save(); g.translate(p.x, p.y); g.rotate(p.a);
+      g.save(); g.translate(p.x, p.y); g.rotate(p.a + (p.spin > 0 ? Math.sin(p.spin * 14) * p.spin * .7 : 0));
       drawShip(g, 'p' + p.t, p.size, PIR[p.t].col, { thrust: .6, flash: p.hit > 0 });
       g.restore();
-      // 狀態: 聲吶標記 (藍色瞄準圈), 震暈 (星星), 孢子 (綠色)
+      // 狀態: 雷達標記 (藍色瞄準圈), 震暈 (星星), 孢子 (綠色)
       if (p.mark > 0) { g.strokeStyle = 'rgba(120,210,255,.8)'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.arc(p.x, p.y, p.size + 12, 0, 7); g.stroke(); g.setLineDash([]); }
       if (p.stun > 0) { g.font = `${14 + p.size * .2}px sans-serif`; g.textAlign = 'center'; g.fillText('💫', p.x, p.y - p.size - 30); }
       if (p.spore && p.spore.t > 0) { g.fillStyle = 'rgba(170,220,60,.25)'; g.beginPath(); g.arc(p.x, p.y, p.size * .9, 0, 7); g.fill(); }
@@ -1285,14 +1286,29 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       g.strokeStyle = b.mine ? '#9ff8ff' : '#ffb070'; g.lineWidth = b.w * 1.2; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(tx, ty); g.stroke();
       g.strokeStyle = '#ffffff'; g.lineWidth = b.w * .45; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .015, b.y - b.vy * .015); g.stroke();
     }
-    // 聲吶巨浪: 一圈圈往外擴散的聲波, 前緣像浪花
+    // 引力潮汐: 時空波紋往外擴散, 波前像浪, 內側有被扭曲的網格
     for (const w of W.waves) {
+      const t0 = clamp(w.t / w.dur, 0, 1);
+      if (t0 < 1) {
+        // 被扭曲的時空網格 (淡淡的)
+        const R0 = w.r * t0;
+        g.save(); g.beginPath(); g.arc(w.x, w.y, R0, 0, 7); g.clip();
+        g.strokeStyle = `rgba(170,140,255,${(1 - t0) * .25})`; g.lineWidth = 1.5;
+        for (let k = -6; k <= 6; k++) {
+          g.beginPath(); for (let j = -6; j <= 6; j++) { const x = w.x + j * 100, y = w.y + k * 100, d = Math.hypot(x - w.x, y - w.y), off = Math.sin(d * .03 - w.t * 12) * 14 * (1 - t0); j > -6 ? g.lineTo(x + off, y + off) : g.moveTo(x + off, y + off); } g.stroke();
+          g.beginPath(); for (let j = -6; j <= 6; j++) { const x = w.x + k * 100, y = w.y + j * 100, d = Math.hypot(x - w.x, y - w.y), off = Math.sin(d * .03 - w.t * 12) * 14 * (1 - t0); j > -6 ? g.lineTo(x + off, y + off) : g.moveTo(x + off, y + off); } g.stroke();
+        }
+        g.restore();
+      }
       for (let k = 0; k < 3; k++) {
         const tt = clamp((w.t - k * .12) / w.dur, 0, 1); if (tt <= 0 || tt >= 1) continue;
         const r = w.r * tt;
-        g.strokeStyle = `rgba(120,210,255,${(1 - tt) * .8})`; g.lineWidth = 10 * (1 - tt) + 2; g.beginPath(); g.arc(w.x, w.y, r, 0, 7); g.stroke();
-        g.strokeStyle = `rgba(230,250,255,${(1 - tt) * .6})`; g.lineWidth = 2;
-        g.beginPath(); for (let a = 0; a <= 6.3; a += .08) { const rr = r + Math.sin(a * 18 + w.t * 20) * 6; a ? g.lineTo(w.x + Math.cos(a) * rr, w.y + Math.sin(a) * rr) : g.moveTo(w.x + rr, w.y); } g.stroke();
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const rg = g.createRadialGradient(w.x, w.y, Math.max(0, r - 40), w.x, w.y, r + 10); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(.7, `rgba(130,90,255,${(1 - tt) * .35})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(w.x, w.y, r + 10, 0, 7); g.fill();
+        g.strokeStyle = `rgba(150,200,255,${(1 - tt) * .8})`; g.lineWidth = 8 * (1 - tt) + 2;
+        g.beginPath(); for (let a = 0; a <= 6.3; a += .06) { const rr = r + Math.sin(a * 9 + w.t * 14) * 10 * (1 - tt); a ? g.lineTo(w.x + Math.cos(a) * rr, w.y + Math.sin(a) * rr) : g.moveTo(w.x + rr, w.y); } g.closePath(); g.stroke();
+        g.restore();
       }
     }
     // 孢子雲
