@@ -1,22 +1,4 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="遊戲廳">
-<meta name="theme-color" content="#12202c">
-<script>
-addEventListener('DOMContentLoaded', function () {
-  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
-  var a = document.createElement('a');
-  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
-  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
-  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;opacity:.55;-webkit-tap-highlight-color:transparent';
-  document.body.appendChild(a);
-});
-</script>
 <title>星際艦長</title>
 <meta name="description" content="太空船遊戲：開船挖礦、在星系間跳躍貿易、打海盜接任務賺錢，從護衛艦一路升級到戰艦。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -72,8 +54,12 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .dlg h2 .grow { flex: 1; }
 .dlg p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
 .money2 { font-family: var(--f-num); color: var(--gold); font-size: 15px; }
-.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-@media (max-width: 560px) { .tabs { grid-template-columns: repeat(3, 1fr); } }
+.tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+@media (max-width: 560px) { .tabs { grid-template-columns: repeat(4, 1fr); } }
+.offBtns { display: grid; grid-template-columns: repeat(2, auto); gap: 4px; }
+.offBtns .sb { padding: 5px 7px; font-size: 12px; }
+.offBtns .sb.on { background: rgba(255,201,74,.3); border-color: #ffc94a; }
+.stars { color: #ffc94a; letter-spacing: 1px; }
 .slotRow { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 7px 9px; }
 .slotRow .ic { font-size: 22px; text-align: center; }
 .slotRow.empty { border-style: dashed; color: var(--muted); }
@@ -160,7 +146,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   <div class="dlg">
     <h2><span id="stName">新港站</span><small id="stSys"></small><span class="grow"></span><span class="money2" id="stMoney"></span></h2>
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-t="market">市場</button><button type="button" role="tab" data-t="missions">任務</button><button type="button" role="tab" data-t="refit">改裝</button><button type="button" role="tab" data-t="fit">裝備</button><button type="button" role="tab" data-t="yard">船廠</button><button type="button" role="tab" data-t="map">星圖</button>
+      <button type="button" role="tab" data-t="market">市場</button><button type="button" role="tab" data-t="missions">任務</button><button type="button" role="tab" data-t="refit">改裝</button><button type="button" role="tab" data-t="fit">裝備</button><button type="button" role="tab" data-t="crew">船員</button><button type="button" role="tab" data-t="yard">船廠</button><button type="button" role="tab" data-t="map">星圖</button>
     </div>
     <div class="pane" id="pane"></div>
     <div class="foot"><button class="ghost" id="repairBtn" type="button">修理</button><button class="go" id="undockBtn" type="button">出發</button></div>
@@ -299,19 +285,80 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   const shipNameX = 0;
   const shipName = (k, race = S.race) => RACES[race].name + SHIPS[k].name;
   // 船的數值 = 船級基本值 × 種族倍率 × 改裝
-  const stOf = (k, race, u, mods = [], morale = 70) => {
+  const stOf = (k, race, u, mods = [], morale = 70, ob = {}) => {
     const b = SHIPS[k], rm = RACES[race].mods, m = q => 1 + .15 * u[q], c = q => modCount(mods, q);
     const shield = b.shield * rm.shield * m('shield') * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield'));
     // 士氣係數: 士氣 0 → 0.8 倍, 100 → 1.2 倍 (射速、挖礦、護盾回充)
-    const mf = .8 + .4 * clamp(morale, 0, 100) / 100;
+    // 副艦長每點讓士氣效果再 +3%; 輪機長每點速度 +5%, 護盾回充 +10%; 武器官每點傷害 +6%, 射速 +4%
+    const xo = ob.xo || 0, en = ob.eng || 0, wp = ob.wpn || 0;
+    const mf = (.8 + .4 * clamp(morale, 0, 100) / 100) * (1 + .03 * xo);
     const cargo0 = b.cargo * rm.cargo * m('cargo');
-    return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * rm.hull * m('armor') * (1 + .5 * c('rhull'))), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon'),
-      rate: b.rate * mf, speed: b.speed * rm.speed * (1 + .08 * u.engine) * (1 + .18 * Math.min(3, c('turbo'))) * (1 + .35 * c('rengine')), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining) * (1 + .5 * c('drill')) * mf,
-      regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield')) * mf,
+    return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * rm.hull * m('armor') * (1 + .5 * c('rhull'))), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon') * (1 + .06 * wp),
+      rate: b.rate * mf * (1 + .04 * wp), speed: b.speed * rm.speed * (1 + .08 * u.engine) * (1 + .18 * Math.min(3, c('turbo'))) * (1 + .35 * c('rengine')) * (1 + .05 * en), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining) * (1 + .5 * c('drill')) * mf,
+      regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield')) * mf * (1 + .1 * en),
       missiles: c('missile'), rails: c('railgun') + 2 * c('rlance'), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
-      moraleCap: Math.min(100, 55 + (mods || []).reduce((a, x) => a + (x && MODS[x] && MODS[x].morale || 0), 0)) };
+      moraleCap: Math.min(100, 55 + Math.round(8 * xo) + (mods || []).reduce((a, x) => a + (x && MODS[x] && MODS[x].morale || 0), 0)) };
   };
-  const st = () => stOf(S.cls, S.race, S.up, S.mods, S.morale);
+  const st = () => stOf(S.cls, S.race, S.up, S.mods, S.morale, offBonus());
+
+  // ---------- 傳奇船員 ----------
+  // 救援遇險船艦時有機會加入; 安排到 4 個職位才有效果. 星級 = 加成點數, 專長和職位相同 x1.5
+  const POSTS = [
+    { k: 'xo', name: '副艦長', icon: '🎖', room: 'bridge', fx: p => `士氣上限 +${Math.round(8 * p)}、士氣效果 +${Math.round(3 * p)}%` },
+    { k: 'eng', name: '輪機長', icon: '🔧', room: 'engine', fx: p => `速度 +${Math.round(5 * p)}%、護盾回充 +${Math.round(10 * p)}%` },
+    { k: 'wpn', name: '武器官', icon: '🎯', room: 'w', fx: p => `傷害 +${Math.round(6 * p)}%、射速 +${Math.round(4 * p)}%` },
+    { k: 'dc', name: '損管官', icon: '🧯', room: 'quarters', fx: p => `受到傷害 -${Math.round(4 * p)}%、船體每秒修復 ${(.2 * p).toFixed(1)}%` },
+  ];
+  const OFF_MAX = 8;
+  const OFF_NAMES = {
+    human: ['諾娃・瑞德', '鐵手馬可', '伊蓮・星野', '老雷・巴克', '莎夏・沃夫', '凱・藍斯', '米菈・陳', '獨眼泰德'],
+    plant: ['老橡歐克斯', '藤蔓薇拉', '松針派恩', '苔原莫絲', '紅楓梅普', '竹節阿篁', '仙人掌卡圖', '千年榕'],
+    orca: ['深潛瑪琳', '白斑歐卡', '回聲艾可', '浪尖塔妮', '老鰭芬恩', '月光露娜', '黑潮庫羅', '銀尾希兒'],
+  };
+  const OFF_FACE = { human: ['👩‍✈️', '👨‍✈️', '🧑‍🔧', '👩‍🚀', '👨‍🚀'], plant: ['🌳', '🌲', '🌵', '🌴', '🎋'], orca: ['🐋', '🐳', '🐬'] };
+  const OFF_BIO = {
+    xo: ['帶過三艘戰艦的老將，一開口全船都安靜下來。', '記得每個船員的生日，大家都願意跟著拚。'],
+    eng: ['能讓任何引擎多擠出一成馬力。', '聽引擎的聲音就知道哪裡壞了。'],
+    wpn: ['在小行星帶裡百發百中的神射手。', '算彈道比電腦還快。'],
+    dc: ['曾在火海裡搶修好整艘戰艦。', '船體破洞？給我三十秒。'],
+  };
+  function offPower(post) {
+    const id = S && S.posts && S.posts[post], o = id && S.officers.find(x => x.id === id);
+    return o ? o.stars * (o.spec === post ? 1.5 : 1) : 0;
+  }
+  const offBonus = () => ({ xo: offPower('xo'), eng: offPower('eng'), wpn: offPower('wpn'), dc: offPower('dc') });
+  const offPostOf = id => POSTS.find(q => S.posts[q.k] === id);
+  // 被救的船上有傳奇船員: 回傳加入的人 (已滿或名字用完就回傳 null)
+  function joinOfficer(race) {
+    if (S.officers.length >= OFF_MAX) return null;
+    const used = new Set(S.officers.map(o => o.name)), names = OFF_NAMES[race].filter(n => !used.has(n));
+    if (!names.length) return null;
+    const r = Math.random(), stars = r < .55 ? 1 : r < .88 ? 2 : 3, spec = pick(POSTS).k;
+    const o = { id: Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: pick(names), race, emoji: pick(OFF_FACE[race]), spec, stars, bio: pick(OFF_BIO[spec]) };
+    S.officers.push(o); return o;
+  }
+  const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  function crewHTML() {
+    let h = `<p>傳奇船員 ${S.officers.length}／${OFF_MAX} 位，救援遇險的太空船時有機會遇到。安排到職位才有效果，星級越高越強；<b>專長和職位相同，效果 ×1.5</b>。</p>`;
+    for (const q of POSTS) {
+      const id = S.posts[q.k], o = id && S.officers.find(x => x.id === id), pw = offPower(q.k);
+      h += `<div class="item"><div><b>${q.icon} ${q.name}</b>：${o ? `${o.emoji} ${o.name} <span class="stars">${starTxt(o.stars)}</span>${o.spec === q.k ? ' <b style="color:var(--green)">專長相符</b>' : ''}` : '<span style="opacity:.6">空缺</span>'}<small>${o ? q.fx(pw) : q.fx(1) + '（1 星）'}</small></div><div class="btns">${o ? `<button class="sb" data-post="${q.k}" data-off="" type="button">解除</button>` : ''}</div></div>`;
+    }
+    if (!S.officers.length) h += `<p>💡 還沒有傳奇船員。出航時留意 🆘 求救訊號！</p>`;
+    for (const o of S.officers) {
+      const at = offPostOf(o.id), sp = POSTS.find(q => q.k === o.spec);
+      h += `<div class="item"><div><b>${o.emoji} ${o.name}</b> <span class="stars">${starTxt(o.stars)}</span><small>${RACES[o.race].icon} ${RACES[o.race].name}・專長 ${sp.icon}${sp.name}${at ? `・<b style="color:#ffc94a">現任${at.name}</b>` : ''}<br>${o.bio}</small></div><div class="offBtns">` +
+        POSTS.map(q => `<button class="sb ${at === q ? 'on' : ''}" data-post="${q.k}" data-off="${at === q ? '' : o.id}" type="button">${q.icon}${q.name}</button>`).join('') + `</div></div>`;
+    }
+    return h;
+  }
+  // 任命 (id 空字串 = 解除). 一個人只能擔任一個職位
+  function assignPost(post, id) {
+    if (id) for (const q of POSTS) if (S.posts[q.k] === id) S.posts[q.k] = null;
+    S.posts[post] = id || null;
+    const after = st(); pl.shield = Math.min(after.shield, pl.shield); pl.hull = Math.min(after.hull, pl.hull);   // 士氣超過上限會自己慢慢降, 不用在這裡砍
+    snd('coin');
+  }
   // 舊存檔補上新欄位; 槽位數跟著船級
   function normalize(x) {
     if (!x.mods) x.mods = [];
@@ -322,6 +369,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (!x.relics) x.relics = [];   // 撿到還沒裝上的古文明裝備
     if (!x.explored) x.explored = {};
     if (x.evT == null) x.evT = 120;
+    if (!x.officers) x.officers = [];   // 傳奇船員
+    if (!x.posts) x.posts = { xo: null, eng: null, wpn: null, dc: null };
     return x;
   }
   const cargoUsed = () => Object.values(S.cargo).reduce((a, b) => a + b, 0) + S.missions.filter(m => m.type === 'deliver').reduce((a, m) => a + m.n, 0);
@@ -1009,7 +1058,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         S.credits += reward; S.rep++; S.morale = Math.min(100, S.morale + 10);
         const gift = pick(['food', 'meds', 'parts']); S.cargo[gift] = (S.cargo[gift] || 0) + 3;
         snd('coin'); W.event = null;
-        showMsg('🛟 救援成功！', `${RACES[ev.race].icon} ${RACES[ev.race].name}的${SHIPS[ev.k].name}船長說：「謝謝你！要不是你及時趕到……」<br>獲得謝禮 <b>$${fmt(reward)}</b>、3 箱${GOODS.find(x => x.k === gift).name}，聲望 +1，船員士氣 +10。`);
+        const off = Math.random() < .35 ? joinOfficer(ev.race) : null, osp = off && POSTS.find(q => q.k === off.spec);
+        showMsg('🛟 救援成功！', `${RACES[ev.race].icon} ${RACES[ev.race].name}的${SHIPS[ev.k].name}船長說：「謝謝你！要不是你及時趕到……」<br>獲得謝禮 <b>$${fmt(reward)}</b>、3 箱${GOODS.find(x => x.k === gift).name}，聲望 +1，船員士氣 +10。` +
+          (off ? `<br><br>🌟 <b>傳奇船員加入！</b><br><span style="font-size:28px">${off.emoji}</span> <b>${off.name}</b> <span class="stars">${starTxt(off.stars)}</span><br>專長：${osp.icon}${osp.name}。${off.bio}<br>「我欠你一條命，讓我上你的船吧！」<br><small>停靠太空站時到「船員」分頁安排職位。</small>` : ''));
       }
     }
     if (W.mermaid) {
@@ -1147,6 +1198,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       pl.lastHit += dt; pl.inv = Math.max(0, pl.inv - dt);
       if (pl.lastHit > 3) pl.shield = Math.min(s.shield, pl.shield + s.regen * dt);
       // 樹人: 船體自己長回來 (沒被打時快一點)
+      const dcp = offPower('dc'); if (dcp && pl.hull < s.hull) pl.hull = Math.min(s.hull, pl.hull + s.hull * .002 * dcp * dt);
       if (S.race === 'plant' && pl.hull < s.hull) pl.hull = Math.min(s.hull, pl.hull + s.hull * (pl.lastHit > 2 ? .012 : .003) * dt);
       // 虎鯨: 高速撞上海盜造成大傷害
       if (S.race === 'orca') {
@@ -1408,6 +1460,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   function damage(n) {
     if (pl.inv > 0) return;
     pl.lastHit = 0; snd('hit');
+    n *= 1 - .04 * offPower('dc');
     const sh = Math.min(pl.shield, n); pl.shield -= sh; n -= sh;
     pl.hull -= n;
     if (pl.hull <= 0) die();
@@ -1805,6 +1858,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       }
     } else if (tab === 'fit') {
       h += fitHTML(true);
+    } else if (tab === 'crew') {
+      h += crewHTML();
     } else if (tab === 'yard') {
       const own = SYS[i].race === S.race;
       h += own ? `<p>新船會換掉舊船（舊船折價 50% 抵用），改裝等級重新開始，貨艙裡的東西會搬過去。</p>` : `<p>這裡${SYS[i].race ? `是${RACES[SYS[i].race].name}的船廠，只賣${RACES[SYS[i].race].name}的船` : '是中立太空站，沒有船廠'}。<b>${RACES[S.race].name}的船要回${RACES[S.race].name}的太空站</b>（${SYS.filter(x => x.race === S.race).map(x => x.station).join('、')}）才買得到。</p>`;
@@ -1843,6 +1898,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (S.credits < cost || lv >= 5) return;
       const before = st(); S.credits -= cost; S.up[u.k]++; const after = st();
       pl.hull += after.hull - before.hull; pl.shield += after.shield - before.shield; snd('coin');
+    } else if (b.dataset.post) {
+      assignPost(b.dataset.post, b.dataset.off);
     } else if (b.dataset.slot !== undefined || b.dataset.inst || b.dataset.unin !== undefined || b.dataset.ammo || b.dataset.layout || b.dataset.cancel !== undefined) {
       fitClick(b); return;
     } else if (b.dataset.shipBuy) {
@@ -2037,6 +2094,17 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       c.save(); c.translate(p.x, p.y + bob); if ((p.dir || 1) < 0) c.scale(-1, 1); if (orca) c.rotate(Math.sin(p.ph) * .15);
       c.font = `${(orca ? 17 : 15) * (L.vert ? 1.25 : 1)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(em, 0, 0); c.restore();
     }
+    // 傳奇船員: 站在各自崗位, 武器官在第一間武器艙 (沒有就在艦橋)
+    const byRoom = {};
+    for (const q of POSTS) {
+      const id = S.posts[q.k], o = id && S.officers.find(x => x.id === id); if (!o) continue;
+      const r = q.room === 'w' ? (L.rooms.find(x => x.cat === 'w') || L.rooms[0]) : L.rooms.find(x => x.k === q.room); if (!r) continue;
+      const n = byRoom[r.k + r.slot] = (byRoom[r.k + r.slot] || 0) + 1;
+      const ox = r.cx + (n === 1 ? 0 : n === 2 ? -r.wpx * .25 : r.wpx * .25), oy = r.y + r.h * .66 + Math.sin(now * 2 + n) * 1.5, fs = L.vert ? 22 : 18;
+      c.fillStyle = 'rgba(255,201,74,.25)'; c.strokeStyle = '#ffc94a'; c.lineWidth = 2; c.beginPath(); c.arc(ox, oy, fs * .8, 0, 7); c.fill(); c.stroke();
+      c.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(o.emoji, ox, oy);
+      c.font = `900 ${L.vert ? 11 : 10}px "Noto Sans TC", sans-serif`; c.fillStyle = '#ffd36a'; c.fillText(q.name, ox, oy + fs * .8 + 8);
+    }
     // 圖例
     c.font = '700 12px "Noto Sans TC", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const ly = L.vert ? L.H2 - 18 : 403;
@@ -2095,7 +2163,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   requestAnimationFrame(frame);
-  window.__sc = { startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
+  window.__sc = { joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
 })();
 </script>
 </html>
