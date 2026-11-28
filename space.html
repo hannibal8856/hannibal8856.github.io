@@ -115,7 +115,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   </div>
   <div class="grow"></div>
   <canvas id="mini" width="220" height="220"></canvas>
-  <div class="tools"><button class="tb" id="mapBtn" type="button" aria-label="星圖">🗺</button><button class="tb" id="layoutBtn" type="button" aria-label="船艙">🔧</button><button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button><button class="tb" id="pauseBtn" type="button" aria-label="暫停">⏸</button></div>
+  <div class="tools"><button class="tb" id="mapBtn" type="button" aria-label="星圖">🗺</button><button class="tb" id="layoutBtn" type="button" aria-label="船艙">🔧</button><button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button><button class="tb" id="pauseBtn" type="button" aria-label="暫停">⏸</button><button class="tb" id="netBtn" type="button" aria-label="和朋友連線">🌐</button></div>
 </div>
 <div class="missions" id="mList"></div>
 <div class="act"><button class="bigBtn gold" id="exploreBtn" type="button" hidden>🪐 探險</button><button class="bigBtn" id="dockBtn" type="button" hidden>停靠</button></div>
@@ -163,6 +163,10 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 <div class="screen" id="mapScr" hidden>
   <div class="dlg"><h2>星圖<span class="grow"></span><button class="sb" id="mapClose" type="button">關閉</button></h2><div id="mapBody"></div></div>
+</div>
+
+<div class="screen" id="netScr" hidden>
+  <div class="dlg"><h2>🌐 和朋友連線<span class="grow"></span><button class="sb" id="netClose" type="button">關閉</button></h2><div id="netBody"></div><div id="netList"></div></div>
 </div>
 
 <div class="screen" id="msgScr" hidden>
@@ -1582,6 +1586,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       pl.x = back.x + Math.cos(a) * 220; pl.y = back.y + Math.sin(a) * 220; pl.vx = Math.cos(a) * 200; pl.vy = Math.sin(a) * 200; pl.a = a; pl.inv = 2;
       $('fade').classList.remove('on'); warping = false;
       toast(`🌀 抵達 ${SYS[to].name}星系` + ['（安全）', '（偶爾有海盜）', '（危險：海盜很多）', '（極度危險：海盜巢穴）'][SYS[to].danger]);
+      const fr = Object.values(NET.others).filter(o => o.sys === to).map(o => o.n); if (fr.length) setTimeout(() => toast(`🌐 ${fr.join('、')} 也在這個星系`), 1500);
       save();
     }, 450);
   }
@@ -1675,6 +1680,18 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     }
     // NPC 船
     { const tt = performance.now() / 1000; for (const n of W.npcs) if (vis(n.x, n.y, n.size * 2)) drawNpc(n, tt); }
+    // 連線的朋友: 同一個星系才看得到, 位置平滑追上收到的座標
+    {
+      const now = performance.now(), f = Math.min(1, (now - (NET.rt || now)) / 1000 * 8); NET.rt = now;
+      for (const o of Object.values(NET.others)) {
+        if (o.sys !== W.i || o.dead) continue;
+        o.dx += (o.x - o.dx) * f; o.dy += (o.y - o.dy) * f;
+        let da = o.a - o.da; da = Math.atan2(Math.sin(da), Math.cos(da)); o.da += da * f;
+        const sz = SHIPS[o.cls].size; if (!vis(o.dx, o.dy, sz * 2)) continue;
+        g.save(); g.translate(o.dx, o.dy); g.rotate(o.da); drawShip(g, o.cls, sz, RACES[o.race].cols[o.cls], { thrust: o.th, race: o.race }); g.restore();
+        g.fillStyle = '#7fffd0'; g.font = '900 22px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText(`🌐 ${o.n}${o.dock ? '（停靠中）' : ''}`, o.dx, o.dy - sz - 26);
+      }
+    }
     // 艦載機
     for (const f of W.fighters) { g.save(); g.translate(f.x, f.y); g.rotate(f.a); drawShip(g, 0, 10, null, { thrust: .7, race: 'human' }); g.restore(); }
     // 玩家
@@ -1799,6 +1816,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     { const [x, y] = P(pl.x, pl.y); mg.strokeStyle = 'rgba(80,220,140,.45)'; mg.lineWidth = 1.5; mg.beginPath(); mg.arc(x, y, RADAR[S.cls] * k, 0, 7); mg.stroke(); }
     // 友軍 NPC (有識別訊號, 一直看得到): 貨輪綠色方塊, 巡邏艦青色三角
     for (const n of W.npcs) { const [x, y] = P(n.x, n.y); mg.fillStyle = n.kind === 'freighter' ? '#7ee08a' : '#5fd8ff'; if (n.kind === 'freighter') mg.fillRect(x - 2.5, y - 2.5, 5, 5); else { mg.beginPath(); mg.moveTo(x, y - 4); mg.lineTo(x + 3.5, y + 3); mg.lineTo(x - 3.5, y + 3); mg.fill(); } }
+    for (const o of Object.values(NET.others)) { if (o.sys !== W.i || o.dead) continue; const [x, y] = P(o.dx, o.dy); mg.fillStyle = '#7fffd0'; mg.beginPath(); mg.moveTo(x, y - 5); mg.lineTo(x + 5, y); mg.lineTo(x, y + 5); mg.lineTo(x - 5, y); mg.fill(); }
     // 海盜: 只有在雷達範圍內才看得到 (旗艦在巢穴, 位置大家都知道)
     if (W.planet) { const [x, y] = P(W.planet.x, W.planet.y); mg.fillStyle = '#ffe08a'; mg.beginPath(); mg.arc(x, y, 5, 0, 7); mg.fill(); }
     if (W.event) { const [x, y] = P(W.event.x, W.event.y); mg.strokeStyle = '#ff5050'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, 6 + Math.sin(performance.now() / 150) * 2, 0, 7); mg.stroke(); }
@@ -2248,7 +2266,172 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   requestAnimationFrame(frame);
-  window.__sc = { joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
+  // ---------- 連線 (PeerJS, 2026-11-28 使用者要求 "各自飛, 能碰面") ----------
+  // 房主的瀏覽器當轉運站: 每個人每 0.15 秒把自己的位置傳給房主, 房主再把所有人的位置發給大家.
+  // 海盜, 小行星, 事件都是各自的 (不同步), 只有船的位置和打招呼會傳. 存檔還是各自存在自己的裝置.
+  const NET = { role: null, code: '', peer: null, conns: [], host: null, others: {}, myId: '', status: '', err: '', seq: 0, rt: 0 };
+  const PEER_PREFIX = 'hannibal-space-', CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const SAYS = ['👋 嗨！', '👍 讚！', '⛏ 一起挖礦吧！', '⚠️ 小心海盜！', '🛟 救命啊！', '😂'];
+  const netQs = new URLSearchParams(location.search);
+  // ?peerhost=host:port 可以改用自己架的 PeerJS 伺服器 (測試用)
+  function peerOpts() { const h = netQs.get('peerhost'); if (!h) return { debug: 0 }; const [host, port] = h.split(':'); return { host, port: +port, path: '/', secure: false, debug: 0 }; }
+  let peerLib = null;
+  function loadPeer() {
+    if (window.Peer) return Promise.resolve(window.Peer);
+    if (peerLib) return peerLib;
+    const srcs = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+    peerLib = new Promise((res, rej) => {
+      let i = 0;
+      const next = () => {
+        if (i >= srcs.length) { peerLib = null; rej(new Error('load')); return; }
+        const sc = document.createElement('script'); sc.src = srcs[i++];
+        sc.onload = () => window.Peer ? res(window.Peer) : next();
+        sc.onerror = () => { sc.remove(); next(); };
+        document.head.appendChild(sc);
+      };
+      next();
+    });
+    return peerLib;
+  }
+  const nsend = (c, o) => { try { if (c && c.open) c.send(o); } catch (e) { /* 斷線中, 下次再傳 */ } };
+  const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
+  // 收到的資料一律整理過再用 (名字只取 12 字, 數字限定範圍)
+  const cleanSt = q => q && typeof q === 'object' ? { id: String(q.id || '').slice(0, 8), n: String(q.n || '艦長').slice(0, 12), race: RACES[q.race] ? q.race : 'human', cls: clamp(Math.round(num(q.cls)), 0, SHIPS.length - 1), sys: clamp(Math.round(num(q.sys)), 0, SYS.length - 1), x: clamp(num(q.x), -WORLD, WORLD), y: clamp(num(q.y), -WORLD, WORLD), a: num(q.a), th: q.th ? 1 : 0, dead: !!q.dead, dock: !!q.dock } : null;
+  const myState = () => S && W && pl ? { n: S.name, race: S.race, cls: S.cls, sys: W.i, x: Math.round(pl.x), y: Math.round(pl.y), a: +pl.a.toFixed(2), th: pl.thrust > .1 ? 1 : 0, dead: !!pl.dead, dock: inStation } : null;
+  function applyList(list) {
+    const seen = {};
+    for (const e of list) {
+      if (!e || !e.id || e.id === NET.myId) continue;
+      seen[e.id] = 1;
+      const o = NET.others[e.id];
+      if (!o) { NET.others[e.id] = { ...e, dx: e.x, dy: e.y, da: e.a }; continue; }
+      if (o.sys !== e.sys) { o.dx = e.x; o.dy = e.y; o.da = e.a; if (W && e.sys === W.i) toast(`🌐 ${e.n} 來到這個星系`); }
+      Object.assign(o, e);
+    }
+    for (const id in NET.others) if (!seen[id]) delete NET.others[id];
+  }
+  function showSay(name, text, sysMsg, id) {
+    toast(sysMsg ? `🌐 ${name} ${text}` : `🌐 ${name}：${text}`);
+    const o = id && NET.others[id];
+    if (o && W && o.sys === W.i) W.floaters.push({ x: o.dx, y: o.dy - SHIPS[o.cls].size - 60, t: 2, text, col: '#7fffd0' });
+  }
+  function netSayMine(text) {
+    if (!SAYS.includes(text) || !S) return;
+    if (W && pl) W.floaters.push({ x: pl.x, y: pl.y - st().size - 60, t: 2, text, col: '#ffe08a' });
+    if (NET.role === 'host') hostBcast({ t: 'say', id: 'h', name: S.name, text });
+    else nsend(NET.host, { t: 'say', text });
+  }
+  function hostBcast(o, except) { for (const r of NET.conns) if (r !== except) nsend(r.c, o); }
+  function netReset() {
+    if (NET.peer) { const pp = NET.peer; setTimeout(() => { try { pp.destroy(); } catch (e) { /* 已關閉 */ } }, 300); }
+    Object.assign(NET, { role: null, code: '', peer: null, conns: [], host: null, others: {}, myId: '', status: '' });
+  }
+  function netFail(msg) { netReset(); NET.err = msg; toast('🌐 ' + msg); netRender(); }
+  function netLeave() { if (NET.role === 'host') hostBcast({ t: 'bye' }); netReset(); NET.err = ''; netRender(); }
+  async function netHost() {
+    if (NET.role) return;
+    NET.role = 'host'; NET.err = ''; NET.status = '正在建立房間…'; netRender();
+    let Peer; try { Peer = await loadPeer(); } catch (e) { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+    for (let k = 0; k < 6 && !NET.peer && NET.role === 'host'; k++) {
+      const code = Array.from({ length: 4 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
+      const r = await new Promise(res => {
+        const pp = new Peer(PEER_PREFIX + code, peerOpts()); let done = false;
+        pp.on('open', () => { done = true; res({ pp, code }); });
+        pp.on('error', e => { if (!done) { done = true; try { pp.destroy(); } catch (x) { /* 已關閉 */ } res({ err: e }); } });
+        setTimeout(() => { if (!done) { done = true; try { pp.destroy(); } catch (x) { /* 已關閉 */ } res({ err: { type: 'timeout' } }); } }, 15000);
+      });
+      if (NET.role !== 'host') { if (r.pp) r.pp.destroy(); return; }
+      if (r.pp) { NET.peer = r.pp; NET.code = r.code; }
+      else if (r.err.type !== 'unavailable-id') return netFail('無法建立房間（' + (r.err.type || '網路錯誤') + '），請確認網路後再試一次。');
+    }
+    if (!NET.peer) return netFail('無法建立房間，請再試一次。');
+    NET.myId = 'h'; NET.status = '';
+    NET.peer.on('connection', c => {
+      const rec = { c, id: 'p' + (++NET.seq), st: null };
+      c.on('open', () => { NET.conns.push(rec); nsend(c, { t: 'id', id: rec.id }); });
+      c.on('data', d => hostRecv(rec, d));
+      const drop = () => { const i = NET.conns.indexOf(rec); if (i < 0) return; NET.conns.splice(i, 1); if (rec.st) { hostBcast({ t: 'say', name: rec.st.n, text: '離開了', sys: 1 }); showSay(rec.st.n, '離開了', true); } };
+      c.on('close', drop); c.on('error', drop);
+    });
+    NET.peer.on('disconnected', () => { try { NET.peer && NET.peer.reconnect(); } catch (e) { /* 等下次 */ } });
+    toast(`🌐 房間 ${NET.code} 建好了`); netRender();
+  }
+  function hostRecv(rec, d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'st') {
+      const first = !rec.st; rec.st = cleanSt({ ...d.s, id: rec.id }); if (!rec.st) return;
+      if (first) { hostBcast({ t: 'say', name: rec.st.n, text: '加入了房間', sys: 1 }, rec); showSay(rec.st.n, '加入了房間', true); }
+    } else if (d.t === 'say' && rec.st && SAYS.includes(d.text)) { hostBcast({ t: 'say', id: rec.id, name: rec.st.n, text: d.text }, rec); showSay(rec.st.n, d.text, false, rec.id); }
+  }
+  async function netJoin(code) {
+    if (NET.role) return;
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 4) { NET.err = '房號是 4 個英文字母或數字。'; return netRender(); }
+    NET.role = 'client'; NET.code = code; NET.err = ''; NET.status = `正在連線到房間 ${code}…`; netRender();
+    let Peer; try { Peer = await loadPeer(); } catch (e) { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+    if (NET.role !== 'client') return;
+    const pp = new Peer(undefined, peerOpts()); NET.peer = pp;
+    pp.on('error', e => {
+      if (NET.role !== 'client') return;
+      if (e.type === 'peer-unavailable') netFail(`找不到房間 ${code}，請確認房號。`);
+      else if (!NET.host || !NET.host.open) netFail('連線失敗（' + (e.type || '網路錯誤') + '），請再試一次。');
+    });
+    pp.on('open', () => {
+      const c = pp.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' }); NET.host = c;
+      c.on('open', () => { NET.status = ''; toast(`🌐 已加入房間 ${code}`); netRender(); });
+      c.on('data', clientRecv);
+      c.on('close', () => { if (NET.role === 'client') netFail('和房主的連線中斷了。'); });
+    });
+    setTimeout(() => { if (NET.role === 'client' && NET.code === code && !(NET.host && NET.host.open)) netFail('連線逾時。請確認房號，或請房主重新開房。'); }, 20000);
+  }
+  function clientRecv(d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'id') NET.myId = String(d.id);
+    else if (d.t === 'all' && Array.isArray(d.list)) applyList(d.list.slice(0, 16).map(cleanSt));
+    else if (d.t === 'say') showSay(String(d.name || '').slice(0, 12), String(d.text || '').slice(0, 30), !!d.sys, d.id && String(d.id));
+    else if (d.t === 'bye') netFail('房主關閉了房間。');
+  }
+  // 每 0.15 秒: 傳自己的位置; 房主彙整後發給大家
+  setInterval(() => {
+    const me = myState();
+    if (NET.role === 'host' && NET.peer) {
+      const list = NET.conns.filter(r => r.st).map(r => r.st);
+      if (me) list.unshift({ ...me, id: 'h' });
+      hostBcast({ t: 'all', list }); applyList(list);
+    } else if (NET.role === 'client' && me) nsend(NET.host, { t: 'st', s: me });
+    if (!$('netScr').hidden) netList();
+  }, 150);
+  function netRender() {
+    let h = '';
+    if (!NET.role) {
+      h += `<p>和朋友各自開自己的船（各用各的存檔），<b>跳到同一個星系就看得到對方</b>，可以打招呼。一人按「開房間」，把房號告訴朋友，朋友輸入房號加入。海盜和小行星不共用。</p>`;
+      h += `<button class="go" data-net="host" type="button" style="width:100%">開房間</button>`;
+      h += `<div style="display:flex;gap:8px;margin-top:10px"><input id="netCode" maxlength="4" placeholder="房號" autocomplete="off" style="flex:1;min-width:0;font:inherit;font-size:18px;letter-spacing:4px;text-transform:uppercase;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink)"><button class="sb buy" data-net="join" type="button">加入</button></div>`;
+      if (NET.err) h += `<p style="color:var(--red)">${esc(NET.err)}</p>`;
+    } else if (NET.status) h += `<p>${esc(NET.status)}</p><button class="sb" data-net="leave" type="button">取消</button>`;
+    else {
+      h += `<p>房號 <b style="font-size:26px;letter-spacing:4px;color:var(--gold)">${NET.code}</b>${NET.role === 'host' ? '　把房號告訴朋友。關掉這個畫面也會繼續連線；你離開房間，房間就關了。' : ''}</p>`;
+      h += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${SAYS.map(t => `<button class="sb" data-say="${t}" type="button">${t}</button>`).join('')}</div>`;
+      h += `<button class="sb" data-net="leave" type="button">離開房間</button>`;
+    }
+    $('netBody').innerHTML = h; netList();
+  }
+  function netList() {
+    if (!NET.role || NET.status) { $('netList').innerHTML = ''; return; }
+    const me = myState(), rows = (me ? [{ ...me, me: true }] : []).concat(Object.values(NET.others));
+    const html = `<p style="margin-top:12px"><b>在房間裡的艦長（${rows.length}）</b></p>` + rows.map(o => `<div class="item"><div><b>${RACES[o.race].icon} ${esc(o.n)}</b>${o.me ? '（你）' : ''}<small>${RACES[o.race].name}${SHIPS[o.cls].name}・${SYS[o.sys].name}星系${o.dock ? '・停靠中' : ''}${!o.me && W && o.sys === W.i ? '・<b style="color:#7fffd0">同一個星系</b>' : ''}</small></div></div>`).join('') + (rows.length < 2 ? '<p>等朋友加入…</p>' : '');
+    if ($('netList').innerHTML !== html) $('netList').innerHTML = html;
+  }
+  $('netBtn').addEventListener('click', () => { if (!W) return; paused = true; $('netScr').hidden = false; netRender(); });
+  $('netClose').addEventListener('click', () => { $('netScr').hidden = true; if (!inStation) paused = false; });
+  $('netBody').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.net === 'host') netHost();
+    else if (b.dataset.net === 'join') netJoin($('netCode').value);
+    else if (b.dataset.net === 'leave') netLeave();
+    else if (b.dataset.say) netSayMine(b.dataset.say);
+  });
+  window.__sc = { NET, netHost, netJoin, netSayMine, netLeave, joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
 })();
 </script>
 </html>
