@@ -141,7 +141,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       <div>🕹 <b>左下拖曳</b>（或方向鍵、WASD）開船，船會轉向你推的方向。</div>
       <div>🔫 海盜靠近會<b>自動開火</b>；⛏ 靠近小行星會<b>自動挖礦</b>，紫色晶體比較值錢。</div>
       <div>🛰 飛到太空站旁邊按<b>停靠</b>：賣礦、買賣貨物（每個星系價格不同）、接任務、修理、改裝、買新船。</div>
-      <div>🌀 飛進<b>跳躍門</b>就能到隔壁星系。12 個星系分成人類、植物人、虎鯨三族的地盤和中立區，越往東邊海盜越強，賞金也越高。</div>
+      <div>🌀 飛進<b>跳躍門</b>就能到隔壁星系。12 個星系分成人類、樹人、虎鯨三族的地盤和中立區，越往東邊海盜越強，賞金也越高。</div>
       <div>🛠 每個種族的船只能在自己種族的太空站買；各族的特產不同，跨族貿易最好賺。</div>
     </div></details>
 
@@ -220,7 +220,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   // 種族: 能力倍率和特色; col 是 5 級船的主色
   const RACES = {
     human: { name: '人類', icon: '🧑‍🚀', home: 0, desc: '金屬打造的戰艦，各項能力平均，<b>護盾回充快 50%</b>。', mods: { hull: 1, shield: 1.1, speed: 1, turn: 1, mine: 1, dmg: 1, cargo: 1 }, cols: ['#9fc6e6', '#a9c3d6', '#c9cfd8', '#b8c2d4', '#d0d6de'] },
-    plant: { name: '植物人', icon: '🌿', home: 2, desc: '藤蔓和葉片長成的活體船，<b>船體會自己慢慢長回來</b>，挖礦快 50%、貨艙大 15%，但速度慢 10%。', mods: { hull: 1.15, shield: .85, speed: .9, turn: .9, mine: 1.5, dmg: .95, cargo: 1.15 }, cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a'] },
+    plant: { name: '樹人', icon: '🌿', home: 2, desc: '藤蔓和葉片長成的活體船，<b>船體會自己慢慢長回來</b>，挖礦快 50%、貨艙大 15%，但速度慢 10%。', mods: { hull: 1.15, shield: .85, speed: .9, turn: .9, mine: 1.5, dmg: .95, cargo: 1.15 }, cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a'] },
     orca: { name: '虎鯨', icon: '🐋', home: 4, desc: '鯨魚造型的生物船，<b>速度快 20%、轉向靈活</b>，<b>撞到海盜會造成大傷害</b>（聲波衝撞），但貨艙小 10%。', mods: { hull: 1.05, shield: .9, speed: 1.2, turn: 1.3, mine: .9, dmg: 1.05, cargo: .9 }, cols: ['#2a2e36', '#262a32', '#22262e', '#1e222a', '#1a1e26'] },
   };
   // 海盜
@@ -363,7 +363,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (k === 4) { c.fillStyle = 'rgba(20,0,0,.85)'; c.font = `900 ${s * .3}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('☠', -s * .35, 0); }
   }
 
-  // 植物人: 種莢形的船身, 葉片當翼, 花朵當砲塔, 發光的生物斑點
+  // 樹人: 種莢形的船身, 葉片當翼, 花朵當砲塔, 發光的生物斑點
   function paintPlantShip(c, k, s, col) {
     const R = prng(300 + k), L = [1.0, 1.15, 1.3, 1.4, 1.5][k], Wd = [.36, .38, .4, .42, .46][k];
     // 葉片翼: 越大艘越多片
@@ -782,7 +782,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       // 護盾回充
       pl.lastHit += dt; pl.inv = Math.max(0, pl.inv - dt);
       if (pl.lastHit > 3) pl.shield = Math.min(s.shield, pl.shield + s.regen * dt);
-      // 植物人: 船體自己長回來 (沒被打時快一點)
+      // 樹人: 船體自己長回來 (沒被打時快一點)
       if (S.race === 'plant' && pl.hull < s.hull) pl.hull = Math.min(s.hull, pl.hull + s.hull * (pl.lastHit > 2 ? .012 : .003) * dt);
       // 虎鯨: 高速撞上海盜造成大傷害
       if (S.race === 'orca') {
