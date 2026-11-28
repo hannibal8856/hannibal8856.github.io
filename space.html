@@ -95,6 +95,18 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .howto { display: grid; gap: 6px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
 .howto b { color: var(--ink); }
 .galaxy { width: 100%; height: auto; }
+.slots { display: grid; gap: 8px; }
+.slot { display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: center; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.slot canvas { width: 76px; height: 50px; }
+.slot b { font-size: 16px; } .slot small { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.slot .btns { display: grid; gap: 4px; }
+.slot.empty { grid-template-columns: 1fr; text-align: center; border-style: dashed; color: var(--muted); font-weight: 700; padding: 14px; cursor: pointer; }
+.races { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.race { background: rgba(255,255,255,.05); border: 2px solid var(--line); border-radius: 12px; padding: 8px 6px; display: grid; gap: 4px; justify-items: center; text-align: center; }
+.race[aria-pressed="true"] { border-color: var(--gold); background: rgba(255,201,74,.12); }
+.race canvas { width: 100%; max-width: 110px; height: auto; }
+.race b { font-size: 15px; } .race small { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.race small b { font-size: 11.5px; color: var(--ink); }
 @media (max-width: 560px) { .tabs button { font-size: 12.5px; } .shipCard { grid-template-columns: 72px 1fr; } .shipCard canvas { width: 72px; height: 45px; } .shipCard .btns { grid-column: 1 / -1; justify-content: stretch; } .stat { min-width: 128px; } #mini { width: 92px; height: 92px; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation-duration: .01s; } }
 </style>
@@ -119,14 +131,20 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   <div class="dlg">
     <div class="title">星際艦長</div>
     <p style="text-align:center">從一艘小小的護衛艦開始，挖礦、貿易、打海盜、接任務，一路換到戰艦，最後擊敗海盜旗艦！</p>
-    <div class="howto">
+    <div class="slots" id="slots"></div>
+    <div id="newCap" hidden style="display:grid;gap:8px">
+      <label style="display:grid;gap:4px;font-size:13px;color:var(--muted)">艦長名字<input id="capName" maxlength="12" style="font:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink)"></label>
+      <div class="races" id="races"></div>
+      <div class="foot"><button class="ghost" id="capCancel" type="button">取消</button><button class="go" id="capGo" type="button">出發</button></div>
+    </div>
+    <details><summary style="cursor:pointer;font-weight:700">怎麼玩</summary><div class="howto" style="margin-top:6px">
       <div>🕹 <b>左下拖曳</b>（或方向鍵、WASD）開船，船會轉向你推的方向。</div>
       <div>🔫 海盜靠近會<b>自動開火</b>；⛏ 靠近小行星會<b>自動挖礦</b>，紫色晶體比較值錢。</div>
       <div>🛰 飛到太空站旁邊按<b>停靠</b>：賣礦、買賣貨物（每個星系價格不同）、接任務、修理、改裝、買新船。</div>
-      <div>🌀 飛進<b>跳躍門</b>就能到隔壁星系。越遠的星系海盜越強，賞金也越高。</div>
-    </div>
-    <button class="go" id="newBtn" type="button">開始新遊戲</button>
-    <button class="ghost" id="contBtn" type="button" hidden>繼續上次的遊戲</button>
+      <div>🌀 飛進<b>跳躍門</b>就能到隔壁星系。12 個星系分成人類、植物人、虎鯨三族的地盤和中立區，越往東邊海盜越強，賞金也越高。</div>
+      <div>🛠 每個種族的船只能在自己種族的太空站買；各族的特產不同，跨族貿易最好賺。</div>
+    </div></details>
+
   </div>
 </div>
 
@@ -153,7 +171,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
   const fmt = n => Math.round(n).toLocaleString('en-US');
   const ang = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -181,15 +199,30 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     { k: 'ore', name: '礦石', base: 22 }, { k: 'crystal', name: '晶體', base: 95 },
     { k: 'food', name: '糧食', base: 40 }, { k: 'parts', name: '零件', base: 120 }, { k: 'meds', name: '醫藥', base: 210 }, { k: 'lux', name: '奢侈品', base: 380 },
   ];
-  // 星系: 名稱, 危險度 (0~4), 站名, 各貨物價格倍率 (<1 便宜好買, >1 貴好賣), 小行星數量, 晶體比例, 位置 (星圖)
+  // 星系: 名稱, 種族 (誰的地盤), 危險度 (0~3), 站名, 各貨物價格倍率 (<1 便宜好買, >1 貴好賣), 小行星數量, 晶體比例, 星圖位置, 顏色
+  const PX = (ore, crystal, food, parts, meds, lux) => ({ ore, crystal, food, parts, meds, lux });
   const SYS = [
-    { name: '新港', danger: 0, station: '新港站', px: { ore: 1.0, crystal: 1.0, food: .75, parts: 1.15, meds: 1.1, lux: 1.25 }, rocks: 26, crystal: .08, mx: 90, my: 150, color: '#3b7bd8' },
-    { name: '礦脈帶', danger: 1, station: '礦業前哨', px: { ore: .8, crystal: .85, food: 1.3, parts: 1.25, meds: 1.2, lux: 1.1 }, rocks: 46, crystal: .25, mx: 220, my: 60, color: '#b98a4a' },
-    { name: '商業星', danger: 1, station: '自由貿易港', px: { ore: 1.2, crystal: 1.3, food: 1.05, parts: .78, meds: .85, lux: .8 }, rocks: 16, crystal: .1, mx: 230, my: 230, color: '#3fc48a' },
-    { name: '邊境', danger: 2, station: '邊境要塞', px: { ore: 1.15, crystal: 1.2, food: 1.35, parts: 1.3, meds: 1.45, lux: 1.0 }, rocks: 34, crystal: .3, mx: 360, my: 150, color: '#c85a3a' },
-    { name: '黑霧星雲', danger: 3, station: null, px: null, rocks: 30, crystal: .45, mx: 480, my: 150, color: '#7a3ac8' },
+    { name: '新港', race: 'human', danger: 0, station: '新港站', px: PX(1.0, 1.0, 1.2, .75, 1.1, 1.15), rocks: 50, crystal: .08, mx: 70, my: 210, color: '#3b7bd8' },
+    { name: '鐵衛', race: 'human', danger: 1, station: '鐵衛船塢', px: PX(1.2, 1.15, 1.25, .8, 1.1, 1.1), rocks: 60, crystal: .12, mx: 150, my: 300, color: '#5a7fa8' },
+    { name: '綠蔭', race: 'plant', danger: 0, station: '綠蔭聖樹', px: PX(1.0, 1.05, .7, 1.3, .75, 1.1), rocks: 50, crystal: .1, mx: 250, my: 45, color: '#3fae5a' },
+    { name: '孢子林', race: 'plant', danger: 1, station: '孢子溫室', px: PX(1.15, 1.1, .8, 1.25, .7, 1.15), rocks: 60, crystal: .15, mx: 350, my: 85, color: '#6ac04a' },
+    { name: '深藍', race: 'orca', danger: 0, station: '深藍潮汐站', px: PX(1.0, 1.1, 1.15, 1.15, 1.2, .7), rocks: 50, crystal: .1, mx: 250, my: 345, color: '#2a6fb0' },
+    { name: '冰洋', race: 'orca', danger: 1, station: '冰洋哨站', px: PX(1.0, 1.25, 1.3, 1.1, 1.15, .78), rocks: 60, crystal: .2, mx: 360, my: 310, color: '#5fb0d8' },
+    { name: '礦脈帶', race: null, danger: 1, station: '礦業前哨', px: PX(.8, .85, 1.3, 1.2, 1.2, 1.1), rocks: 100, crystal: .25, mx: 150, my: 120, color: '#b98a4a' },
+    { name: '商業星', race: null, danger: 1, station: '自由貿易港', px: PX(1.15, 1.25, 1.0, .95, .95, .9), rocks: 36, crystal: .1, mx: 270, my: 200, color: '#3fc48a' },
+    { name: '雙子星', race: null, danger: 2, station: '雙子中繼站', px: PX(1.1, 1.2, 1.35, 1.3, 1.35, 1.2), rocks: 70, crystal: .25, mx: 400, my: 195, color: '#c8a03a' },
+    { name: '邊境', race: null, danger: 2, station: '邊境要塞', px: PX(1.1, 1.2, 1.4, 1.35, 1.5, 1.0), rocks: 75, crystal: .3, mx: 490, my: 140, color: '#c85a3a' },
+    { name: '碎石荒原', race: null, danger: 3, station: '走私者據點', px: PX(1.2, 1.3, 1.5, 1.4, 1.6, .75), rocks: 110, crystal: .35, mx: 500, my: 290, color: '#8a5a4a' },
+    { name: '黑霧星雲', race: null, danger: 3, station: null, px: null, rocks: 70, crystal: .45, mx: 585, my: 215, color: '#7a3ac8' },
   ];
-  const LINKS = [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4], [1, 2]];
+  const BOSS_SYS = 11;
+  const LINKS = [[0, 1], [0, 6], [6, 2], [1, 7], [6, 7], [2, 3], [3, 7], [3, 8], [1, 4], [4, 5], [5, 7], [5, 8], [7, 8], [8, 9], [9, 10], [5, 10], [9, 11], [10, 11]];
+  // 種族: 能力倍率和特色; col 是 5 級船的主色
+  const RACES = {
+    human: { name: '人類', icon: '🧑‍🚀', home: 0, desc: '金屬打造的戰艦，各項能力平均，<b>護盾回充快 50%</b>。', mods: { hull: 1, shield: 1.1, speed: 1, turn: 1, mine: 1, dmg: 1, cargo: 1 }, cols: ['#9fc6e6', '#a9c3d6', '#c9cfd8', '#b8c2d4', '#d0d6de'] },
+    plant: { name: '植物人', icon: '🌿', home: 2, desc: '藤蔓和葉片長成的活體船，<b>船體會自己慢慢長回來</b>，挖礦快 50%、貨艙大 15%，但速度慢 10%。', mods: { hull: 1.15, shield: .85, speed: .9, turn: .9, mine: 1.5, dmg: .95, cargo: 1.15 }, cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a'] },
+    orca: { name: '虎鯨', icon: '🐋', home: 4, desc: '鯨魚造型的生物船，<b>速度快 20%、轉向靈活</b>，<b>撞到海盜會造成大傷害</b>（聲波衝撞），但貨艙小 10%。', mods: { hull: 1.05, shield: .9, speed: 1.2, turn: 1.3, mine: .9, dmg: 1.05, cargo: .9 }, cols: ['#2a2e36', '#262a32', '#22262e', '#1e222a', '#1a1e26'] },
+  };
   // 海盜
   const PIR = [
     { name: '海盜快艇', size: 18, hull: 45, dmg: 5, rate: 1.3, speed: 290, range: 380, bounty: 140, col: '#c0503a' },
@@ -198,19 +231,25 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     { name: '海盜驅逐艦', size: 58, hull: 1300, dmg: 24, rate: 1.8, speed: 225, range: 540, bounty: 2900, col: '#962e22' },
     { name: '海盜旗艦「赤牙」', size: 130, hull: 40000, dmg: 40, rate: 4, speed: 150, range: 640, bounty: 40000, col: '#7e1c14', boss: true },
   ];
-  const WORLD = 5200;   // 每個星系是 5200 × 5200 的正方形 (中心 0, 0)
+  const WORLD = 7800;   // 每個星系是 7800 × 7800 的正方形 (中心 0, 0); 2026-11-28 從 5200 放大
 
   // ---------- 狀態 ----------
   let S = null;        // 存檔的部分
   let W = null;        // 目前星系的物件 (不存檔)
-  function newSave() {
-    return { credits: 800, rep: 0, kills: 0, cls: 0, up: { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 }, cargo: {}, sys: 0, x: 0, y: 260, hull: null, shield: null,
-      missions: [], offers: {}, bossDead: false, time: 0, won: false, prices: {}, lastStation: 0, seed: Math.random() * 1e9 | 0 };
+  function newSave(name, race) {
+    const home = RACES[race].home;
+    return { v: 2, name, race, credits: 800, rep: 0, kills: 0, cls: 0, up: { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 }, cargo: {}, sys: home, x: 0, y: 300, hull: null, shield: null,
+      missions: [], offers: {}, bossDead: false, time: 0, won: false, prices: {}, lastStation: home, seed: Math.random() * 1e9 | 0 };
   }
-  const st = () => {
-    const b = SHIPS[S.cls], u = S.up, m = k => 1 + .15 * u[k];
-    return { ...b, hull: b.hull * m('armor'), shield: b.shield * m('shield'), cargo: Math.round(b.cargo * m('cargo')), dmg: b.dmg * m('weapon'), speed: b.speed * (1 + .08 * u.engine), mine: b.mine * (1 + .2 * u.mining), regen: (b.shield * m('shield')) * (.06 + .015 * u.shield) };
+  const shipName = (k, race = S.race) => RACES[race].name + SHIPS[k].name;
+  // 船的數值 = 船級基本值 × 種族倍率 × 改裝
+  const stOf = (k, race, u) => {
+    const b = SHIPS[k], rm = RACES[race].mods, m = q => 1 + .15 * u[q];
+    const shield = b.shield * rm.shield * m('shield');
+    return { ...b, col: RACES[race].cols[k], hull: Math.round(b.hull * rm.hull * m('armor')), shield: Math.round(shield), cargo: Math.round(b.cargo * rm.cargo * m('cargo')), dmg: b.dmg * rm.dmg * m('weapon'),
+      speed: b.speed * rm.speed * (1 + .08 * u.engine), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining), regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) };
   };
+  const st = () => stOf(S.cls, S.race, S.up);
   const cargoUsed = () => Object.values(S.cargo).reduce((a, b) => a + b, 0) + S.missions.filter(m => m.type === 'deliver').reduce((a, m) => a + m.n, 0);
 
   // ---------- 畫面 ----------
@@ -323,33 +362,115 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     c.fillStyle = '#ff2a10'; for (const y of [-.66, .66]) { c.beginPath(); c.arc(-s * .85, s * y, s * .035, 0, 7); c.fill(); }
     if (k === 4) { c.fillStyle = 'rgba(20,0,0,.85)'; c.font = `900 ${s * .3}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('☠', -s * .35, 0); }
   }
-  function shipSprite(key, k, s, col, pirate) {
-    const id = key + ':' + s;
+
+  // 植物人: 種莢形的船身, 葉片當翼, 花朵當砲塔, 發光的生物斑點
+  function paintPlantShip(c, k, s, col) {
+    const R = prng(300 + k), L = [1.0, 1.15, 1.3, 1.4, 1.5][k], Wd = [.36, .38, .4, .42, .46][k];
+    // 葉片翼: 越大艘越多片
+    const leaves = 2 + k * 2;
+    for (let i = 0; i < leaves; i++) {
+      const side = i % 2 ? 1 : -1, j = i >> 1, x0 = s * (.35 - j * 1.1 / Math.max(1, leaves / 2)), len = s * (.55 + R() * .25 + k * .05), ang = side * (1.9 + R() * .4);
+      c.save(); c.translate(x0, side * s * Wd * .6); c.rotate(ang);
+      const lg = c.createLinearGradient(0, -len * .2, 0, len * .2); lg.addColorStop(0, shade(col, .35)); lg.addColorStop(1, shade(col, -.45));
+      c.fillStyle = lg; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * .5, -len * .28, len, 0); c.quadraticCurveTo(len * .5, len * .28, 0, 0); c.fill();
+      c.strokeStyle = 'rgba(20,60,20,.6)'; c.lineWidth = s * .015; c.stroke();
+      c.strokeStyle = 'rgba(210,255,170,.6)'; c.lineWidth = s * .012; c.beginPath(); c.moveTo(0, 0); c.lineTo(len * .92, 0); c.stroke();
+      for (let v = 1; v < 5; v++) { c.beginPath(); c.moveTo(len * v / 5, 0); c.lineTo(len * (v / 5 + .1), -len * .1); c.moveTo(len * v / 5, 0); c.lineTo(len * (v / 5 + .1), len * .1); c.stroke(); }
+      c.restore();
+    }
+    // 藤蔓纏繞的種莢船身
+    const body = () => { c.beginPath(); c.moveTo(s * L, 0); c.bezierCurveTo(s * L * .8, -s * Wd * 1.1, -s * .5, -s * Wd * 1.25, -s * .95, -s * Wd * .3); c.quadraticCurveTo(-s * 1.05, 0, -s * .95, s * Wd * .3); c.bezierCurveTo(-s * .5, s * Wd * 1.25, s * L * .8, s * Wd * 1.1, s * L, 0); c.closePath(); };
+    const bg = c.createLinearGradient(0, -s * Wd, 0, s * Wd); bg.addColorStop(0, shade(col, .4)); bg.addColorStop(.45, col); bg.addColorStop(1, shade(col, -.55));
+    body(); c.fillStyle = bg; c.fill();
+    c.save(); body(); c.clip();
+    // 樹皮紋路
+    c.strokeStyle = 'rgba(30,70,25,.45)'; c.lineWidth = s * .018;
+    for (let i = 0; i < 7 + k * 3; i++) { const y = (R() - .5) * s * Wd * 1.8; c.beginPath(); c.moveTo(-s, y); c.bezierCurveTo(-s * .3, y + (R() - .5) * s * .3, s * .3, y + (R() - .5) * s * .3, s * L, y * .3); c.stroke(); }
+    // 纏繞的藤蔓
+    c.strokeStyle = shade(col, -.5); c.lineWidth = s * .05;
+    for (let i = 0; i < 2 + k; i++) { const x = -s * .8 + i * s * (L + .6) / (2 + k); c.beginPath(); c.moveTo(x, -s * Wd * 1.2); c.bezierCurveTo(x + s * .15, -s * Wd * .3, x - s * .15, s * Wd * .3, x + s * .05, s * Wd * 1.2); c.stroke(); }
+    // 發光生物斑點
+    for (let i = 0; i < 10 + k * 8; i++) { const x = -s * .8 + R() * s * (L + .6), y = (R() - .5) * s * Wd * 1.4, r = s * (.015 + R() * .03); const gg = c.createRadialGradient(x, y, 0, x, y, r * 2.5); gg.addColorStop(0, 'rgba(240,255,150,.95)'); gg.addColorStop(1, 'rgba(160,255,80,0)'); c.fillStyle = gg; c.beginPath(); c.arc(x, y, r * 2.5, 0, 7); c.fill(); }
+    c.restore();
+    body(); c.strokeStyle = 'rgba(15,45,15,.7)'; c.lineWidth = s * .025; c.stroke();
+    // 頭部的種子核心
+    const cg = c.createRadialGradient(s * (L - .35), -s * .05, 0, s * (L - .35), 0, s * .18); cg.addColorStop(0, '#fff8c0'); cg.addColorStop(.5, '#e0c040'); cg.addColorStop(1, '#6a5010');
+    c.fillStyle = cg; c.beginPath(); c.ellipse(s * (L - .35), 0, s * .18, s * Wd * .45, 0, 0, 7); c.fill();
+    // 花朵砲塔
+    for (let i = 0; i < SHIPS[k].guns; i++) {
+      const [gx, gy] = gunPos(k, i, s), r = s * (.08 + k * .006);
+      for (let pt = 0; pt < 6; pt++) { const a = pt / 6 * 6.283; c.fillStyle = pt % 2 ? '#ff8fb8' : '#ffb0d0'; c.beginPath(); c.ellipse(gx + Math.cos(a) * r * .8, gy + Math.sin(a) * r * .8, r * .6, r * .35, a, 0, 7); c.fill(); }
+      const fg = c.createRadialGradient(gx, gy, 0, gx, gy, r * .55); fg.addColorStop(0, '#fff6a0'); fg.addColorStop(1, '#d08a10'); c.fillStyle = fg; c.beginPath(); c.arc(gx, gy, r * .5, 0, 7); c.fill();
+    }
+    // 尾端的根鬚
+    c.strokeStyle = shade(col, -.4); c.lineWidth = s * .03;
+    for (let i = 0; i < 5; i++) { const y = (i - 2) * s * .1; c.beginPath(); c.moveTo(-s * .9, y); c.quadraticCurveTo(-s * 1.1, y + (R() - .5) * s * .2, -s * 1.25, y * 1.6 + (R() - .5) * s * .1); c.stroke(); }
+  }
+  // 虎鯨: 黑白配色的鯨魚身體, 胸鰭, 尾鰭, 越大艘裝甲越多, 頭上有聲波發射器
+  function paintOrcaShip(c, k, s, col) {
+    const R = prng(600 + k), L = [1.05, 1.15, 1.3, 1.4, 1.5][k], Wd = [.4, .42, .44, .46, .5][k];
+    // 尾鰭 (水平)
+    c.fillStyle = '#16191f';
+    c.beginPath(); c.moveTo(-s * .85, 0); c.quadraticCurveTo(-s * 1.05, -s * .1, -s * 1.35, -s * .45); c.quadraticCurveTo(-s * 1.2, -s * .1, -s * 1.42, 0); c.quadraticCurveTo(-s * 1.2, s * .1, -s * 1.35, s * .45); c.quadraticCurveTo(-s * 1.05, s * .1, -s * .85, 0); c.fill(); c.strokeStyle = 'rgba(140,190,240,.55)'; c.lineWidth = s * .02; c.stroke();
+    // 胸鰭
+    for (const sd of [-1, 1]) { const fg = c.createLinearGradient(0, 0, 0, sd * s * .8); fg.addColorStop(0, '#2c313a'); fg.addColorStop(1, '#0c0e12'); c.fillStyle = fg; c.beginPath(); c.moveTo(s * .35, sd * s * Wd * .7); c.quadraticCurveTo(s * .1, sd * s * (Wd + .55), -s * .25, sd * s * (Wd + .5)); c.quadraticCurveTo(-s * .05, sd * s * (Wd + .2), s * .05, sd * s * Wd * .8); c.closePath(); c.fill(); c.strokeStyle = 'rgba(140,190,240,.55)'; c.lineWidth = s * .02; c.stroke(); }
+    // 身體 (流線形)
+    const body = () => { c.beginPath(); c.moveTo(s * L, 0); c.bezierCurveTo(s * L, -s * Wd * .9, s * .2, -s * Wd * 1.05, -s * .5, -s * Wd * .7); c.quadraticCurveTo(-s * .85, -s * Wd * .35, -s * .95, 0); c.quadraticCurveTo(-s * .85, s * Wd * .35, -s * .5, s * Wd * .7); c.bezierCurveTo(s * .2, s * Wd * 1.05, s * L, s * Wd * .9, s * L, 0); c.closePath(); };
+    const bg = c.createLinearGradient(0, -s * Wd, 0, s * Wd); bg.addColorStop(0, '#4a505c'); bg.addColorStop(.35, '#22262e'); bg.addColorStop(1, '#08090c');
+    body(); c.fillStyle = bg; c.fill();
+    c.save(); body(); c.clip();
+    // 兩側的白色斑塊 (腹側) 和眼後白斑
+    c.fillStyle = 'rgba(240,244,248,.95)';
+    for (const sd of [-1, 1]) {
+      c.beginPath(); c.ellipse(s * .1, sd * s * Wd * .95, s * .7, s * Wd * .35, sd * .05, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(s * (L - .45), sd * s * Wd * .52, s * .16, s * Wd * .17, sd * -.4, 0, 7); c.fill();
+    }
+    // 背部灰斑 (鞍斑)
+    c.fillStyle = 'rgba(150,160,175,.35)'; c.beginPath(); c.ellipse(-s * .3, 0, s * .28, s * Wd * .35, 0, 0, 7); c.fill();
+    // 裝甲片 (船級越高越多)
+    for (let i = 0; i < k * 2; i++) { const x = s * (.5 - i * .25); c.fillStyle = 'rgba(120,140,170,.35)'; c.fillRect(x, -s * Wd * .28, s * .16, s * Wd * .56); c.strokeStyle = 'rgba(160,200,255,.4)'; c.lineWidth = s * .01; c.strokeRect(x, -s * Wd * .28, s * .16, s * Wd * .56); }
+    // 皮膚光澤
+    const hl = c.createLinearGradient(0, -s * Wd, 0, 0); hl.addColorStop(0, 'rgba(255,255,255,.25)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = hl; c.fillRect(-s, -s * Wd, s * 2.6, s * Wd * .6);
+    c.restore();
+    body(); c.strokeStyle = 'rgba(140,190,240,.5)'; c.lineWidth = s * .025; c.stroke();
+    // 背鰭
+    const dg = c.createLinearGradient(-s * .1, 0, s * .3, 0); dg.addColorStop(0, '#0c0e12'); dg.addColorStop(1, '#3a404a'); c.fillStyle = dg;
+    c.beginPath(); c.moveTo(s * .3, 0); c.quadraticCurveTo(s * .05, -s * .05, -s * .25, -s * .02); c.lineTo(-s * .25, s * .02); c.quadraticCurveTo(s * .05, s * .05, s * .3, 0); c.fill();
+    // 聲波發射器 (頭頂發光)
+    const sg = c.createRadialGradient(s * (L - .15), 0, 0, s * (L - .15), 0, s * .14); sg.addColorStop(0, '#e0fbff'); sg.addColorStop(.5, '#40b8ff'); sg.addColorStop(1, 'rgba(20,80,160,0)');
+    c.fillStyle = sg; c.beginPath(); c.arc(s * (L - .15), 0, s * .14, 0, 7); c.fill();
+    // 砲塔: 藍色聲波節點
+    for (let i = 0; i < SHIPS[k].guns; i++) { const [gx, gy] = gunPos(k, i, s), r = s * (.06 + k * .005); const ng = c.createRadialGradient(gx, gy, 0, gx, gy, r); ng.addColorStop(0, '#cff4ff'); ng.addColorStop(.6, '#2a90e0'); ng.addColorStop(1, '#0a2040'); c.fillStyle = ng; c.beginPath(); c.arc(gx, gy, r, 0, 7); c.fill(); }
+  }
+  function shipSprite(key, k, s, col, pirate, race) {
+    const id = key + ':' + s + ':' + (race || '');
     if (SPR.has(id)) return SPR.get(id);
-    const w = s * 3.4, h = s * 2.2, c = mkC(w * SRES, h * SRES), x = c.getContext('2d');
+    const w = s * 3.4, h = s * 2.4, c = mkC(w * SRES, h * SRES), x = c.getContext('2d');
     x.scale(SRES, SRES); x.translate(s * 1.5, h / 2);
-    (pirate ? paintPirateShip : paintPlayerShip)(x, k, s, col);
+    (pirate ? paintPirateShip : race === 'plant' ? paintPlantShip : race === 'orca' ? paintOrcaShip : paintPlayerShip)(x, k, s, col);
     const o = { c, ox: s * 1.5, oy: h / 2, w, h }; SPR.set(id, o); return o;
   }
   // 引擎尾焰 (每格畫, 疊加發光)
-  function engineGlow(c, k, s, thrust, pirate) {
-    const n = pirate ? (k >= 2 ? 2 : 1) : [1, 2, 2, 3, 4][k];
+  function engineGlow(c, k, s, thrust, pirate, race) {
+    const n = pirate ? (k >= 2 ? 2 : 1) : race === 'orca' ? 1 : race === 'plant' ? (k >= 2 ? 2 : 1) : [1, 2, 2, 3, 4][k];
     c.save(); c.globalCompositeOperation = 'lighter';
     for (let i = 0; i < n; i++) {
-      const y = pirate ? (i - (n - 1) / 2) * s * .5 : (i - (n - 1) / 2) * s * .3, x0 = pirate ? -s * .8 : -s * 1.0;
+      const y = pirate ? (i - (n - 1) / 2) * s * .5 : (i - (n - 1) / 2) * s * (race === 'plant' ? .5 : .3), x0 = pirate ? -s * .8 : race === 'orca' ? -s * 1.35 : race === 'plant' ? -s * .95 : -s * 1.0;
       const len = s * (.4 + thrust * .9 + Math.random() * .12);
       const fg = c.createLinearGradient(x0, 0, x0 - len, 0);
-      fg.addColorStop(0, pirate ? 'rgba(255,220,150,.95)' : 'rgba(220,250,255,.95)'); fg.addColorStop(.3, pirate ? 'rgba(255,110,40,.7)' : 'rgba(80,190,255,.7)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+      const ec = pirate ? ['rgba(255,220,150,.95)', 'rgba(255,110,40,.7)'] : race === 'plant' ? ['rgba(240,255,190,.95)', 'rgba(140,230,80,.7)'] : race === 'orca' ? ['rgba(230,250,255,.95)', 'rgba(60,160,255,.75)'] : ['rgba(220,250,255,.95)', 'rgba(80,190,255,.7)'];
+      fg.addColorStop(0, ec[0]); fg.addColorStop(.3, ec[1]); fg.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = fg; c.beginPath(); c.moveTo(x0, y - s * .08); c.quadraticCurveTo(x0 - len * .5, y - s * .1, x0 - len, y); c.quadraticCurveTo(x0 - len * .5, y + s * .1, x0, y + s * .08); c.fill();
-      const rg = c.createRadialGradient(x0, y, 0, x0, y, s * .3); rg.addColorStop(0, pirate ? 'rgba(255,140,60,.6)' : 'rgba(90,200,255,.6)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      const rg = c.createRadialGradient(x0, y, 0, x0, y, s * .3); rg.addColorStop(0, pirate ? 'rgba(255,140,60,.6)' : race === 'plant' ? 'rgba(150,240,90,.6)' : 'rgba(90,200,255,.6)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = rg; c.beginPath(); c.arc(x0, y, s * .3, 0, 7); c.fill();
     }
     c.restore();
   }
   function drawShip(c, cls, size, col, opt = {}) {
     const pirate = typeof cls === 'string', k = pirate ? +cls[1] : cls;
-    if (opt.thrust !== undefined) engineGlow(c, k, size, opt.thrust || 0, pirate);
-    const sp = shipSprite((pirate ? 'p' : 's') + k, k, size, pirate ? PIR[k].col : SHIPS[k].col, pirate);
+    const race = pirate ? null : (opt.race || 'human');
+    if (opt.thrust !== undefined) engineGlow(c, k, size, opt.thrust || 0, pirate, race);
+    const sp = shipSprite((pirate ? 'p' : 's') + k, k, size, pirate ? PIR[k].col : RACES[race].cols[k], pirate, race);
     c.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h);
     if (opt.flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .6; c.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h); c.restore(); }
   }
@@ -536,7 +657,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
   function gatesOf(i) {
     // 跳躍門放在往目標星系的方向 (星圖上的相對位置)
-    return LINKS.filter(l => l.includes(i)).map(l => { const j = l[0] === i ? l[1] : l[0]; const a = Math.atan2(SYS[j].my - SYS[i].my, SYS[j].mx - SYS[i].mx); return { to: j, x: Math.cos(a) * WORLD * .4, y: Math.sin(a) * WORLD * .4, r: 70 }; });
+    return LINKS.filter(l => l.includes(i)).map(l => { const j = l[0] === i ? l[1] : l[0]; const a = Math.atan2(SYS[j].my - SYS[i].my, SYS[j].mx - SYS[i].mx); return { to: j, x: Math.cos(a) * WORLD * .42, y: Math.sin(a) * WORLD * .42, r: 80 }; });
   }
   function buildSystem(i) {
     const sy = SYS[i], R = rng(S.seed + i * 977);
@@ -544,7 +665,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 小行星帶: 幾團
     const clusters = 3 + Math.floor(sy.rocks / 14);
     for (let c = 0; c < clusters; c++) {
-      const cx = (R() - .5) * WORLD * .75, cy = (R() - .5) * WORLD * .75;
+      const cx = (R() - .5) * WORLD * .8, cy = (R() - .5) * WORLD * .8;
       for (let k = 0; k < sy.rocks / clusters; k++) {
         const x = cx + (R() - .5) * 900, y = cy + (R() - .5) * 900;
         if (Math.hypot(x, y) < 900) continue;   // 太空站附近不放小行星, 要飛一段路
@@ -555,9 +676,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     W = { i, rocks, pirates: [], shots: [], parts: [], flashes: [], loot: [], gates: gatesOf(i), station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
     if (!sy.station) W.base = { x: 0, y: 0, r: 110, hp: 1 };
     // 一開始的海盜
-    const n = [1, 4, 5, 7, 8][sy.danger];
+    const n = [2, 6, 9, 12][sy.danger];
     for (let k = 0; k < n; k++) spawnPirate(true);
-    if (i === 4 && !S.bossDead) spawnBoss();
+    if (i === BOSS_SYS && !S.bossDead) spawnBoss();
   }
   function mkRock(x, y, r, crystal, R = Math.random) {
     const pts = []; const n = 9 + Math.floor(R() * 5);
@@ -566,7 +687,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
   function pirateTier() {
     const d = SYS[W.i].danger;
-    const table = [[0], [0, 0, 1], [0, 1, 1, 2], [1, 2, 2, 3], [2, 3, 3]][d];
+    const table = [[0], [0, 0, 1], [0, 1, 1, 2, 2], [1, 2, 2, 3]][d];
     return pick(table);
   }
   function spawnPirate(initial) {
@@ -661,6 +782,24 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       // 護盾回充
       pl.lastHit += dt; pl.inv = Math.max(0, pl.inv - dt);
       if (pl.lastHit > 3) pl.shield = Math.min(s.shield, pl.shield + s.regen * dt);
+      // 植物人: 船體自己長回來 (沒被打時快一點)
+      if (S.race === 'plant' && pl.hull < s.hull) pl.hull = Math.min(s.hull, pl.hull + s.hull * (pl.lastHit > 2 ? .012 : .003) * dt);
+      // 虎鯨: 高速撞上海盜造成大傷害
+      if (S.race === 'orca') {
+        const spd = Math.hypot(pl.vx, pl.vy);
+        for (const p of W.pirates) {
+          if (p.ramCd > 0) { p.ramCd -= dt; continue; }
+          if (spd > s.speed * .45 && Math.hypot(p.x - pl.x, p.y - pl.y) < s.size * .9 + p.size * .6) {
+            const dmg = (50 + s.size * 7) * (1 + .15 * S.up.weapon) * spd / s.speed;
+            p.hp -= dmg; p.hit = .2; p.ramCd = .7;
+            const a = Math.atan2(p.y - pl.y, p.x - pl.x); p.vx += Math.cos(a) * 400; p.vy += Math.sin(a) * 400;
+            W.flashes.push({ x: (p.x + pl.x) / 2, y: (p.y + pl.y) / 2, r: s.size, t: .4, t0: .4 }); burst(p.x, p.y, '#7fd8ff', 12, .8); snd('boom');
+            W.floaters.push({ x: p.x, y: p.y - p.size, t: 1, text: '聲波衝撞！' + Math.round(dmg), col: '#9fe8ff' });
+            damage(dmg * .08);
+            if (p.hp <= 0) { killPirate(p); break; }
+          }
+        }
+      }
     }
     // 自動射擊: 最近的海盜
     pl.cd -= dt;
@@ -700,7 +839,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     for (const r of W.rocks) r.rot += r.vr * dt;
     // 海盜
     W.spawnT -= dt;
-    const want = [2, 4, 6, 7, 8][SYS[W.i].danger];
+    const want = [3, 6, 9, 12][SYS[W.i].danger];
     if (W.spawnT <= 0 && W.pirates.filter(p => !p.boss).length < want) { spawnPirate(false); W.spawnT = rnd(8, 16); }
     for (const p of W.pirates) {
       const P = PIR[p.t], dx = pl.x - p.x, dy = pl.y - p.y, d = Math.hypot(dx, dy);
@@ -777,7 +916,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     setTimeout(() => {
       showMsg('船被擊沉了！', `保險公司把你拖回 ${SYS[S.lastStation].station}，船修好了，但貨艙裡的東西都沒了${lostCargo ? `（${lostCargo} 單位）` : ''}，運送任務也取消了。保險費 ${fmt(fee)} 元。`, () => {
         const s = st();
-        S.sys = S.lastStation; S.x = 0; S.y = 260; S.hull = s.hull; S.shield = s.shield;
+        S.sys = S.lastStation; S.x = 0; S.y = 300; S.hull = s.hull; S.shield = s.shield;
         buildSystem(S.sys); makePlayer(); save();
       });
     }, 1600);
@@ -870,7 +1009,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       g.save(); g.translate(pl.x, pl.y); g.rotate(pl.a);
       if (pl.shield > 1 && pl.lastHit < .4) { const al = .7 * (1 - pl.lastHit / .4), sg = g.createRadialGradient(0, 0, s.size * .5, 0, 0, s.size * 1.5); sg.addColorStop(0, 'rgba(60,180,255,0)'); sg.addColorStop(.8, `rgba(90,200,255,${al * .35})`); sg.addColorStop(1, `rgba(170,235,255,${al})`); g.fillStyle = sg; g.beginPath(); g.ellipse(0, 0, s.size * 1.6, s.size * 1.05, 0, 0, 7); g.fill(); }
       if (pl.inv > 0 && Math.floor(pl.inv * 8) % 2) g.globalAlpha = .5;
-      drawShip(g, S.cls, s.size, s.col, { thrust: pl.thrust });
+      drawShip(g, S.cls, s.size, st().col, { thrust: pl.thrust, race: S.race });
       g.restore();
     }
     // 子彈
@@ -957,17 +1096,18 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     let x = b; while (prev[x] !== a && prev[x] !== null && prev[x] !== undefined) x = prev[x];
     return x;
   }
-  function hops(a, b) { let n = 0, x = a; while (x !== b && n < 9) { x = nextHop(x, b); n++; } return n; }
+  function hops(a, b) { let n = 0, x = a; while (x !== b && n < 20) { x = nextHop(x, b); n++; } return n; }
   function genOffers(i) {
     const out = [], lvl = S.cls + 1;
     const stations = SYS.map((s, k) => k).filter(k => SYS[k].station && k !== i);
     // 剿匪: 在某個有海盜的星系擊沉 N 艘
-    const ks = [1, 2, 3, 3, 4].filter((x, k) => k === 0 ? false : true);
-    const sysK = pick([1, 2, 3, 3, 4].filter(k => SYS[k].danger <= Math.min(3, S.cls + 1)));
+    // 剿匪地點: 有海盜、危險度不超過船級能應付的; 近的優先
+    const cand = SYS.map((x, k) => k).filter(k => SYS[k].danger >= 1 && SYS[k].danger <= Math.min(3, S.cls + 1)).sort((a, b) => hops(i, a) - hops(i, b)).slice(0, 4);
+    const sysK = pick(cand);
     const n = 3 + Math.floor(Math.random() * 3) + S.cls;
-    out.push({ type: 'kill', sys: sysK, n, done: 0, reward: Math.round(n * [0, 260, 260, 700, 1500][sysK] * (1 + S.cls * .35) / 10) * 10, id: Math.random() });
+    out.push({ type: 'kill', sys: sysK, n, done: 0, reward: Math.round(n * [150, 260, 700, 1500][SYS[sysK].danger] * (1 + S.cls * .35) / 10) * 10, id: Math.random() });
     // 運送
-    const to = pick(stations), units = Math.min(Math.max(4, Math.round(st().cargo * .4)), 60), h = hops(i, to);
+    const to = pick(stations.sort((a, b) => hops(i, a) - hops(i, b)).slice(0, 5)), units = Math.min(Math.max(4, Math.round(st().cargo * .4)), 60), h = hops(i, to);
     out.push({ type: 'deliver', to, n: units, reward: Math.round(units * (40 + h * 45) * (1 + SYS[to].danger * .3) / 10) * 10, id: Math.random(), from: i });
     // 採礦: 交 N 個礦石到這個站
     const ore = Math.round(st().cargo * .6);
@@ -1047,23 +1187,24 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       for (const m of S.offers[i] || []) h += `<div class="item"><div>${missionText(m)}</div><div class="btns"><button class="sb buy" data-take="${m.id}" type="button" ${S.missions.length >= 3 || (m.type === 'deliver' && cargoUsed() + m.n > s.cargo) ? 'disabled' : ''}>接受</button></div></div>`;
       if (!(S.offers[i] || []).length) h += `<p>目前沒有新任務，下次停靠再來看看。</p>`;
     } else if (tab === 'refit') {
-      h += `<p>改裝只對現在這艘${SHIPS[S.cls].name}有效，換新船會重新開始。每項最多 5 級。</p>`;
+      h += `<p>改裝只對現在這艘${shipName(S.cls)}有效，換新船會重新開始。每項最多 5 級。</p>`;
       for (const u of UPG) {
         const lv = S.up[u.k], cost = Math.round(u.base * (1 + S.cls * 1.6) * (lv + 1));
         h += `<div class="item"><div><b>${u.icon} ${u.name}</b><span class="lvl">${[0, 1, 2, 3, 4].map(k => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span><small>${u.desc}</small></div><div class="btns">` +
           (lv >= 5 ? '<span class="sb" style="opacity:.6">滿級</span>' : `<button class="sb buy" data-up="${u.k}" type="button" ${S.credits < cost ? 'disabled' : ''}>$${fmt(cost)}</button>`) + `</div></div>`;
       }
     } else if (tab === 'yard') {
-      h += `<p>新船會換掉舊船（舊船折價 50% 抵用），改裝等級重新開始，貨艙裡的東西會搬過去。</p>`;
+      const own = SYS[i].race === S.race;
+      h += own ? `<p>新船會換掉舊船（舊船折價 50% 抵用），改裝等級重新開始，貨艙裡的東西會搬過去。</p>` : `<p>這裡${SYS[i].race ? `是${RACES[SYS[i].race].name}的船廠，只賣${RACES[SYS[i].race].name}的船` : '是中立太空站，沒有船廠'}。<b>${RACES[S.race].name}的船要回${RACES[S.race].name}的太空站</b>（${SYS.filter(x => x.race === S.race).map(x => x.station).join('、')}）才買得到。</p>`;
       SHIPS.forEach((b, k) => {
-        const trade = Math.round(SHIPS[S.cls].price * .5), cost = Math.max(0, b.price - trade);
+        const trade = Math.round(SHIPS[S.cls].price * .5), cost = Math.max(0, b.price - trade), sv = stOf(k, S.race, { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 });
         const cur = k === S.cls;
-        h += `<div class="shipCard ${cur ? 'cur' : ''}"><canvas data-ship="${k}" width="192" height="120"></canvas><div><b>${b.name}</b> <small style="display:inline;color:var(--muted)">${b.en}</small><small>船體 ${b.hull}・護盾 ${b.shield}・砲塔 ${b.guns}・貨艙 ${b.cargo}<br>${k === 0 ? '新手船' : `價格 $${fmt(b.price)}（舊船抵 $${fmt(trade)}）・需要聲望 ${b.rep}`}</small></div><div class="btns">` +
-          (cur ? '<span class="sb">目前的船</span>' : k < S.cls ? '' : `<button class="sb buy" data-ship-buy="${k}" type="button" ${S.credits < cost || S.rep < b.rep || k !== S.cls + 1 ? 'disabled' : ''}>${S.rep < b.rep ? `聲望 ${S.rep}／${b.rep}` : k !== S.cls + 1 ? '先買上一級' : `買 $${fmt(cost)}`}</button>`) + `</div></div>`;
+        h += `<div class="shipCard ${cur ? 'cur' : ''}"><canvas data-ship="${k}" width="192" height="120"></canvas><div><b>${shipName(k)}</b> <small style="display:inline;color:var(--muted)">${b.en}</small><small>船體 ${sv.hull}・護盾 ${sv.shield}・砲塔 ${b.guns}・貨艙 ${sv.cargo}<br>${k === 0 ? '新手船' : `價格 $${fmt(b.price)}（舊船抵 $${fmt(trade)}）・需要聲望 ${b.rep}`}</small></div><div class="btns">` +
+          (cur ? '<span class="sb">目前的船</span>' : k < S.cls ? '' : `<button class="sb buy" data-ship-buy="${k}" type="button" ${!own || S.credits < cost || S.rep < b.rep || k !== S.cls + 1 ? 'disabled' : ''}>${!own ? `到${RACES[S.race].name}太空站買` : S.rep < b.rep ? `聲望 ${S.rep}／${b.rep}` : k !== S.cls + 1 ? '先買上一級' : `買 $${fmt(cost)}`}</button>`) + `</div></div>`;
       });
     } else if (tab === 'map') h += galaxyHTML();
     $('pane').innerHTML = h;
-    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k = +c.dataset.ship, x = c.getContext('2d'); x.translate(96, 60); const sz = 20 + k * 7; drawShip(x, k, sz, SHIPS[k].col, { thrust: .5 }); });
+    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k = +c.dataset.ship, x = c.getContext('2d'); x.translate(96, 60); const sz = 20 + k * 7; drawShip(x, k, sz, null, { thrust: .5, race: S.race }); });
   }
   $('pane').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -1092,36 +1233,42 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       pl.hull += after.hull - before.hull; pl.shield += after.shield - before.shield; snd('coin');
     } else if (b.dataset.shipBuy) {
       const k = +b.dataset.shipBuy, cost = Math.max(0, SHIPS[k].price - Math.round(SHIPS[S.cls].price * .5));
-      if (S.credits < cost || S.rep < SHIPS[k].rep) return;
+      if (S.credits < cost || S.rep < SHIPS[k].rep || SYS[W.i].race !== S.race) return;
       S.credits -= cost; S.cls = k; S.up = { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 };
       const s2 = st(); pl.hull = s2.hull; pl.shield = s2.shield;
       snd('coin');
-      showMsg(`🚀 換到${SHIPS[k].name}！`, `船體 ${s2.hull}、護盾 ${s2.shield}、${s2.guns} 座砲塔、貨艙 ${s2.cargo}。` + (k === 4 ? '<br>現在可以去<b>黑霧星雲</b>挑戰海盜旗艦「赤牙」了！' : k === 3 ? '<br>海盜旗艦在黑霧星雲，最好換到戰艦再去。' : ''));
+      showMsg(`🚀 換到${shipName(k)}！`, `船體 ${s2.hull}、護盾 ${s2.shield}、${s2.guns} 座砲塔、貨艙 ${s2.cargo}。` + (k === 4 ? '<br>現在可以去<b>黑霧星雲</b>挑戰海盜旗艦「赤牙」了！' : k === 3 ? '<br>海盜旗艦在黑霧星雲，最好換到戰艦再去。' : ''));
     }
     save(); renderStation();
   });
   function galaxyHTML() {
-    let svg = `<svg class="galaxy" viewBox="0 0 560 300">`;
-    for (const [a, b] of LINKS) svg += `<line x1="${SYS[a].mx}" y1="${SYS[a].my}" x2="${SYS[b].mx}" y2="${SYS[b].my}" stroke="rgba(120,200,255,.35)" stroke-width="3" stroke-dasharray="8 6"/>`;
+    let svg = `<svg class="galaxy" viewBox="0 0 640 390">`;
+    // 種族地盤 (淡色圓)
+    for (const [rk, col] of [['human', '#3b7bd8'], ['plant', '#3fae5a'], ['orca', '#2a8fd0']]) {
+      const ss = SYS.filter(x => x.race === rk), mx = ss.reduce((a, x) => a + x.mx, 0) / ss.length, my = ss.reduce((a, x) => a + x.my, 0) / ss.length;
+      svg += `<ellipse cx="${mx}" cy="${my}" rx="105" ry="62" fill="${col}" opacity=".13"/><text x="${mx}" y="${my < 100 ? my - 40 : my > 300 ? my + 58 : my - 58}" fill="${col}" font-size="13" font-weight="900" text-anchor="middle" font-family="Noto Sans TC, sans-serif">${RACES[rk].icon} ${RACES[rk].name}領域</text>`;
+    }
+    svg += `<ellipse cx="545" cy="215" rx="85" ry="110" fill="#c8402a" opacity=".1"/><text x="545" y="96" fill="#ff8a70" font-size="13" font-weight="900" text-anchor="middle" font-family="Noto Sans TC, sans-serif">☠ 海盜出沒</text>`;
+    for (const [a, b] of LINKS) svg += `<line x1="${SYS[a].mx}" y1="${SYS[a].my}" x2="${SYS[b].mx}" y2="${SYS[b].my}" stroke="rgba(120,200,255,.35)" stroke-width="2.5" stroke-dasharray="7 5"/>`;
     SYS.forEach((s, k) => {
       const here = W && W.i === k;
-      svg += `<circle cx="${s.mx}" cy="${s.my}" r="${here ? 24 : 20}" fill="${s.color}" stroke="${here ? '#fff' : 'rgba(255,255,255,.4)'}" stroke-width="${here ? 4 : 2}"/>`;
-      svg += `<text x="${s.mx}" y="${s.my + 42}" fill="#e8f4ff" font-size="16" font-weight="900" text-anchor="middle" font-family="Noto Sans TC, sans-serif">${s.name}</text>`;
-      svg += `<text x="${s.mx}" y="${s.my + 60}" fill="${['#4be38a', '#ffc94a', '#ff8a5a', '#ff5a5a'][s.danger]}" font-size="12" text-anchor="middle" font-family="Noto Sans TC, sans-serif">${['安全', '低危險', '危險', '極危險'][s.danger]}${s.station ? '' : '・無太空站'}</text>`;
-      if (here) svg += `<text x="${s.mx}" y="${s.my - 32}" fill="#fff" font-size="13" text-anchor="middle" font-family="Noto Sans TC, sans-serif">你在這裡</text>`;
+      svg += `<circle cx="${s.mx}" cy="${s.my}" r="${here ? 16 : 13}" fill="${s.color}" stroke="${here ? '#fff' : 'rgba(255,255,255,.4)'}" stroke-width="${here ? 4 : 2}"/>`;
+      svg += `<text x="${s.mx}" y="${s.my + 29}" fill="#e8f4ff" font-size="13" font-weight="900" text-anchor="middle" font-family="Noto Sans TC, sans-serif">${s.name}</text>`;
+      svg += `<text x="${s.mx}" y="${s.my + 43}" fill="${['#4be38a', '#ffc94a', '#ff8a5a', '#ff5a5a'][s.danger]}" font-size="10" text-anchor="middle" font-family="Noto Sans TC, sans-serif">${['安全', '低危險', '危險', '極危險'][s.danger]}${s.station ? '' : '・無站'}</text>`;
+      if (here) svg += `<text x="${s.mx}" y="${s.my - 22}" fill="#fff" font-size="11" text-anchor="middle" font-family="Noto Sans TC, sans-serif">你在這裡</text>`;
     });
     svg += '</svg>';
     // 價格表
     let t = '<div class="item" style="display:block"><b>各站行情（▼便宜 ▲高價）</b><small>';
     for (const G0 of GOODS) {
-      t += `${G0.name}：` + SYS.filter(s => s.station).map(s => { const f = s.px[G0.k]; return `${s.name}${f < .95 ? '<span class="up">▼</span>' : f > 1.05 ? '<span class="down">▲</span>' : '－'}`; }).join('　') + '<br>';
+      t += `<b>${G0.name}</b>：` + SYS.filter(s => s.station).map(s => { const f = s.px[G0.k]; return `${s.name}${f < .95 ? '<span class="up">▼</span>' : f > 1.05 ? '<span class="down">▲</span>' : '－'}`; }).join('　') + '<br>';
     }
     t += '</small></div>';
     return svg + t + `<p>跳躍門在星系邊緣，往星圖上相鄰星系的方向飛就會看到。</p>`;
   }
   $('mapBtn').addEventListener('click', () => { if (!W) return; paused = true; $('mapBody').innerHTML = galaxyHTML(); $('mapScr').hidden = false; });
   $('mapClose').addEventListener('click', () => { $('mapScr').hidden = true; paused = false; });
-  $('pauseBtn').addEventListener('click', () => { if (!W) return; paused = true; save(); showMsg('暫停', `遊戲時間 ${Math.floor(S.time / 60)} 分鐘・擊沉海盜 ${S.kills} 艘・聲望 ${S.rep}<br>已自動存檔。`, () => {}); });
+  $('pauseBtn').addEventListener('click', () => { if (!W) return; paused = true; save(); showMsg('暫停', `${RACES[S.race].icon} ${esc(S.name)}艦長・${shipName(S.cls)}<br>遊戲時間 ${Math.floor(S.time / 60)} 分鐘・擊沉海盜 ${S.kills} 艘・聲望 ${S.rep}<br>已自動存檔。<br><button class="sb" id="toSlots" type="button" style="margin-top:8px">換艦長（回開始畫面）</button>`, () => {}); $('toSlots').onclick = () => { $('msgScr').hidden = true; msgCb = null; openStart(); }; });
 
   // ---------- 訊息 ----------
   let msgCb = null;
@@ -1129,20 +1276,50 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   $('msgOk').addEventListener('click', () => { $('msgScr').hidden = true; paused = false; if (msgCb) { const f = msgCb; msgCb = null; f(); } });
 
   // ---------- 存檔 ----------
-  function save() { if (!S || !pl) return; S.x = pl.x; S.y = pl.y; S.hull = pl.dead ? null : pl.hull; S.shield = pl.dead ? null : pl.shield; S.sys = W.i; store.set('sc-save', JSON.stringify(S)); }
-  function load() { try { const s = JSON.parse(store.get('sc-save')); return s && typeof s.credits === 'number' ? s : null; } catch (e) { return null; } }
-  function start(s) {
-    S = s; buildSystem(S.sys); makePlayer();
+  // 3 個艦長欄位, 各自存在 sc-slot-0 ~ 2; 舊版的 sc-save 會搬到第 1 欄 (人類)
+  let slot = -1;
+  const slotKey = i => 'sc-slot-' + i;
+  { const old = store.get('sc-save'); if (old && !store.get(slotKey(0))) { try { const o = JSON.parse(old); o.v = 2; o.race = 'human'; o.name = o.name || '艦長'; o.sys = 0; o.lastStation = 0; o.x = 0; o.y = 300; o.offers = {}; o.missions = []; o.bossDead = false; store.set(slotKey(0), JSON.stringify(o)); store.del('sc-save'); } catch (e) {} } }
+  function save() { if (!S || !pl || slot < 0) return; S.x = pl.x; S.y = pl.y; S.hull = pl.dead ? null : pl.hull; S.shield = pl.dead ? null : pl.shield; S.sys = W.i; store.set(slotKey(slot), JSON.stringify(S)); }
+  function loadSlot(i) { try { const s = JSON.parse(store.get(slotKey(i))); return s && typeof s.credits === 'number' && s.race ? s : null; } catch (e) { return null; } }
+  function start(s, i) {
+    S = s; slot = i; buildSystem(S.sys); makePlayer();
     $('startScr').hidden = true; $('hud').hidden = false; paused = false;
-    if (!S.time) setTimeout(() => toast('先在附近挖礦（靠近小行星），再回太空站賣掉！'), 600);
+    if (!S.time) { const msg = `${RACES[S.race].icon} ${S.name}艦長，先在附近挖礦，再回${SYS[S.sys].station}賣掉！`; setTimeout(() => toast(msg), 600); }
+    save();
   }
-  $('newBtn').addEventListener('click', () => { ac(); if (load() && !confirm('開始新遊戲會蓋掉之前的存檔，確定嗎？')) return; start(newSave()); });
-  $('contBtn').addEventListener('click', () => { ac(); const s = load(); if (s) start(s); });
-  $('contBtn').hidden = !load();
+  function renderSlots() {
+    let h = '';
+    for (let i = 0; i < 3; i++) {
+      const s = loadSlot(i);
+      if (!s) { h += `<div class="slot empty" data-new="${i}" role="button" tabindex="0">＋ 建立新艦長（欄位 ${i + 1}）</div>`; continue; }
+      h += `<div class="slot"><canvas data-prev="${i}" width="152" height="100"></canvas><div><b>${RACES[s.race].icon} ${esc(s.name)}</b><small>${shipName(s.cls, s.race)}・$${fmt(s.credits)}・聲望 ${s.rep}<br>${SYS[s.sys].name}星系・玩了 ${Math.floor(s.time / 60)} 分鐘${s.won ? '・🏆 已通關' : ''}</small></div><div class="btns"><button class="sb buy" data-play="${i}" type="button">繼續</button><button class="sb" data-del="${i}" type="button">刪除</button></div></div>`;
+    }
+    $('slots').innerHTML = h;
+    $('slots').querySelectorAll('canvas[data-prev]').forEach(c => { const s = loadSlot(+c.dataset.prev), x = c.getContext('2d'); x.translate(80, 50); drawShip(x, s.cls, 34 - s.cls * 2, null, { thrust: .4, race: s.race }); });
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  let newSlot = 0, newRace = 'human';
+  function renderRaces() {
+    $('races').innerHTML = Object.entries(RACES).map(([k, r]) => `<button class="race" type="button" data-race="${k}" aria-pressed="${k === newRace}"><canvas width="220" height="130" data-rc="${k}"></canvas><b>${r.icon} ${r.name}</b><small>${r.desc}<br>母星：${SYS[r.home].name}</small></button>`).join('');
+    $('races').querySelectorAll('canvas[data-rc]').forEach(c => { const x = c.getContext('2d'); x.translate(118, 65); drawShip(x, 1, 50, null, { thrust: .5, race: c.dataset.rc }); });
+  }
+  $('slots').addEventListener('click', e => {
+    ac();
+    const nw = e.target.closest('[data-new]'), pb = e.target.closest('[data-play]'), db = e.target.closest('[data-del]');
+    if (nw) { newSlot = +nw.dataset.new; newRace = 'human'; $('capName').value = '艦長' + (newSlot + 1); renderRaces(); $('slots').hidden = true; $('newCap').hidden = false; }
+    if (pb) { const s = loadSlot(+pb.dataset.play); if (s) start(s, +pb.dataset.play); }
+    if (db) { const i = +db.dataset.del, s = loadSlot(i); if (s && confirm(`刪除艦長「${s.name}」？存檔會消失，不能復原。`)) { store.del(slotKey(i)); renderSlots(); } }
+  });
+  $('races').addEventListener('click', e => { const b = e.target.closest('[data-race]'); if (b) { newRace = b.dataset.race; renderRaces(); } });
+  $('capCancel').addEventListener('click', () => { $('newCap').hidden = true; $('slots').hidden = false; });
+  $('capGo').addEventListener('click', () => { const name = $('capName').value.trim() || '艦長'; $('newCap').hidden = true; $('slots').hidden = false; start(newSave(name, newRace), newSlot); });
+  function openStart() { save(); S = null; W = null; pl = null; slot = -1; paused = true; inStation = false; $('hud').hidden = true; $('stationScr').hidden = true; $('mList').innerHTML = ''; $('dockBtn').hidden = true; renderSlots(); $('startScr').hidden = false; }
+  renderSlots();
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   requestAnimationFrame(frame);
-  window.__sc = { get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, dock, jump, update, st, cargoUsed, killPirate, start, newSave };
+  window.__sc = { get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
 })();
 </script>
 </html>
