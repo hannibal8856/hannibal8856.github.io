@@ -1832,6 +1832,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     $('hSh').style.width = clamp(pl.shield / s.shield * 100, 0, 100) + '%'; $('hShT').textContent = `${fmt(pl.shield)}／${fmt(s.shield)}`;
     const cu = cargoUsed(); $('hCg').style.width = clamp(cu / s.cargo * 100, 0, 100) + '%'; $('hCgT').textContent = `${cu}／${s.cargo}`;
     $('hMo').style.width = S.morale + '%'; $('hMoT').textContent = `${Math.round(S.morale)}／${s.moraleCap}` + (s.missiles ? `　🚀${S.ammo}` : '');
+    // 任務清單緊接在狀態框下面 (狀態框加了士氣列後變高, 寫死的位置會蓋住士氣)
+    { const sb = document.querySelector('#hud .stat').getBoundingClientRect(); if (sb.height) $('mList').style.top = Math.round(sb.bottom + 6) + 'px'; }
     $('mList').innerHTML = S.missions.map(m => `<div>${missionText(m, true)}</div>`).join('') +
       (W.event ? `<div>📡 <b>救援</b>求救的太空船（剩 ${Math.ceil(W.event.t)} 秒）</div>` : '') +
       (S.treasure ? `<div>🗺 <b>藏寶圖</b>：寶藏在${SYS[S.treasure.sys].name}星系</div>` : '');
