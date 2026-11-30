@@ -396,6 +396,17 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     S.officers.push(o); return o;
   }
   const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  // 解雇 (2026-11-30 使用者要求: 重複的船員可以讓他自由): 按兩次才生效, 空出名額, 名字之後還可能再遇到
+  let fireAsk = null;
+  function fireOfficer(id) {
+    if (fireAsk !== id) { fireAsk = id; return; }
+    fireAsk = null;
+    const o = S.officers.find(x => x.id === id); if (!o) return;
+    for (const q of POSTS) if (S.posts[q.k] === id) S.posts[q.k] = null;
+    S.officers.splice(S.officers.indexOf(o), 1);
+    const after = st(); pl.shield = Math.min(after.shield, pl.shield); pl.hull = Math.min(after.hull, pl.hull);
+    toast(`🕊 ${o.name}下船了，祝他一路順風`); save();
+  }
   function crewHTML() {
     let h = `<p>傳奇船員 ${S.officers.length}／${OFF_MAX} 位，救援遇險的太空船時有機會遇到。安排到職位才有效果，星級越高越強；<b>專長和職位相同，效果 ×1.5</b>。</p>`;
     for (const q of POSTS) {
@@ -406,7 +417,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     for (const o of S.officers) {
       const at = offPostOf(o.id), sp = POSTS.find(q => q.k === o.spec);
       h += `<div class="item"><div><b>${o.emoji} ${o.name}</b> <span class="stars">${starTxt(o.stars)}</span><small>${RACES[o.race].icon} ${RACES[o.race].name}・專長 ${sp.icon}${sp.name}${at ? `・<b style="color:#ffc94a">現任${at.name}</b>` : ''}<br>${o.bio}</small></div><div class="offBtns">` +
-        POSTS.map(q => `<button class="sb ${at === q ? 'on' : ''}" data-post="${q.k}" data-off="${at === q ? '' : o.id}" type="button">${q.icon}${q.name}</button>`).join('') + `</div></div>`;
+        POSTS.map(q => `<button class="sb ${at === q ? 'on' : ''}" data-post="${q.k}" data-off="${at === q ? '' : o.id}" type="button">${q.icon}${q.name}</button>`).join('') +
+        `<button class="sb sell" data-fire="${o.id}" type="button" style="grid-column:1/-1">${fireAsk === o.id ? '確定讓他離開？再按一次' : '🕊 讓他自由'}</button></div></div>`;
     }
     return h;
   }
@@ -2127,7 +2139,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   $('dockBtn').addEventListener('click', () => { ac(); dock(); });
   $('exploreBtn').addEventListener('click', () => { ac(); explore(); });
   $('undockBtn').addEventListener('click', () => { $('stationScr').hidden = true; inStation = false; pl.inv = 2; save(); });
-  document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; renderStation(); } });
+  document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; fireAsk = null; renderStation(); } });
   $('repairBtn').addEventListener('click', () => {
     const s = st(), miss = s.hull - pl.hull, cost = Math.ceil(miss * (1 + S.cls * .5) * .8);
     if (miss < 1) return;
@@ -2226,8 +2238,10 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     } else if (b.dataset.def) {
       const lv = defLv(); if (lv >= 3 || S.credits < DEF_COST[lv] || !ownStation(W.i)) return;
       S.credits -= DEF_COST[lv]; S.def = lv + 1; S.rep += 2; snd('coin'); toast(`🏰 ${RACES[S.race].name}太空站防衛升到 ${S.def} 級，聲望 +2`); save();
+    } else if (b.dataset.fire) {
+      fireOfficer(b.dataset.fire);
     } else if (b.dataset.post) {
-      assignPost(b.dataset.post, b.dataset.off);
+      fireAsk = null; assignPost(b.dataset.post, b.dataset.off);
     } else if (b.dataset.slot !== undefined || b.dataset.inst || b.dataset.unin !== undefined || b.dataset.ammo || b.dataset.torp || b.dataset.automode || b.dataset.layout || b.dataset.cancel !== undefined) {
       fitClick(b); return;
     } else if (b.dataset.shipBuy) {
