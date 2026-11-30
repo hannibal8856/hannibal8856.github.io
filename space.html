@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>星際艦長</title>
 <meta name="description" content="太空船遊戲：開船挖礦、在星系間跳躍貿易、打海盜接任務賺錢，從護衛艦一路升級到戰艦。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -454,7 +454,12 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   const cv = $('cv'), g = cv.getContext('2d');
   let VW = 0, VH = 0, DPR = 1;
   function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = VW * DPR; cv.height = VH * DPR; }
-  addEventListener('resize', resize); resize();
+  // iPhone 轉橫再轉直時, resize 事件有時在畫面轉完前就觸發, 拿到舊的寬高 (2026-11-30 使用者回報按鈕錯位, 有時按不動);
+  // 所以轉向後再補量幾次, 每一幀也檢查寬高有沒有變
+  const resizeLater = () => { resize(); for (const ms of [100, 300, 700]) setTimeout(resize, ms); };
+  addEventListener('resize', resizeLater); addEventListener('orientationchange', resizeLater);
+  if (window.visualViewport) visualViewport.addEventListener('resize', resizeLater);
+  resize();
   // 背景星空 (三層視差)
   const stars = [0, 1, 2].map(l => Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: (l + 1) * .5 + Math.random() * .6, a: .3 + Math.random() * .6 })));
 
@@ -2039,6 +2044,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
   let hudT = 0;
   function frame(t) {
+    if (innerWidth !== VW || innerHeight !== VH) resize();
     const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
     if (!paused && !inStation && W) update(dt);
     render();
