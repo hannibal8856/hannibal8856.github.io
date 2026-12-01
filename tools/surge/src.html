@@ -626,7 +626,7 @@ details summary { cursor: pointer; font-weight: 700; }
       if (f.mini || f.boss) { g.fillStyle = '#ffb0a0'; g.font = `900 ${f.boss ? 20 : 14}px "Noto Sans TC", sans-serif`; g.textAlign = 'center'; g.fillText(f.name, f.x, f.y - f.size - 14); if (f.mini) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(f.x - 30, f.y - f.size - 8, 60, 5); g.fillStyle = '#ff6a4a'; g.fillRect(f.x - 30, f.y - f.size - 8, 60 * f.hp / f.hp0, 5); } }
     }
     // 艦載機
-    for (const fi of R.fighters) { g.save(); g.translate(fi.x, fi.y); g.rotate(fi.a); drawShip(g, 0, 10, null, { thrust: .7, race: 'human' }); g.restore(); }
+    for (const fi of R.fighters) { g.save(); g.translate(fi.x, fi.y); g.rotate(fi.a); drawFighter(g, 13); g.restore(); }
     // 玩家
     if (!P.dead) {
       const s = stats();

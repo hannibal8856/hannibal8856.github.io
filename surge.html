@@ -175,6 +175,8 @@ details summary { cursor: pointer; font-weight: 700; }
     { name: '海盜巡防艦', size: 40, hull: 480, dmg: 15, rate: 1.5, speed: 245, range: 480, bounty: 1150, col: '#a63c2a' },
     { name: '海盜驅逐艦', size: 58, hull: 1300, dmg: 24, rate: 1.8, speed: 225, range: 540, bounty: 2900, col: '#962e22' },
     { name: '海盜旗艦「赤牙」', size: 130, hull: 40000, dmg: 40, rate: 4, speed: 150, range: 640, bounty: 40000, col: '#7e1c14', boss: true },
+    // 2026-12-01: 戰艦級, 只當賞金目標 (戰鬥巡洋艦以上接任務才會出現)
+    { name: '海盜戰艦', size: 92, hull: 3200, dmg: 30, rate: 1.8, speed: 205, range: 620, bounty: 8000, col: '#8a2418' },
   ];
   const RACES = { human: { cols: ['#9fc6e6', '#a9c3d6', '#c9cfd8', '#b8c2d4', '#d0d6de', '#dcd4c4'] }, plant: { cols: ['#6fc05a', '#5fb04a', '#4fa04a', '#3f9050', '#4a9a5a', '#3a8a62'] }, orca: { cols: ['#2a2e36', '#262a32', '#22262e', '#1e222a', '#1a1e26', '#181b22'] } };
   function gunPos(k, i, s) {
@@ -198,6 +200,7 @@ details summary { cursor: pointer; font-weight: 700; }
 
   // 玩家船 (朝右): 金屬船殼、分塊、舷窗、艦橋、砲塔、橘色警示條紋
   function paintPlayerShip(c, k, s, col) {
+    if (k === 5) return paintHumanDread(c, s, col);   // 人類無畏艦: 另外的外型 (兩側有飛行甲板)
     const R = prng(1000 + k), L = [1.0, 1.2, 1.35, 1.45, 1.55, 1.65][k], Wd = [.42, .44, .46, .48, .52, .56][k];
     const hullPath = () => { c.beginPath(); c.moveTo(s * L, 0); c.lineTo(s * (L - .35), -s * Wd * .55); c.lineTo(s * .35, -s * Wd * .8); c.lineTo(-s * .55, -s * Wd * .85); c.lineTo(-s * .95, -s * Wd * .7); c.lineTo(-s * .95, s * Wd * .7); c.lineTo(-s * .55, s * Wd * .85); c.lineTo(s * .35, s * Wd * .8); c.lineTo(s * (L - .35), s * Wd * .55); c.closePath(); };
     // 側舷 (翼) 和推進器艙
@@ -273,7 +276,7 @@ details summary { cursor: pointer; font-weight: 700; }
     const gl = c.createRadialGradient(s * .25, -s * .03, 0, s * .25, 0, s * .14); gl.addColorStop(0, '#ffe6a0'); gl.addColorStop(1, '#c03010');
     c.fillStyle = gl; c.beginPath(); c.ellipse(s * .25, 0, s * .14, s * .08, 0, 0, 7); c.fill();
     // 砲
-    const guns = k === 4 ? 6 : 1 + (k >= 2);
+    const guns = k === 4 ? 6 : k === 5 ? 5 : 1 + (k >= 2);
     for (let i = 0; i < guns; i++) { const x = -s * (.15 + (i >> 1) * .25), y = (i % 2 ? 1 : -1) * s * (guns > 1 ? .28 : 0); const r = s * .07; c.fillStyle = '#1a1a1a'; c.fillRect(x, y - r * .2, r * 2.4, r * .4); const tg = c.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r); tg.addColorStop(0, '#d9a48a'); tg.addColorStop(1, '#3a1208'); c.fillStyle = tg; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     // 紅色燈
     c.fillStyle = '#ff2a10'; for (const y of [-.66, .66]) { c.beginPath(); c.arc(-s * .85, s * y, s * .035, 0, 7); c.fill(); }
@@ -359,6 +362,74 @@ details summary { cursor: pointer; font-weight: 700; }
     // 砲塔: 藍色聲波節點
     for (let i = 0; i < SHIPS[k].guns; i++) { const [gx, gy] = gunPos(k, i, s), r = s * (.06 + k * .005); const ng = c.createRadialGradient(gx, gy, 0, gx, gy, r); ng.addColorStop(0, '#cff4ff'); ng.addColorStop(.6, '#2a90e0'); ng.addColorStop(1, '#0a2040'); c.fillStyle = ng; c.beginPath(); c.arc(gx, gy, r, 0, 7); c.fill(); }
   }
+  // 人類無畏艦 (2026-12-01): 長長的主船身, 左右各一個飛行甲板艙, 用支架連在一起 (原創設計)
+  function paintHumanDread(c, s, col) {
+    const R = prng(1777);
+    const metal = (y0, y1) => { const g1 = c.createLinearGradient(0, y0, 0, y1); g1.addColorStop(0, shade(col, .35)); g1.addColorStop(.5, col); g1.addColorStop(1, shade(col, -.45)); return g1; };
+    const plates = (x0, y0, w, h, n) => { c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); for (let i = 0; i < n; i++) { c.fillStyle = R() < .5 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.1)'; c.fillRect(x0 + R() * w, y0 + R() * h, s * (.04 + R() * .16), s * (.02 + R() * .06)); } c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = s * .006; for (let x = x0; x < x0 + w; x += s * .12) { c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y0 + h); c.stroke(); } c.restore(); };
+    // 支架 (下層)
+    for (const sd of [-1, 1]) for (const x of [-.75, -.2, .35, .85]) { c.fillStyle = shade(col, -.4); c.fillRect(s * x, sd > 0 ? s * .22 : -s * .54, s * .14, s * .32); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(s * x, sd > 0 ? s * .22 : -s * .54, s * .035, s * .32); }
+    // 兩側飛行甲板
+    for (const sd of [-1, 1]) {
+      const y0 = sd * s * .64, hh = s * .2;
+      const pod = () => { c.beginPath(); c.moveTo(s * 1.25, y0 - hh * .6); c.lineTo(s * 1.35, y0); c.lineTo(s * 1.25, y0 + hh * .6); c.lineTo(-s * 1.05, y0 + hh); c.lineTo(-s * 1.15, y0); c.lineTo(-s * 1.05, y0 - hh); c.closePath(); };
+      pod(); c.fillStyle = metal(y0 - hh, y0 + hh); c.fill();
+      c.save(); pod(); c.clip(); plates(-s * 1.15, y0 - hh, s * 2.5, hh * 2, 90); c.restore();
+      pod(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = s * .012; c.stroke();
+      c.fillStyle = '#10141a'; c.fillRect(s * .95, y0 - hh * .45, s * .28, hh * .9);   // 甲板開口
+      for (let i = 0; i < 9; i++) { c.fillStyle = i % 2 ? '#ffcf60' : '#7fe0ff'; c.fillRect(s * (-.9 + i * .22), y0 - s * .01, s * .05, s * .02); }   // 跑道燈
+      c.fillStyle = 'rgba(200,60,40,.85)'; c.fillRect(-s * .4, y0 + sd * hh * .65 - s * .015, s * 1.3, s * .03);
+    }
+    // 主船身
+    const hull = () => { c.beginPath(); c.moveTo(s * 1.75, 0); c.lineTo(s * 1.55, -s * .16); c.lineTo(s * .95, -s * .2); c.lineTo(s * .7, -s * .3); c.lineTo(-s * 1.2, -s * .3); c.lineTo(-s * 1.35, -s * .22); c.lineTo(-s * 1.35, s * .22); c.lineTo(-s * 1.2, s * .3); c.lineTo(s * .7, s * .3); c.lineTo(s * .95, s * .2); c.lineTo(s * 1.55, s * .16); c.closePath(); };
+    hull(); c.fillStyle = metal(-s * .3, s * .3); c.fill();
+    c.save(); hull(); c.clip(); plates(-s * 1.35, -s * .3, s * 3.1, s * .6, 160);
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = s * .01; for (const x of [.95, 1.2, 1.45]) { c.beginPath(); c.moveTo(s * x, -s * .3); c.lineTo(s * x, s * .3); c.stroke(); }
+    c.restore();
+    hull(); c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = s * .015; c.stroke();
+    // 中央脊和艦橋
+    c.fillStyle = shade(col, -.15); c.fillRect(-s * 1.1, -s * .07, s * 2, s * .14);
+    const br = c.createRadialGradient(s * .2, -s * .04, 0, s * .2, 0, s * .14); br.addColorStop(0, '#d8f4ff'); br.addColorStop(1, '#2a6a9a'); c.fillStyle = br; c.beginPath(); c.ellipse(s * .2, 0, s * .16, s * .09, 0, 0, 7); c.fill();
+    for (let i = 0; i < 26; i++) { const x = -s * 1.1 + i * s * .095; for (const sd of [-1, 1]) { c.fillStyle = R() < .75 ? 'rgba(255,240,190,.9)' : 'rgba(120,220,255,.9)'; c.fillRect(x, sd * s * .23 - s * .01, s * .03, s * .02); } }
+    // 砲塔: 主船身 8 座, 側艙 4 座
+    const turret = (x, y, r) => { const tg = c.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r); tg.addColorStop(0, '#e8eef4'); tg.addColorStop(1, '#4a525c'); c.fillStyle = tg; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillStyle = '#1a1d22'; c.fillRect(x, y - r * .18, r * 2, r * .36); };
+    for (const x of [1.25, .65, -.35, -.85]) for (const sd of [-1, 1]) turret(s * x, sd * s * .14, s * .065);
+    for (const x of [.7, -.3]) for (const sd of [-1, 1]) turret(s * x, sd * s * .64, s * .055);
+    // 艦尾推進器
+    for (const y of [-.15, 0, .15]) { const ng = c.createRadialGradient(-s * 1.36, s * y, 0, -s * 1.36, s * y, s * .08); ng.addColorStop(0, '#0b0d10'); ng.addColorStop(.7, '#3a4048'); ng.addColorStop(1, '#9aa4ae'); c.fillStyle = ng; c.beginPath(); c.arc(-s * 1.36, s * y, s * .08, 0, 7); c.fill(); }
+    for (const sd of [-1, 1]) { const ng = c.createRadialGradient(-s * 1.15, sd * s * .64, 0, -s * 1.15, sd * s * .64, s * .07); ng.addColorStop(0, '#0b0d10'); ng.addColorStop(1, '#8a949e'); c.fillStyle = ng; c.beginPath(); c.arc(-s * 1.15, sd * s * .64, s * .07, 0, 7); c.fill(); }
+    c.fillStyle = '#ff3a2a'; c.beginPath(); c.arc(s * 1.3, -s * .84, s * .025, 0, 7); c.fill(); c.fillStyle = '#3aff6a'; c.beginPath(); c.arc(s * 1.3, s * .84, s * .025, 0, 7); c.fill();
+  }
+  // 人類艦載機 (2026-12-01): 細長機鼻, 深色座艙, 後面兩個大引擎艙, 後掠短翼, 紅色條紋 (原創設計)
+  function fighterSprite() {
+    if (SPR.has('fighter')) return SPR.get('fighter');
+    const s = 10, w = s * 3, h = s * 2.1, K = SRES * 2, c = mkC(w * K, h * K), x = c.getContext('2d'); x.scale(K, K); x.translate(s * 1.3, h / 2);
+    for (const sd of [-1, 1]) {
+      x.fillStyle = '#c8ccd2'; x.beginPath(); x.moveTo(-s * .15, sd * s * .22); x.lineTo(-s * .7, sd * s * .95); x.lineTo(-s * 1.0, sd * s * .95); x.lineTo(-s * .85, sd * s * .22); x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(0,0,0,.4)'; x.lineWidth = .3; x.stroke();
+      x.fillStyle = '#d8402a'; x.beginPath(); x.moveTo(-s * .62, sd * s * .82); x.lineTo(-s * .7, sd * s * .95); x.lineTo(-s * 1.0, sd * s * .95); x.lineTo(-s * .95, sd * s * .82); x.closePath(); x.fill();
+      x.fillStyle = '#4a4e54'; x.fillRect(-s * .35, sd * s * .5 - s * .03, s * .75, s * .06);   // 翼下機砲
+    }
+    for (const sd of [-1, 1]) {
+      const y = sd * s * .32, eg = x.createLinearGradient(0, y - s * .18, 0, y + s * .18); eg.addColorStop(0, '#f2f4f6'); eg.addColorStop(1, '#788089'); x.fillStyle = eg;
+      x.beginPath(); x.ellipse(-s * .55, y, s * .52, s * .18, 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = .3; x.stroke();
+      x.fillStyle = '#d8402a'; x.fillRect(-s * .8, y - s * .17, s * .12, s * .34);
+      x.fillStyle = '#26292e'; x.beginPath(); x.arc(-s * 1.04, y, s * .11, 0, 7); x.fill();
+    }
+    const fg = x.createLinearGradient(0, -s * .18, 0, s * .18); fg.addColorStop(0, '#ffffff'); fg.addColorStop(1, '#8a929c'); x.fillStyle = fg;
+    x.beginPath(); x.moveTo(s * 1.65, 0); x.lineTo(s * .45, -s * .17); x.lineTo(-s * .75, -s * .14); x.lineTo(-s * .75, s * .14); x.lineTo(s * .45, s * .17); x.closePath(); x.fill(); x.strokeStyle = 'rgba(0,0,0,.4)'; x.lineWidth = .3; x.stroke();
+    x.fillStyle = '#d8402a'; x.fillRect(-s * .3, -s * .035, s * 1.75, s * .07);
+    x.fillStyle = '#16222a'; x.beginPath(); x.ellipse(s * .12, 0, s * .3, s * .11, 0, 0, 7); x.fill();
+    x.fillStyle = 'rgba(170,225,255,.55)'; x.beginPath(); x.ellipse(s * .18, -s * .035, s * .13, s * .035, 0, 0, 7); x.fill();
+    const o = { c, ox: s * 1.3, oy: h / 2, w, h }; SPR.set('fighter', o); return o;
+  }
+  function drawFighter(c, size, thrust = .7) {
+    const sp = fighterSprite(), k = size / 10;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (const sd of [-1, 1]) { const y = sd * .32 * size, x0 = -1.1 * size, len = size * (.5 + thrust * .8), fg = c.createLinearGradient(x0, 0, x0 - len, 0); fg.addColorStop(0, 'rgba(255,235,210,.95)'); fg.addColorStop(.4, 'rgba(255,140,70,.7)'); fg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = fg; c.beginPath(); c.moveTo(x0, y - size * .09); c.lineTo(x0 - len, y); c.lineTo(x0, y + size * .09); c.fill(); }
+    c.restore();
+    c.drawImage(sp.c, -sp.ox * k, -sp.oy * k, sp.w * k, sp.h * k);
+  }
   function shipSprite(key, k, s, col, pirate, race) {
     const id = key + ':' + s + ':' + (race || '');
     if (SPR.has(id)) return SPR.get(id);
@@ -371,8 +442,9 @@ details summary { cursor: pointer; font-weight: 700; }
   function engineGlow(c, k, s, thrust, pirate, race) {
     const n = pirate ? (k >= 2 ? 2 : 1) : race === 'orca' ? 1 : race === 'plant' ? (k >= 2 ? 2 : 1) : [1, 2, 2, 3, 4, 5][k];
     c.save(); c.globalCompositeOperation = 'lighter';
+    const hd = !pirate && race === 'human' && k === 5, HY = [-.64, -.15, 0, .15, .64];   // 人類無畏艦: 主船身 3 個 + 兩側甲板各 1 個
     for (let i = 0; i < n; i++) {
-      const y = pirate ? (i - (n - 1) / 2) * s * .5 : (i - (n - 1) / 2) * s * (race === 'plant' ? .5 : .3), x0 = pirate ? -s * .8 : race === 'orca' ? -s * 1.35 : race === 'plant' ? -s * .95 : -s * 1.0;
+      const y = hd ? HY[i] * s : pirate ? (i - (n - 1) / 2) * s * .5 : (i - (n - 1) / 2) * s * (race === 'plant' ? .5 : .3), x0 = hd ? (Math.abs(HY[i]) > .5 ? -s * 1.2 : -s * 1.42) : pirate ? -s * .8 : race === 'orca' ? -s * 1.35 : race === 'plant' ? -s * .95 : -s * 1.0;
       const len = s * (.4 + thrust * .9 + Math.random() * .12);
       const fg = c.createLinearGradient(x0, 0, x0 - len, 0);
       const ec = pirate ? ['rgba(255,220,150,.95)', 'rgba(255,110,40,.7)'] : race === 'plant' ? ['rgba(240,255,190,.95)', 'rgba(140,230,80,.7)'] : race === 'orca' ? ['rgba(230,250,255,.95)', 'rgba(60,160,255,.75)'] : ['rgba(220,250,255,.95)', 'rgba(80,190,255,.7)'];
@@ -875,7 +947,7 @@ details summary { cursor: pointer; font-weight: 700; }
       if (f.mini || f.boss) { g.fillStyle = '#ffb0a0'; g.font = `900 ${f.boss ? 20 : 14}px "Noto Sans TC", sans-serif`; g.textAlign = 'center'; g.fillText(f.name, f.x, f.y - f.size - 14); if (f.mini) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(f.x - 30, f.y - f.size - 8, 60, 5); g.fillStyle = '#ff6a4a'; g.fillRect(f.x - 30, f.y - f.size - 8, 60 * f.hp / f.hp0, 5); } }
     }
     // 艦載機
-    for (const fi of R.fighters) { g.save(); g.translate(fi.x, fi.y); g.rotate(fi.a); drawShip(g, 0, 10, null, { thrust: .7, race: 'human' }); g.restore(); }
+    for (const fi of R.fighters) { g.save(); g.translate(fi.x, fi.y); g.rotate(fi.a); drawFighter(g, 13); g.restore(); }
     // 玩家
     if (!P.dead) {
       const s = stats();
