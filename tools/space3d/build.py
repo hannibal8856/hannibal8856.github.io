@@ -1,6 +1,7 @@
 """Build space3d.html (星際艦長 3D) from space.html.
 
-The 3D version shares every rule with the 2D game: this script copies space.html and only
+The 3D version is its own game on the site (own card, own save slots sc3-slot-*, own online rooms),
+but it shares every rule with the 2D game: this script copies space.html and only
 changes how the world is drawn. Run it again after space.html changes:
 
     python3 tools/space3d/build.py
@@ -34,6 +35,12 @@ def rep(old, new, count=1):
 
 # title and home-screen name
 s = re.sub(r'<title>星際艦長</title>', '<title>星際艦長 3D</title>', s, count=1)
+
+# 3D 版是獨立的一款 (使用者 2026-12-01 要求): 自己的存檔欄位和連線房間, 不跟 2D 版共用
+rep("const slotKey = i => 'sc-slot-' + i;", "const slotKey = i => 'sc3-slot-' + i;")
+rep("const old = store.get('sc-save');", "const old = store.get('sc3-save');")
+rep("'hannibal-space-'", "'hannibal-space3d-'")
+rep('<div class="title">星際艦長</div>', '<div class="title">星際艦長 3D</div>')
 
 # 3D canvas under the 2D one, and the engine script before the game script
 rep('<canvas id="cv"></canvas>', '<canvas id="cv3"></canvas><canvas id="cv"></canvas>')

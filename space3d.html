@@ -128,7 +128,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 <div class="screen" id="startScr">
   <div class="dlg">
-    <div class="title">星際艦長</div>
+    <div class="title">星際艦長 3D</div>
     <p style="text-align:center">從一艘小小的護衛艦開始，挖礦、貿易、打海盜、接任務，一路換到戰艦，最後擊敗海盜旗艦！</p>
     <div class="slots" id="slots"></div>
     <div id="newCap" hidden style="display:grid;gap:8px">
@@ -3092,9 +3092,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   // ---------- 存檔 ----------
   // 8 個艦長欄位 (2026-12-01 從 3 個加到 8 個), 各自存在 sc-slot-0 ~ 7; 舊版的 sc-save 會搬到第 1 欄 (人類)
   let slot = -1;
-  const slotKey = i => 'sc-slot-' + i;
+  const slotKey = i => 'sc3-slot-' + i;
   const NSLOT = 8;   // 2026-12-01 使用者要多一點存檔槽 (原本 3 個)
-  { const old = store.get('sc-save'); if (old && !store.get(slotKey(0))) { try { const o = JSON.parse(old); o.v = 2; o.race = 'human'; o.name = o.name || '艦長'; o.sys = 0; o.lastStation = 0; o.x = 0; o.y = 300; o.offers = {}; o.missions = []; o.bossDead = false; store.set(slotKey(0), JSON.stringify(o)); store.del('sc-save'); } catch (e) {} } }
+  { const old = store.get('sc3-save'); if (old && !store.get(slotKey(0))) { try { const o = JSON.parse(old); o.v = 2; o.race = 'human'; o.name = o.name || '艦長'; o.sys = 0; o.lastStation = 0; o.x = 0; o.y = 300; o.offers = {}; o.missions = []; o.bossDead = false; store.set(slotKey(0), JSON.stringify(o)); store.del('sc-save'); } catch (e) {} } }
   function save() { if (!S || !pl || slot < 0) return; S.x = pl.x; S.y = pl.y; S.hull = pl.dead ? null : pl.hull; S.shield = pl.dead ? null : pl.shield; S.sys = W.i; store.set(slotKey(slot), JSON.stringify(S)); }
   function loadSlot(i) { try { const s = JSON.parse(store.get(slotKey(i))); return s && typeof s.credits === 'number' && s.race ? s : null; } catch (e) { return null; } }
   function start(s, i) {
@@ -3141,7 +3141,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   // 房主的瀏覽器當轉運站: 每個人每 0.15 秒把自己的位置傳給房主, 房主再把所有人的位置發給大家.
   // 海盜, 小行星, 事件都是各自的 (不同步), 只有船的位置和打招呼會傳. 存檔還是各自存在自己的裝置.
   const NET = { role: null, code: '', peer: null, conns: [], host: null, others: {}, myId: '', status: '', err: '', seq: 0, rt: 0 };
-  const PEER_PREFIX = 'hannibal-space-', CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const PEER_PREFIX = 'hannibal-space3d-', CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const SAYS = ['👋 嗨！', '👍 讚！', '⛏ 一起挖礦吧！', '⚠️ 小心海盜！', '🛟 救命啊！', '😂'];
   const netQs = new URLSearchParams(location.search);
   // ?peerhost=host:port 可以改用自己架的 PeerJS 伺服器 (測試用)
