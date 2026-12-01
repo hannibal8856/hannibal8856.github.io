@@ -330,6 +330,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     { name: '海盜巡防艦', size: 40, hull: 480, dmg: 15, rate: 1.5, speed: 245, range: 480, bounty: 1150, col: '#a63c2a' },
     { name: '海盜驅逐艦', size: 58, hull: 1300, dmg: 24, rate: 1.8, speed: 225, range: 540, bounty: 2900, col: '#962e22' },
     { name: '海盜旗艦「赤牙」', size: 130, hull: 40000, dmg: 40, rate: 4, speed: 150, range: 640, bounty: 40000, col: '#7e1c14', boss: true },
+    // 2026-12-01: 戰艦級, 只當賞金目標 (戰鬥巡洋艦以上接任務才會出現)
+    { name: '海盜戰艦', size: 92, hull: 3200, dmg: 30, rate: 1.8, speed: 205, range: 620, bounty: 8000, col: '#8a2418' },
   ];
   const WORLD = 11000;   // 每個星系是 7800 × 7800 的正方形 (中心 0, 0); 2026-11-28 從 5200 放大
 
@@ -440,6 +442,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (!x.relics) x.relics = [];   // 撿到還沒裝上的古文明裝備
     if (!x.explored) x.explored = {};
     if (x.evT == null) x.evT = 120;
+    if (!x.fortDown) x.fortDown = {};   // 海盜要塞被攻陷的時間 (遊戲時間)
     if (!x.bp) x.bp = {};   // 研發過的藍圖
     if (x.def == null) x.def = 0;   // 本國太空站防衛等級
     if (x.torp == null) x.torp = 0;   // 量子魚雷
@@ -560,7 +563,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const gl = c.createRadialGradient(s * .25, -s * .03, 0, s * .25, 0, s * .14); gl.addColorStop(0, '#ffe6a0'); gl.addColorStop(1, '#c03010');
     c.fillStyle = gl; c.beginPath(); c.ellipse(s * .25, 0, s * .14, s * .08, 0, 0, 7); c.fill();
     // 砲
-    const guns = k === 4 ? 6 : 1 + (k >= 2);
+    const guns = k === 4 ? 6 : k === 5 ? 5 : 1 + (k >= 2);
     for (let i = 0; i < guns; i++) { const x = -s * (.15 + (i >> 1) * .25), y = (i % 2 ? 1 : -1) * s * (guns > 1 ? .28 : 0); const r = s * .07; c.fillStyle = '#1a1a1a'; c.fillRect(x, y - r * .2, r * 2.4, r * .4); const tg = c.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r); tg.addColorStop(0, '#d9a48a'); tg.addColorStop(1, '#3a1208'); c.fillStyle = tg; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     // 紅色燈
     c.fillStyle = '#ff2a10'; for (const y of [-.66, .66]) { c.beginPath(); c.arc(-s * .85, s * y, s * .035, 0, 7); c.fill(); }
@@ -869,7 +872,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     g.restore();
     g.fillStyle = '#9fe8ff'; g.font = '900 24px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText(SYS[W.i].station, x, y - 250);
   }
-  function drawPirateBase(x, y, t) {
+  function drawPirateBase(x, y, t, alive) {
     if (!SPR.has('base')) {
       const S0 = 170, c = mkC(S0 * 2 * SRES, S0 * 2 * SRES), q = c.getContext('2d'); q.scale(SRES, SRES); q.translate(S0, S0);
       const R = prng(9);
@@ -883,7 +886,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     g.save(); g.translate(x, y); g.rotate(-t * .06); g.drawImage(sp.c, -sp.s, -sp.s, sp.s * 2, sp.s * 2);
     g.globalCompositeOperation = 'lighter'; const cg = g.createRadialGradient(0, 0, 0, 0, 0, 40); cg.addColorStop(0, `rgba(255,90,40,${.6 + .3 * Math.sin(t * 4)})`); cg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = cg; g.beginPath(); g.arc(0, 0, 40, 0, 7); g.fill();
     g.restore();
-    g.fillStyle = '#ff8a70'; g.font = '900 24px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText('海盜巢穴', x, y - 190);
+    if (!alive) { g.fillStyle = '#c08a70'; g.font = '900 24px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText('海盜要塞廢墟（重建中）', x, y - 190); }
   }
 
   // 背景: 星雲 (每個星系的顏色) + 三層星星 + 行星, 預先畫好
@@ -988,7 +991,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       for (let t = 0; t < 20; t++) { const a = L() * 6.283, [x, y] = at(r, a), pr = 110 + L() * 160; if (inB(x, y, 4900) && Math.hypot(x, y) > 1500 && farG(x, y, 700)) { planets.push({ x, y, r: pr, spr: Math.floor(L() * SYS.length), name: sy.name + ROMAN[orbits.indexOf(r)] }); break; } }
     }
     W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
-    if (!sy.station) W.base = { x: 0, y: 0, r: 110, hp: 1 };
+    // 沒有太空站的星系: 海盜要塞 (可以攻打, 打下後 30 分鐘重建; 重建中只剩廢墟)
+    if (!sy.station) { const down = S.fortDown[i]; if (down != null && S.time - down < FORT_REBUILD) W.base = { x: 0, y: 0, r: 110, hp: 1, ruin: true }; else if (i !== BOSS_SYS || S.bossDead) spawnFort(); }   // 頭目星系: 打倒赤牙後要塞才出現, 免得兩邊夾擊
     // 一開始的海盜
     const n = [3, 8, 12, 16][sy.danger];
     for (let k = 0; k < n; k++) spawnPirate(true);
@@ -1024,6 +1028,50 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (Math.hypot(x - (pl ? pl.x : 0), y - (pl ? pl.y : 0)) > (initial ? 1400 : 1300) && Math.hypot(x, y) > 700) break;
     }
     W.pirates.push({ t, x, y, vx: 0, vy: 0, a: Math.random() * 6, hp: P.hull, hp0: P.hull, cd: rnd(0, 1), size: P.size, wander: Math.random() * 6, orbit: Math.random() < .5 ? 1 : -1, hit: 0 });
+  }
+  // ---------- 海盜要塞 (2026-12-01): 大約要無畏艦才打得動 ----------
+  const FORT_HP = 150000, FORT_REBUILD = 1800;
+  const SIEGE_T = { x: 0, y: 0, vx: 0, vy: 0, size: 170, station: true };
+  function spawnFort() {
+    W.pirates.push({ t: 3, fort: true, x: 0, y: 0, fx: 0, fy: 0, vx: 0, vy: 0, a: 0, hp: FORT_HP, hp0: FORT_HP, cd: 1, mcd: 3, gcd: 8, size: 150, wander: 0, orbit: 1, hit: 0, name: '海盜要塞' });
+  }
+  // 要塞每格: 8 座砲台輪流開火, 雙發重型飛彈, 定時派出護衛艦
+  function fortAI(p, dt, hidden) {
+    p.x = p.fx; p.y = p.fy; p.vx = p.vy = 0; p.hit = Math.max(0, p.hit - dt); p.T = null;
+    if (p.mark > 0) p.mark -= dt; if (p.stun > 0) p.stun -= dt;
+    if (p.spore && p.spore.t > 0) { p.spore.t -= dt; p.hp -= p.spore.dps * p.spore.n * dt; if (p.hp <= 0) { killPirate(p); return; } }
+    const d = Math.hypot(pl.x - p.x, pl.y - p.y), t = performance.now() / 1000;
+    if (pl.dead || d > (hidden ? 400 : 1150) || (p.stun > 0)) return;
+    p.cd -= dt; p.mcd -= dt; p.gcd -= dt;
+    if (p.cd <= 0) {
+      p.cd = .12;
+      const k = Math.floor(Math.random() * 8), ta = -t * .06 + k * Math.PI / 4, tx = Math.cos(ta) * 140, ty = Math.sin(ta) * 140;
+      const lead = d / 650, aa = Math.atan2(pl.y + pl.vy * lead - ty, pl.x + pl.vx * lead - tx) + rnd(-.05, .05);
+      W.shots.push({ x: tx, y: ty, vx: Math.cos(aa) * 650, vy: Math.sin(aa) * 650, life: 1.9, dmg: 55, mine: false, w: 5 });
+      snd('eshot');
+    }
+    if (p.mcd <= 0) { p.mcd = 3; for (const sd of [-1, 1]) { const a0 = Math.atan2(pl.y, pl.x) + sd * 1.2; W.missiles.push({ x: Math.cos(a0) * 150, y: Math.sin(a0) * 150, vx: Math.cos(a0) * 150, vy: Math.sin(a0) * 150, a: a0, sp: 400, turn: 2.6, life: 6, dmg: 220, mine: false, lost: false }); } }
+    if (p.gcd <= 0) { p.gcd = 20; if (W.pirates.filter(q => q.guard).length < 6) for (let k = 0; k < 2; k++) spawnGuard(0, 0, 320, 3); }
+  }
+  function fortDestroyed(p) {
+    S.fortDown[W.i] = S.time; W.base = { x: 0, y: 0, r: 110, hp: 1, ruin: true };
+    for (let k = 0; k < 6; k++) setTimeout(() => { if (!W) return; const a = Math.random() * 6.283, r = rnd(0, 180); burst(Math.cos(a) * r, Math.sin(a) * r, '#ffb050', 50, 2.2); W.flashes.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, r: 260, t: .8, t0: .8 }); snd('bigboom'); }, k * 250);
+    const money = 120000 + 30000 * SYS[W.i].danger; S.credits += money; S.rep += 8; S.kills++;
+    const k = giveRelic(), cr = Math.min(20, st().cargo - cargoUsed()); if (cr > 0) S.cargo.crystal = (S.cargo.crystal || 0) + cr;
+    for (const q of [...W.pirates]) if (q.guard) { burst(q.x, q.y, '#ff9040', 20, 1); W.pirates.splice(W.pirates.indexOf(q), 1); }
+    setTimeout(() => showMsg('🏴‍☠️ 攻陷海盜要塞！', `要塞的反應爐炸開了，剩下的海盜四散逃走。<br>戰利品 <b>$${fmt(money)}</b>${cr > 0 ? `、${cr} 塊晶體` : ''}，聲望 +8。${k ? `<br>要塞金庫裡還有一件<b>古文明裝備：${MODS[k].icon} ${MODS[k].name}</b>！` : ''}<br><small>海盜大約 30 分鐘後會重建要塞。</small>`), 1600);
+    save();
+  }
+  function drawFort(p, t) {
+    drawPirateBase(p.x, p.y, t, true);
+    // 砲台、護盾光圈、血條
+    g.save(); g.translate(p.x, p.y);
+    for (let k = 0; k < 8; k++) { const a = -t * .06 + k * Math.PI / 4, x = Math.cos(a) * 140, y = Math.sin(a) * 140; g.fillStyle = '#3a1a14'; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); g.strokeStyle = '#ff6a3a'; g.lineWidth = 3; g.stroke(); const aa = Math.atan2(pl.y - p.y - y, pl.x - p.x - x); g.strokeStyle = '#1a0a08'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(aa) * 24, y + Math.sin(aa) * 24); g.stroke(); }
+    g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(255,80,60,${.25 + .15 * Math.sin(t * 3)})`; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 200, 0, 7); g.stroke();
+    if (p.hit > 0) { g.fillStyle = 'rgba(255,160,120,.18)'; g.beginPath(); g.arc(0, 0, 200, 0, 7); g.fill(); }
+    g.restore();
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(p.x - 150, p.y - 240, 300, 12); g.fillStyle = '#ff4a3a'; g.fillRect(p.x - 150, p.y - 240, 300 * Math.max(0, p.hp / p.hp0), 12);
+    g.fillStyle = '#ff9a80'; g.font = '900 26px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText(`🏴‍☠️ 海盜要塞 ${Math.ceil(p.hp / p.hp0 * 100)}%`, p.x, p.y - 252);
   }
   function spawnBoss() {
     const P = PIR[4];
@@ -1073,7 +1121,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         else { tx = n.dest.x; ty = n.dest.y; }
         const dd = Math.hypot(tx - n.x, ty - n.y);
         if (n.dest && n.dest.station && dd < 260) { n.wait = rnd(4, 9); n.dest = { x: n.x, y: n.y }; }
-        if (n.dest && n.dest.gate && dd < 90) { W.npcs.splice(i, 1); continue; }   // 跳到別的星系去了
+        if (n.escort) { spd = n.vip ? 170 : 125; if (Math.hypot(pl.x - n.x, pl.y - n.y) > 900) spd = 45; }   // 護衛目標: 離玩家太遠會放慢等你
+        if (n.dest && n.dest.gate && dd < 90) { W.npcs.splice(i, 1); if (n.escort) missionEnd(n.escort, true, '🛡 護衛成功！', `${n.vip ? 'VIP 艦艇' : '商船'}平安進入跳躍門，船長發來感謝訊息。`); continue; }   // 跳到別的星系去了
       } else {
         // 巡邏艦: 附近有海盜就打, 沒有就繞著巡邏點飛
         spd = 230;
@@ -1098,6 +1147,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         if (n.kind === 'freighter') for (let k = 0; k < 6; k++) W.loot.push({ x: n.x + rnd(-50, 50), y: n.y + rnd(-50, 50), k: pick(['food', 'parts', 'meds', 'lux']), t: 50 });
         if (Math.hypot(n.x - pl.x, n.y - pl.y) < 1500) toast(`💥 ${RACES[n.race].name}${n.kind === 'freighter' ? '貨輪' : '巡邏艦'}被海盜擊沉了` + (n.kind === 'freighter' ? '，貨物散落在太空中' : ''));
         W.npcs.splice(i, 1);
+        if (n.escort) missionEnd(n.escort, false, '💥 護衛失敗', `${n.vip ? 'VIP 艦艇' : '商船'}被海盜擊沉了……`);
       }
     }
   }
@@ -1135,8 +1185,10 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const o = { c, ox: s * 1.4, oy: h / 2, w, h }; SPR.set(id, o); return o;
   }
   function drawNpc(n, t) {
+    if (n.escort) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(n.x - 50, n.y - n.size - 34, 100, 8); g.fillStyle = '#5fe08a'; g.fillRect(n.x - 50, n.y - n.size - 34, 100 * Math.max(0, n.hp / n.hp0), 8); g.fillStyle = '#9fffc0'; g.font = '900 20px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText(n.vip ? '⭐ VIP 護衛目標' : '🛡 護衛目標', n.x, n.y - n.size - 42); }
     g.save(); g.translate(n.x, n.y); g.rotate(n.a);
-    if (n.kind === 'freighter') { engineGlow(g, 0, n.size * .7, .4, false, n.race); const sp = freighterSprite(n.race, n.size); g.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h); }
+    if (n.vip) drawShip(g, 2, n.size, null, { thrust: .6, race: n.race, flash: n.hit > 0 });
+    else if (n.kind === 'freighter') { engineGlow(g, 0, n.size * .7, .4, false, n.race); const sp = freighterSprite(n.race, n.size); g.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h); }
     else drawShip(g, n.k, n.size, null, { thrust: .5, race: n.race, flash: n.hit > 0 });
     g.restore();
     // 巡邏艦的閃燈, 受傷時顯示血條
@@ -1152,7 +1204,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
   function spawnElite(m) {
     const P = PIR[m.t], a = Math.random() * 6.283, d = rnd(2500, WORLD * .4);
-    W.pirates.push({ t: m.t, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, a: 0, hp: P.hull * 4, hp0: P.hull * 4, cd: 1, size: P.size * 1.3, wander: Math.random() * 6, orbit: 1, hit: 0, elite: m.id, name: `大海盜「${m.name}」`, dmgMul: 1.5 });
+    W.pirates.push({ t: m.t, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, a: 0, hp: P.hull * 4, hp0: P.hull * 4, cd: 1, size: P.size * 1.3, wander: Math.random() * 6, orbit: 1, hit: 0, elite: m.id, name: `${m.t === 5 ? '海盜戰艦' : '大海盜'}「${m.name}」`, dmgMul: 1.5 });
     toast(`☠ 雷達偵測到大海盜「${m.name}」的訊號！`);
   }
   function startEvent() {
@@ -1564,17 +1616,20 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 海盜
     updateNpcs(dt);
     updateEvents(dt, s);
+    updateStationMissions(dt);
     W.spawnT -= dt;
     const want = [4, 8, 12, 16][SYS[W.i].danger];
     if (W.spawnT <= 0 && W.pirates.filter(p => !p.boss).length < want) { spawnPirate(false); W.spawnT = rnd(8, 16); }
     for (const p of W.pirates) {
+      if (p.fort) { fortAI(p, dt, hidden); continue; }
       const P = PIR[p.t], dx = pl.x - p.x, dy = pl.y - p.y, d = Math.hypot(dx, dy);
       let tx, ty;
       const aggro = p.boss ? 1400 : 1000;
       // 目標: 玩家或 NPC, 誰近打誰 (太空站附近有防禦, 不打)
       let T = null, Td = aggro;
       if (!pl.dead && d < (hidden ? 300 : aggro) && !nearSafeStation()) { T = { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, size: s.size, pl: true }; Td = d * .85; }
-      for (const n of W.npcs) { const dn = Math.hypot(n.x - p.x, n.y - p.y); if (dn < Td && Math.hypot(n.x, n.y) > 650) { Td = dn; T = n; } }
+      for (const n of W.npcs) { const dn = Math.hypot(n.x - p.x, n.y - p.y); if (dn < Td && (Math.hypot(n.x, n.y) > 650 || n.escort)) { Td = dn; T = n; } }
+      if (p.siege && W.siege && (!T || !T.pl)) T = SIEGE_T;   // 圍城海盜: 沒在打你就打太空站
       p.T = T;
       if (T) {
         const o = P.range * .7 + T.size, a0 = Math.atan2(p.y - T.y, p.x - T.x) + p.orbit * .6;
@@ -1593,7 +1648,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       const T2 = p.T, dT = T2 ? Math.hypot(T2.x - p.x, T2.y - p.y) : 1e9;
       if (T2 && dT < P.range + T2.size * .5 && p.cd <= 0) {
         p.cd = 1 / P.rate * rnd(.8, 1.2);
-        const shotsN = p.boss ? 3 : 1;
+        const shotsN = p.boss ? 3 : p.t === 5 ? 2 : 1;
         for (let k = 0; k < shotsN; k++) {
           const spread = .08 * (1 + 1.3 * Math.min(3, T2.pl ? s.ecm : 0)), lead = dT / 600, aa = Math.atan2(T2.y + T2.vy * lead - p.y, T2.x + T2.vx * lead - p.x) + rnd(-spread, spread) + (k - 1) * .12 * (p.boss ? 1 : 0);
           W.shots.push({ x: p.x + Math.cos(aa) * p.size * .6, y: p.y + Math.sin(aa) * p.size * .6, vx: Math.cos(aa) * 600, vy: Math.sin(aa) * 600, life: P.range / 600 + .2, dmg: P.dmg * (p.dmgMul || 1), mine: false, w: p.boss ? 5 : p.elite ? 4 : 3 });
@@ -1621,6 +1676,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       let hit = false;
       if (b.mine) {
         for (const p of W.pirates) if (Math.hypot(p.x - b.x, p.y - b.y) < p.size * .8) { p.hp -= b.dmg * (p.mark > 0 ? 1.4 : 1); p.hit = .12; hit = true; burst(b.x, b.y, '#7ff', 3, .4); if (p.hp <= 0) killPirate(p, b.npc); break; }
+      } else if (W.siege && Math.hypot(b.x, b.y) < 170 && (W.siege.hp -= b.dmg, hit = true)) {
+        burst(b.x, b.y, '#fa6', 4, .4);
       } else if (W.npcs.some(n => Math.hypot(n.x - b.x, n.y - b.y) < n.size * .7 && (n.hp -= b.dmg, n.hit = .1, hit = true))) {
         burst(b.x, b.y, '#fa6', 3, .3);
       } else if (W.fighters.some(f => Math.hypot(f.x - b.x, f.y - b.y) < 12 && (f.hp -= b.dmg, hit = true))) {
@@ -1648,7 +1705,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     for (let i = W.parts.length - 1; i >= 0; i--) { const q = W.parts[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.t -= dt; if (q.t <= 0) W.parts.splice(i, 1); }
     for (let i = W.floaters.length - 1; i >= 0; i--) { const f = W.floaters[i]; f.y -= 40 * dt; f.t -= dt * .8; if (f.t <= 0) W.floaters.splice(i, 1); }
     // 跳躍門
-    if (!pl.dead && !warping) for (const gt of W.gates) if (Math.hypot(gt.x - pl.x, gt.y - pl.y) < gt.r + s.size * .3) { jump(gt.to); break; }
+    if (!pl.dead && !warping) for (const gt of W.gates) if (Math.hypot(gt.x - pl.x, gt.y - pl.y) < gt.r + s.size * .3) { jump(gt.to, true); break; }
     // 停靠按鈕
     const near = W.station && Math.hypot(pl.x, pl.y) < W.station.r + 160 + s.size && !pl.dead;
     $('dockBtn').hidden = !near;
@@ -1719,7 +1776,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
   function killPirate(p, byNpc) {
     const P = PIR[p.t];
+    if (!W.pirates.includes(p)) return;
     W.pirates.splice(W.pirates.indexOf(p), 1);
+    if (p.fort) { fortDestroyed(p); return; }
     burst(p.x, p.y, '#ff9040', 20 + p.size, 1 + p.size / 40); W.flashes.push({ x: p.x, y: p.y, r: p.size * 2.2, t: .7, t0: .7 }); snd(p.boss ? 'bigboom' : 'boom');
     if (byNpc) { W.floaters.push({ x: p.x, y: p.y - p.size, t: 1.2, text: '巡邏艦擊沉海盜', col: '#9fe8ff' }); return; }   // 巡邏艦打的: 沒有賞金, 也不算任務
     const bountyV = p.elite ? P.bounty * 3 : P.bounty;
@@ -1770,20 +1829,23 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     g.save(); g.translate(x, y); g.rotate(a); g.drawImage(sp.c, -sz / 2, -sz / 2, sz, sz); g.restore();
   }
 
-  function jump(to) {
+  function jump(to, fx) {
     warping = true; snd('warp');
-    $('fade').classList.add('on');
+    // 護衛 / 圍城任務: 離開星系就失敗
+    for (const n of W.npcs) if (n.escort) missionEnd(n.escort, false, '💥 護衛失敗', '你丟下護衛目標離開了星系。');
+    if (W.siege) { const id = W.siege.m; W.siege = null; missionEnd(id, false, '💥 太空站失守', '你在圍城時離開了星系，太空站撐不住了。'); }
+    if (fx) FX.warp = { t0: performance.now(), out: false }; else $('fade').classList.add('on');
     setTimeout(() => {
       const from = W.i; S.sys = to;
       buildSystem(to);
       const back = W.gates.find(gt => gt.to === from) || { x: 0, y: 900 };
       const a = Math.atan2(-back.y, -back.x);
       pl.x = back.x + Math.cos(a) * 220; pl.y = back.y + Math.sin(a) * 220; pl.vx = Math.cos(a) * 200; pl.vy = Math.sin(a) * 200; pl.a = a; pl.inv = 2;
-      $('fade').classList.remove('on'); warping = false;
+      $('fade').classList.remove('on'); warping = false; if (fx) FX.warp = { t0: performance.now(), out: true };
       toast(`🌀 抵達 ${SYS[to].name}星系` + ['（安全）', '（偶爾有海盜）', '（危險：海盜很多）', '（極度危險：海盜巢穴）'][SYS[to].danger]);
       const fr = Object.values(NET.others).filter(o => o.sys === to).map(o => o.n); if (fr.length) setTimeout(() => toast(`🌐 ${fr.join('、')} 也在這個星系`), 1500);
       save();
-    }, 450);
+    }, fx ? 900 : 450);
   }
 
   // ---------- 繪圖 ----------
@@ -1828,9 +1890,11 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     }
     // 太空站
     if (W.station) drawStation(W.station.x, W.station.y, performance.now() / 1000);
+    drawDockBeam();
+    if (W.siege) { const sg = W.siege; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(-160, 250, 320, 14); g.fillStyle = '#4fc8ff'; g.fillRect(-160, 250, 320 * Math.max(0, sg.hp / sg.hp0), 14); g.fillStyle = '#bfe8ff'; g.font = '900 24px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText(`🏰 太空站耐久 ${Math.ceil(Math.max(0, sg.hp / sg.hp0) * 100)}%・第 ${Math.max(1, sg.wave)}／3 波`, 0, 292); }
     // 本國防衛: 站外一圈砲台
     if (W.station && ownStation(W.i) && defLv()) { const tt = performance.now() / 1000, n = 4 * defLv(); for (let k = 0; k < n; k++) { const a = k / n * 6.283 + tt * .05, x = Math.cos(a) * 250, y = Math.sin(a) * 250; g.fillStyle = '#5a6470'; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); g.strokeStyle = '#ffd36a'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#ff7040'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); } }
-    if (W.base) drawPirateBase(W.base.x, W.base.y, performance.now() / 1000);
+    if (W.base) { g.save(); g.globalAlpha = .45; drawPirateBase(W.base.x, W.base.y, 0); g.restore(); }
     // 小行星
     // 可以探險的星球 (在小行星底下)
     if (W.planet && vis(W.planet.x, W.planet.y, W.planet.r * 2)) {
@@ -1863,7 +1927,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt';
     }
     // 海盜
-    for (const p of W.pirates) if (vis(p.x, p.y, p.size)) {
+    for (const p of W.pirates) if (vis(p.x, p.y, p.size * 1.5)) {
+      if (p.fort) { drawFort(p, performance.now() / 1000); continue; }
       g.save(); g.translate(p.x, p.y); g.rotate(p.a + (p.spin > 0 ? Math.sin(p.spin * 14) * p.spin * .7 : 0));
       drawShip(g, 'p' + p.t, p.size, PIR[p.t].col, { thrust: .6, flash: p.hit > 0 });
       g.restore();
@@ -1898,6 +1963,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (pl.shield > 1 && pl.lastHit < .4) { const al = .7 * (1 - pl.lastHit / .4), sg = g.createRadialGradient(0, 0, s.size * .5, 0, 0, s.size * 1.5); sg.addColorStop(0, 'rgba(60,180,255,0)'); sg.addColorStop(.8, `rgba(90,200,255,${al * .35})`); sg.addColorStop(1, `rgba(170,235,255,${al})`); g.fillStyle = sg; g.beginPath(); g.ellipse(0, 0, s.size * 1.6, s.size * 1.05, 0, 0, 7); g.fill(); }
       if (pl.inv > 0 && Math.floor(pl.inv * 8) % 2) g.globalAlpha = .5;
       if (pl.hid) g.globalAlpha = .3 + .1 * Math.sin(performance.now() / 200);   // 匿蹤: 半透明閃動
+      if (pl.scale && pl.scale !== 1) g.scale(pl.scale, pl.scale);
       drawShip(g, S.cls, s.size, st().col, { thrust: pl.thrust, race: S.race });
       g.restore();
     }
@@ -1977,6 +2043,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     for (const m of S.missions) if (m.type === 'deliver' && m.to !== W.i) { const gt = W.gates.find(x => x.to === nextHop(W.i, m.to)); if (gt) targets.push({ x: gt.x, y: gt.y, col: '#ffc94a', label: '任' }); }
     const boss = W.pirates.find(p => p.boss); if (boss) targets.push({ x: boss.x, y: boss.y, col: '#ff5a5a', label: '☠' });
     for (const p of W.pirates) if (p.elite) targets.push({ x: p.x, y: p.y, col: '#e080ff', label: '賞' });
+    for (const p of W.pirates) if (p.fort) targets.push({ x: p.x, y: p.y, col: '#ff6a4a', label: '堡' });
+    for (const n of W.npcs) if (n.escort) targets.push({ x: n.x, y: n.y, col: '#7fffb0', label: '護' });
     if (W.event) targets.push({ x: W.event.x, y: W.event.y, col: '#ff6a6a', label: 'SOS' });
     if (W.chest) targets.push({ x: W.chest.x, y: W.chest.y, col: '#ffd860', label: '寶' });
     else if (S.treasure && S.treasure.sys !== W.i) { const gt = W.gates.find(x => x.to === nextHop(W.i, S.treasure.sys)); if (gt) targets.push({ x: gt.x, y: gt.y, col: '#ffd860', label: '寶' }); }
@@ -2018,7 +2086,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     }
     for (const gt of W.gates) { const [x, y] = P(gt.x, gt.y); mg.strokeStyle = '#8fd0ff'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, 7, 0, 7); mg.stroke(); }
     if (W.station) { const [x, y] = P(0, 0); mg.fillStyle = '#3fe0ff'; mg.fillRect(x - 6, y - 6, 12, 12); }
-    if (W.base) { const [x, y] = P(0, 0); mg.fillStyle = '#ff5030'; mg.fillRect(x - 6, y - 6, 12, 12); }
+    if (W.base) { const [x, y] = P(0, 0); mg.fillStyle = '#7a4a40'; mg.fillRect(x - 5, y - 5, 10, 10); }
     // 雷達範圍
     { const [x, y] = P(pl.x, pl.y); mg.strokeStyle = 'rgba(80,220,140,.45)'; mg.lineWidth = 1.5; mg.beginPath(); mg.arc(x, y, RADAR[S.cls] * k, 0, 7); mg.stroke(); }
     // 友軍 NPC (有識別訊號, 一直看得到): 貨輪綠色方塊, 巡邏艦青色三角
@@ -2029,7 +2097,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (W.event) { const [x, y] = P(W.event.x, W.event.y); mg.strokeStyle = '#ff5050'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, 6 + Math.sin(performance.now() / 150) * 2, 0, 7); mg.stroke(); }
     if (W.chest) { const [x, y] = P(W.chest.x, W.chest.y); mg.fillStyle = '#ffd860'; mg.fillRect(x - 4, y - 4, 8, 8); }
     if (W.alien) { const [x, y] = P(W.alien.x, W.alien.y); mg.fillStyle = '#e8a0ff'; mg.font = '900 16px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('?', x, y); }
-    for (const p of W.pirates) { if (!p.boss && !p.elite && Math.hypot(p.x - pl.x, p.y - pl.y) > RADAR[S.cls]) continue; const [x, y] = P(p.x, p.y); mg.fillStyle = '#ff5a5a'; mg.beginPath(); mg.arc(x, y, p.boss ? 7 : 3.5, 0, 7); mg.fill(); }
+    for (const p of W.pirates) { if (!p.boss && !p.elite && !p.fort && Math.hypot(p.x - pl.x, p.y - pl.y) > RADAR[S.cls]) continue; const [x, y] = P(p.x, p.y); mg.fillStyle = '#ff5a5a'; mg.beginPath(); mg.arc(x, y, p.fort ? 8 : p.boss ? 7 : 3.5, 0, 7); mg.fill(); }
     const [x, y] = P(pl.x, pl.y); mg.save(); mg.translate(x, y); mg.rotate(pl.a); mg.fillStyle = '#fff'; mg.beginPath(); mg.moveTo(9, 0); mg.lineTo(-6, -6); mg.lineTo(-6, 6); mg.closePath(); mg.fill(); mg.restore();
   }
   function hud() {
@@ -2054,7 +2122,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (innerWidth !== VW || innerHeight !== VH) resize();
     const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
     if (!paused && !inStation && W) update(dt);
+    if (W && pl) stepFx();
     render();
+    if (W) drawWarp();
     hudT += dt;
     if (W && pl && hudT > .15) { hudT = 0; hud(); renderMini(); }
     requestAnimationFrame(frame);
@@ -2087,7 +2157,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 賞金獵人: 驅逐艦以上才接得到, 指定星系會出現有名字的大海盜船
     if (S.cls >= 1) {
       const bc = SYS.map((x, k) => k).filter(k => SYS[k].danger >= 2 && SYS[k].danger <= S.cls + 1 && k !== BOSS_SYS);
-      if (bc.length) { const sysB = pick(bc), t = Math.min(3, S.cls + 1); out.push({ type: 'bounty', sys: sysB, t, name: pick(BOUNTY_NAMES), done: 0, n: 1, reward: Math.round((PIR[t].bounty * 5 + 1500 * S.cls) / 100) * 100, id: Math.random() }); }
+      if (bc.length) { const sysB = pick(bc), t = S.cls >= 3 ? 5 : Math.min(3, S.cls + 1); out.push({ type: 'bounty', sys: sysB, t, name: pick(BOUNTY_NAMES), done: 0, n: 1, reward: Math.round((PIR[t].bounty * 5 + 1500 * S.cls) / 100) * 100, id: Math.random() }); }
     }
     // 2026-11-30 新任務: 星球探險, 恆星觀測, 載旅客, 尋找新種族 (每次停靠隨機出其中 2 種)
     const extra = [], okD = k => SYS[k].danger <= Math.min(3, S.cls + 1);
@@ -2098,7 +2168,13 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     { const to2 = pick(stations.slice().sort((a, b) => hops(i, a) - hops(i, b)).slice(0, 6)), h2 = hops(i, to2), np = 2 + Math.floor(Math.random() * 4) + S.cls * 2; extra.push({ type: 'passenger', to: to2, n: np, reward: Math.round(np * (50 + h2 * 70) / 10) * 10, id: Math.random() }); }
     const unk = Object.keys(ALIENS).filter(k => !S.contacts[k]);
     if (unk.length) { const k = pick(unk), h2 = hops(i, ALIENS[k].home); extra.push({ type: 'contact', k, sys: ALIENS[k].home, done: 0, n: 1, reward: Math.round((2000 + h2 * 300) * (1 + S.cls * .3) / 100) * 100, id: Math.random() }); }
-    while (extra.length > 2) extra.splice(Math.floor(Math.random() * extra.length), 1);
+    // 2026-12-01: 護衛商船 / VIP, 保衛太空站
+    if (W && W.i === i && W.gates.length) {
+      const gt = pick(W.gates), vip = Math.random() < .4, d = SYS[i].danger;
+      extra.push({ type: 'escort', vip, sys: i, to: gt.to, done: 0, n: 1, reward: Math.round((vip ? 2600 : 1500) * (1 + S.cls * .6) * (1 + d * .5) / 10) * 10, id: Math.random() });
+      if (Math.random() < .6) extra.push({ type: 'siege', sys: i, done: 0, n: 1, reward: Math.round(2500 * (1 + S.cls * .7) * (1 + d * .5) / 10) * 10, id: Math.random() });
+    }
+    while (extra.length > 3) extra.splice(Math.floor(Math.random() * extra.length), 1);
     out.push(...extra);
     return out;
   }
@@ -2110,6 +2186,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (m.type === 'survey') return `🔭 觀測<b>${SYS[m.sys].name}</b>的恆星 ${m.done ? '<b>✓ 完成</b>' : Math.floor(m.p || 0) + '／8 秒'}` + (short ? '' : `<small>報酬 $${fmt(m.reward)}。靠近恆星（離表面 700 以內）停 8 秒收集資料，完成後回任何太空站領錢。</small>`);
     if (m.type === 'passenger') return `🧳 載 ${m.n} 位旅客到<b>${SYS[m.to].station}</b>（${SYS[m.to].name}）` + (short ? '' : `<small>報酬 $${fmt(m.reward)}。旅客住客艙，不佔貨艙。</small>`);
     if (m.type === 'contact') return `👽 尋找${S.contacts[m.k] ? ALIENS[m.k].name : '傳說中的新種族'}（在<b>${SYS[m.sys].name}</b>一帶）${m.done ? '<b>✓ 已接觸</b>' : ''}` + (short ? '' : `<small>報酬 $${fmt(m.reward)}。到那附近的星系等他們的船出現，或停靠他們的太空站。接觸後回任何太空站領錢。</small>`);
+    if (m.type === 'escort') return `🛡 護衛${m.vip ? '<b>VIP 艦艇</b>' : '商船'}從<b>${SYS[m.sys].station}</b>到往${SYS[m.to].name}的跳躍門${m.started ? '（進行中）' : ''}` + (short ? '' : `<small>報酬 $${fmt(m.reward)}。離開太空站時出發，路上會遇到海盜伏擊${m.vip ? '（VIP 更值錢，伏擊也更兇）' : ''}。護衛目標被擊沉或你離開星系就失敗。</small>`);
+    if (m.type === 'siege') return `🏰 保衛<b>${SYS[m.sys].station}</b>，擊退海盜圍攻${m.started ? '（進行中）' : ''}` + (short ? '' : `<small>報酬 $${fmt(m.reward)}。離開太空站時海盜開始進攻，一共 3 波。太空站被打爛或你離開星系就失敗。</small>`);
     if (m.type === 'mine') return `⛏ 交 ${m.n} 個礦石給<b>${SYS[m.at].station}</b>（手上 ${Math.min(S.cargo.ore || 0, m.n)}）` + (short ? '' : `<small>報酬 $${fmt(m.reward)}，比市價高。礦石在任何星系的小行星都挖得到。</small>`);
   }
   function missionProgress(kind, sys) {
@@ -2149,9 +2227,97 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     pl.vx = pl.vy = 0; save();
     tab = 'market'; renderStation(); $('stationScr').hidden = false;
   }
-  $('dockBtn').addEventListener('click', () => { ac(); dock(); });
+  $('dockBtn').addEventListener('click', () => { ac(); dockFx(); });
+  // 停靠動畫: 太空站放出牽引光束, 把船慢慢拉進停泊艙; 離站時反過來
+  const FX = { dock: null, warp: null };
+  const WARP = Array.from({ length: 110 }, () => ({ a: Math.random() * 6.283, r: Math.random(), l: .3 + Math.random() * .7 }));
+  function dockFx() {
+    if (inStation || FX.dock || !W || !W.station || pl.dead) return;
+    FX.dock = { t0: performance.now(), dur: 1100, x0: pl.x, y0: pl.y, a0: pl.a, out: false }; paused = true; joy = null; snd('warp');
+  }
+  function undockFx() { if (!W || !W.station) return; FX.dock = { t0: performance.now(), dur: 750, x0: pl.x, y0: pl.y, a0: pl.a, out: true }; paused = true; }
+  function stepFx() {
+    const D = FX.dock; if (!D) return;
+    const k = Math.min(1, (performance.now() - D.t0) / D.dur), e = k * k * (3 - 2 * k);
+    const sx = D.x0 * .15, sy = D.y0 * .15;   // 停泊艙: 站中心偏向船來的方向一點
+    if (!D.out) { pl.x = lerp(D.x0, sx, e); pl.y = lerp(D.y0, sy, e); pl.scale = 1 - .65 * e; pl.a = D.a0 + ang(Math.atan2(-D.y0, -D.x0) - D.a0) * Math.min(1, k * 2); }
+    else { pl.x = lerp(sx, D.x0, e); pl.y = lerp(sy, D.y0, e); pl.scale = .35 + .65 * e; }
+    pl.vx = pl.vy = 0; pl.thrust = .4;
+    if (k >= 1) { FX.dock = null; pl.scale = 1; pl.x = D.x0; pl.y = D.y0; paused = false; if (!D.out) dock(); }
+  }
+  function drawDockBeam() {
+    const D = FX.dock; if (!D) return;
+    const t = performance.now() / 1000;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const a = Math.atan2(pl.y, pl.x), w = 46 * (pl.scale || 1), bx = Math.cos(a + Math.PI / 2), by = Math.sin(a + Math.PI / 2);
+    const gg = g.createLinearGradient(0, 0, pl.x, pl.y); gg.addColorStop(0, 'rgba(120,230,255,.55)'); gg.addColorStop(1, 'rgba(120,230,255,.12)');
+    g.fillStyle = gg; g.beginPath(); g.moveTo(bx * 14, by * 14); g.lineTo(pl.x + bx * w, pl.y + by * w); g.lineTo(pl.x - bx * w, pl.y - by * w); g.lineTo(-bx * 14, -by * 14); g.closePath(); g.fill();
+    for (let k = 0; k < 6; k++) { const f = ((t * 1.6 + k / 6) % 1), x = pl.x * (D.out ? f : 1 - f), y = pl.y * (D.out ? f : 1 - f); g.strokeStyle = `rgba(180,245,255,${.5 * (1 - Math.abs(f - .5) * 2)})`; g.lineWidth = 3; g.beginPath(); g.moveTo(x + bx * w * .8, y + by * w * .8); g.lineTo(x - bx * w * .8, y - by * w * .8); g.stroke(); }
+    // 停泊燈
+    for (let k = 0; k < 10; k++) { const aa = k / 10 * 6.283; g.fillStyle = (Math.floor(t * 6) + k) % 2 ? 'rgba(120,255,160,.9)' : 'rgba(40,120,60,.4)'; g.beginPath(); g.arc(Math.cos(aa) * 120, Math.sin(aa) * 120, 6, 0, 7); g.fill(); }
+    g.restore();
+  }
+  // 曲速隧道: 進門時星光被拉成放射線、藍色光環往外擴, 最後白光; 抵達時反過來
+  function drawWarp() {
+    const W2 = FX.warp; if (!W2) return;
+    const e = (performance.now() - W2.t0) / (W2.out ? 800 : 900);
+    if (W2.out && e >= 1) { FX.warp = null; return; }
+    const k = W2.out ? 1 - Math.min(1, e) : Math.min(1, e), cx = VW / 2, cy = VH / 2, Rm = Math.hypot(VW, VH) / 2, now = performance.now() / 1000;
+    g.save(); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.fillStyle = `rgba(4,10,30,${k * .55})`; g.fillRect(0, 0, VW, VH);
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (const q of WARP) { const r0 = ((q.r + now * (.4 + k * 2.2)) % 1) * Rm, len = (12 + 260 * k) * q.l * (r0 / Rm + .2); g.strokeStyle = `rgba(${150 + 100 * q.l},220,255,${(.2 + .7 * k) * Math.min(1, r0 / 60)})`; g.lineWidth = .8 + 2.4 * k * q.l; g.beginPath(); g.moveTo(cx + Math.cos(q.a) * r0, cy + Math.sin(q.a) * r0); g.lineTo(cx + Math.cos(q.a) * (r0 + len), cy + Math.sin(q.a) * (r0 + len)); g.stroke(); }
+    for (let j = 0; j < 5; j++) { const f = (now * 1.3 + j / 5) % 1; g.strokeStyle = `rgba(80,150,255,${k * .5 * (1 - f)})`; g.lineWidth = 3 + 10 * k; g.beginPath(); g.ellipse(cx, cy, f * Rm, f * Rm * .9, 0, 0, 7); g.stroke(); }
+    if (k > .8) { g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(235,245,255,${(k - .8) / .2})`; g.fillRect(0, 0, VW, VH); }
+    g.restore();
+  }
   $('exploreBtn').addEventListener('click', () => { ac(); explore(); });
-  $('undockBtn').addEventListener('click', () => { $('stationScr').hidden = true; inStation = false; pl.inv = 2; save(); });
+  $('undockBtn').addEventListener('click', () => { $('stationScr').hidden = true; inStation = false; pl.inv = 2; startStationMissions(); undockFx(); save(); });
+  // 離站時開始護衛 / 圍城任務
+  function startStationMissions() {
+    for (const m of S.missions) {
+      if (m.sys !== W.i || m.started) continue;
+      if (m.type === 'escort') {
+        m.started = true;
+        const gt = W.gates.find(x => x.to === m.to) || W.gates[0], race = npcRace(W.i), hp = (m.vip ? 900 : 1400) * (1 + S.cls * .5);
+        W.npcs.push({ kind: 'freighter', escort: m.id, vip: m.vip, race, k: m.vip ? 2 : 0, x: 0, y: 260, vx: 0, vy: 0, a: Math.atan2(gt.y - 260, gt.x), hp, hp0: hp, size: m.vip ? SHIPS[2].size : 46, dest: { x: gt.x, y: gt.y, gate: true }, wait: 0, cd: 0, hit: 0, wp: 0, ambT: 14 });
+        toast(m.vip ? '🛡 VIP 艦艇出發了，跟緊它！' : '🛡 商船出發了，跟緊它！');
+      } else if (m.type === 'siege') {
+        m.started = true;
+        const hp = Math.round(8000 * (1 + SYS[W.i].danger * .5) * (1 + S.cls * .3));
+        W.siege = { m: m.id, wave: 0, gap: 4, hp, hp0: hp };
+        snd('sos'); toast('🏰 海盜艦隊正在逼近太空站！');
+      }
+    }
+  }
+  function missionEnd(id, ok, title, text) {
+    const m = S.missions.find(x => x.id === id); if (!m) return;
+    S.missions.splice(S.missions.indexOf(m), 1);
+    if (ok) { S.credits += m.reward; S.rep += 2; snd('coin'); showMsg(title, text + `<br>報酬 <b>$${fmt(m.reward)}</b>，聲望 +2。`); }
+    else { snd('boom'); showMsg(title, text); }
+    save();
+  }
+  function spawnSiegeWave(n) {
+    const d = SYS[W.i].danger, cnt = [3, 5, 6][n - 1] + d, tier = Math.min(3, Math.max(0, S.cls) + (n === 3 ? 0 : -1));
+    for (let k = 0; k < cnt; k++) { const a = Math.random() * 6.283, q = spawnGuard(Math.cos(a) * 1900, Math.sin(a) * 1900, 150, Math.max(0, tier)); q.siege = true; q.guard = false; }
+    if (n === 3) { const a = Math.random() * 6.283, q = spawnGuard(Math.cos(a) * 2000, Math.sin(a) * 2000, 50, Math.min(3, S.cls + 1)); q.siege = true; q.guard = false; q.hp *= 3; q.hp0 = q.hp; q.size *= 1.25; q.elite = 'siege'; q.name = '圍城指揮艦'; }
+    toast(`🏰 第 ${n}／3 波海盜來襲！`);
+  }
+  function updateStationMissions(dt) {
+    const sg = W.siege;
+    if (sg) {
+      if (sg.hp <= 0) { W.siege = null; for (const q of W.pirates) q.siege = false; missionEnd(sg.m, false, '💥 太空站失守', '太空站的防禦被打爛了，海盜搶走一批物資後揚長而去。'); }
+      else if (!W.pirates.some(q => q.siege)) {
+        if (sg.wave >= 3) { W.siege = null; missionEnd(sg.m, true, '🏰 擊退圍攻！', `${SYS[W.i].station}保住了！站長親自出來向你道謝。`); }
+        else { sg.gap -= dt; if (sg.gap <= 0) { sg.wave++; spawnSiegeWave(sg.wave); sg.gap = 7; } }
+      }
+    }
+    // 護衛: 定時伏擊
+    for (const n of W.npcs) if (n.escort) {
+      n.ambT -= dt;
+      if (n.ambT <= 0 && Math.hypot(n.x, n.y) > 700) { n.ambT = n.vip ? 16 : 20; const d = SYS[W.i].danger, cnt = 2 + d + (n.vip ? 1 : 0); for (let k = 0; k < cnt; k++) spawnGuard(n.x + n.vx * 2, n.y + n.vy * 2, 650, Math.min(3, Math.max(0, S.cls - 1 + (n.vip ? 1 : 0)))); toast('⚠ 海盜伏擊護衛目標！'); }
+    }
+  }
   document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; fireAsk = null; renderStation(); } });
   $('repairBtn').addEventListener('click', () => {
     const s = st(), miss = s.hull - pl.hull, cost = Math.ceil(miss * (1 + S.cls * .5) * .8);
@@ -2700,7 +2866,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     else if (b.dataset.net === 'leave') netLeave();
     else if (b.dataset.say) netSayMine(b.dataset.say);
   });
-  window.__sc = { BPS, fireMissiles, fireTorpedo, ownStation, ALIENS, contact, genOffers, get tab() { return tab; }, NET, netHost, netJoin, netSayMine, netLeave, joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
+  window.__sc = { FX, dockFx, spawnFort, startStationMissions, get SIEGE() { return W && W.siege; }, BPS, fireMissiles, fireTorpedo, ownStation, ALIENS, contact, genOffers, get tab() { return tab; }, NET, netHost, netJoin, netSayMine, netLeave, joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
 })();
 </script>
 </html>
