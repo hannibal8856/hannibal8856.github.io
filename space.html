@@ -571,48 +571,67 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (k === 4) { c.fillStyle = 'rgba(20,0,0,.85)'; c.font = `900 ${s * .3}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('☠', -s * .35, 0); }
   }
 
-  // 樹人: 種莢形的船身, 葉片當翼, 花朵當砲塔, 發光的生物斑點
+  // 樹人 (2026-12-01 依使用者給的概念圖改, 原創畫法): 扭曲樹幹當船身, 根往後拖成彗尾,
+  // 背上長出樹冠和長葉, 艦首一顆發光的玻璃泡 (居住艙), 兩側一串發光種莢 (砲塔). 越大艘樹冠越茂密、種莢越多
   function paintPlantShip(c, k, s, col) {
     const R = prng(300 + k), L = [1.0, 1.15, 1.3, 1.4, 1.5, 1.6][k], Wd = [.36, .38, .4, .42, .46, .5][k];
-    // 葉片翼: 越大艘越多片
-    const leaves = 2 + k * 2;
-    for (let i = 0; i < leaves; i++) {
-      const side = i % 2 ? 1 : -1, j = i >> 1, x0 = s * (.35 - j * 1.1 / Math.max(1, leaves / 2)), len = s * (.55 + R() * .25 + k * .05), ang = side * (1.9 + R() * .4);
-      c.save(); c.translate(x0, side * s * Wd * .6); c.rotate(ang);
-      const lg = c.createLinearGradient(0, -len * .2, 0, len * .2); lg.addColorStop(0, shade(col, .35)); lg.addColorStop(1, shade(col, -.45));
-      c.fillStyle = lg; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * .5, -len * .28, len, 0); c.quadraticCurveTo(len * .5, len * .28, 0, 0); c.fill();
-      c.strokeStyle = 'rgba(20,60,20,.6)'; c.lineWidth = s * .015; c.stroke();
-      c.strokeStyle = 'rgba(210,255,170,.6)'; c.lineWidth = s * .012; c.beginPath(); c.moveTo(0, 0); c.lineTo(len * .92, 0); c.stroke();
-      for (let v = 1; v < 5; v++) { c.beginPath(); c.moveTo(len * v / 5, 0); c.lineTo(len * (v / 5 + .1), -len * .1); c.moveTo(len * v / 5, 0); c.lineTo(len * (v / 5 + .1), len * .1); c.stroke(); }
-      c.restore();
+    c.lineCap = 'round';
+    // 尾根: 一束束往後拖
+    for (let i = 0; i < 6 + k * 3; i++) {
+      const y0 = (R() - .5) * s * Wd * 1.2, len = 1.05 + R() * .3;   // 不能超過圖的左邊界 (-1.5s)
+      c.strokeStyle = R() < .5 ? '#4a3420' : '#6a4c2c'; c.lineWidth = s * (.025 + R() * .045);
+      c.beginPath(); c.moveTo(-s * .45, y0 * .7); c.bezierCurveTo(-s * .85, y0 * 1.1, -s * 1.05, y0 * 1.5 + (R() - .5) * s * .25, -s * len, y0 * 1.8 + (R() - .5) * s * .35); c.stroke();
     }
-    // 藤蔓纏繞的種莢船身
-    const body = () => { c.beginPath(); c.moveTo(s * L, 0); c.bezierCurveTo(s * L * .8, -s * Wd * 1.1, -s * .5, -s * Wd * 1.25, -s * .95, -s * Wd * .3); c.quadraticCurveTo(-s * 1.05, 0, -s * .95, s * Wd * .3); c.bezierCurveTo(-s * .5, s * Wd * 1.25, s * L * .8, s * Wd * 1.1, s * L, 0); c.closePath(); };
-    const bg = c.createLinearGradient(0, -s * Wd, 0, s * Wd); bg.addColorStop(0, shade(col, .4)); bg.addColorStop(.45, col); bg.addColorStop(1, shade(col, -.55));
-    body(); c.fillStyle = bg; c.fill();
-    c.save(); body(); c.clip();
-    // 樹皮紋路
-    c.strokeStyle = 'rgba(30,70,25,.45)'; c.lineWidth = s * .018;
-    for (let i = 0; i < 7 + k * 3; i++) { const y = (R() - .5) * s * Wd * 1.8; c.beginPath(); c.moveTo(-s, y); c.bezierCurveTo(-s * .3, y + (R() - .5) * s * .3, s * .3, y + (R() - .5) * s * .3, s * L, y * .3); c.stroke(); }
-    // 纏繞的藤蔓
-    c.strokeStyle = shade(col, -.5); c.lineWidth = s * .05;
-    for (let i = 0; i < 2 + k; i++) { const x = -s * .8 + i * s * (L + .6) / (2 + k); c.beginPath(); c.moveTo(x, -s * Wd * 1.2); c.bezierCurveTo(x + s * .15, -s * Wd * .3, x - s * .15, s * Wd * .3, x + s * .05, s * Wd * 1.2); c.stroke(); }
-    // 發光生物斑點
-    for (let i = 0; i < 10 + k * 8; i++) { const x = -s * .8 + R() * s * (L + .6), y = (R() - .5) * s * Wd * 1.4, r = s * (.015 + R() * .03); const gg = c.createRadialGradient(x, y, 0, x, y, r * 2.5); gg.addColorStop(0, 'rgba(240,255,150,.95)'); gg.addColorStop(1, 'rgba(160,255,80,0)'); c.fillStyle = gg; c.beginPath(); c.arc(x, y, r * 2.5, 0, 7); c.fill(); }
+    // 樹幹船身
+    const trunk = () => { c.beginPath(); c.moveTo(s * (L - .1), 0); c.bezierCurveTo(s * (L - .3), -s * Wd * .75, s * .25, -s * Wd * 1.02, -s * .62, -s * Wd * .78); c.quadraticCurveTo(-s * .98, -s * Wd * .3, -s * .9, 0); c.quadraticCurveTo(-s * .98, s * Wd * .3, -s * .62, s * Wd * .78); c.bezierCurveTo(s * .25, s * Wd * 1.02, s * (L - .3), s * Wd * .75, s * (L - .1), 0); c.closePath(); };
+    const bg = c.createLinearGradient(0, -s * Wd, 0, s * Wd); bg.addColorStop(0, '#9a7448'); bg.addColorStop(.45, '#6a4a2a'); bg.addColorStop(1, '#2e1e0e');
+    trunk(); c.fillStyle = bg; c.fill();
+    c.save(); trunk(); c.clip();
+    // 樹皮紋: 沿著船身扭轉的木紋
+    for (let i = 0; i < 16 + k * 4; i++) {
+      const y = (R() - .5) * s * Wd * 1.9, tw = (R() - .5) * s * Wd * .8;
+      c.strokeStyle = R() < .6 ? 'rgba(30,18,6,.55)' : 'rgba(200,160,110,.28)'; c.lineWidth = s * (.008 + R() * .014);
+      c.beginPath(); c.moveTo(s * (L - .1), y * .2); c.bezierCurveTo(s * .6, y + tw, -s * .2, y - tw, -s, y * 1.1); c.stroke();
+    }
+    // 青苔
+    for (let i = 0; i < 18 + k * 6; i++) { const x = -s * .8 + R() * s * (L + .5), y = (R() - .5) * s * Wd * 1.6, r = s * (.03 + R() * .07); c.fillStyle = `rgba(${90 + R() * 50 | 0},${150 + R() * 60 | 0},70,${.25 + R() * .3})`; c.beginPath(); c.ellipse(x, y, r * 1.6, r, R() * 3, 0, 7); c.fill(); }
     c.restore();
-    body(); c.strokeStyle = 'rgba(15,45,15,.7)'; c.lineWidth = s * .025; c.stroke();
-    // 頭部的種子核心
-    const cg = c.createRadialGradient(s * (L - .35), -s * .05, 0, s * (L - .35), 0, s * .18); cg.addColorStop(0, '#fff8c0'); cg.addColorStop(.5, '#e0c040'); cg.addColorStop(1, '#6a5010');
-    c.fillStyle = cg; c.beginPath(); c.ellipse(s * (L - .35), 0, s * .18, s * Wd * .45, 0, 0, 7); c.fill();
-    // 花朵砲塔
-    for (let i = 0; i < SHIPS[k].guns; i++) {
-      const [gx, gy] = gunPos(k, i, s), r = s * (.08 + k * .006);
-      for (let pt = 0; pt < 6; pt++) { const a = pt / 6 * 6.283; c.fillStyle = pt % 2 ? '#ff8fb8' : '#ffb0d0'; c.beginPath(); c.ellipse(gx + Math.cos(a) * r * .8, gy + Math.sin(a) * r * .8, r * .6, r * .35, a, 0, 7); c.fill(); }
-      const fg = c.createRadialGradient(gx, gy, 0, gx, gy, r * .55); fg.addColorStop(0, '#fff6a0'); fg.addColorStop(1, '#d08a10'); c.fillStyle = fg; c.beginPath(); c.arc(gx, gy, r * .5, 0, 7); c.fill();
+    trunk(); c.strokeStyle = 'rgba(20,12,4,.75)'; c.lineWidth = s * .018; c.stroke();
+    // 長葉: 從兩側往後伸 (中型以上)
+    for (let i = 0; i < k * 2; i++) {
+      const sd = i % 2 ? 1 : -1, x = s * (.1 - (i >> 1) * .22), len = s * (.55 + R() * .35), a = sd * (2.55 + R() * .25);
+      const ex = x + Math.cos(a) * len, ey = sd * s * Wd * .5 + Math.sin(a) * len;
+      const lg = c.createLinearGradient(x, sd * s * Wd * .5, ex, ey); lg.addColorStop(0, '#5aa04a'); lg.addColorStop(1, 'rgba(190,235,140,.85)');
+      c.fillStyle = lg; c.beginPath(); c.moveTo(x, sd * s * Wd * .45); c.quadraticCurveTo((x + ex) / 2 + sd * s * .05, (sd * s * Wd * .5 + ey) / 2 - sd * s * .08, ex, ey); c.quadraticCurveTo((x + ex) / 2 - sd * s * .02, (sd * s * Wd * .5 + ey) / 2 + sd * s * .06, x, sd * s * Wd * .6); c.fill();
     }
-    // 尾端的根鬚
-    c.strokeStyle = shade(col, -.4); c.lineWidth = s * .03;
-    for (let i = 0; i < 5; i++) { const y = (i - 2) * s * .1; c.beginPath(); c.moveTo(-s * .9, y); c.quadraticCurveTo(-s * 1.1, y + (R() - .5) * s * .2, -s * 1.25, y * 1.6 + (R() - .5) * s * .1); c.stroke(); }
+    // 樹冠: 背上的葉團 (俯視), 越大越茂密, 會超出船身一點
+    // 每團先畫陰影, 再疊很多片小葉子 (不是一顆球)
+    for (let i = 0; i < 3 + k * 3; i++) {
+      const x = -s * .5 + R() * s * (.45 + L * .4), y = (R() - .5) * s * Wd * (1.1 + k * .08), r = s * (.11 + R() * .1) * (1 + k * .05);
+      c.fillStyle = 'rgba(10,30,12,.45)'; c.beginPath(); c.ellipse(x + r * .15, y + r * .2, r, r * .85, 0, 0, 7); c.fill();
+      for (let j = 0; j < 14; j++) {
+        const a = R() * 6.283, d = Math.sqrt(R()) * r * .85, lx = x + Math.cos(a) * d, ly = y + Math.sin(a) * d, lr = r * (.22 + R() * .18), lit = 1 - (Math.sin(a) * d / r + 1) / 2;   // 左上比較亮
+        c.fillStyle = shade(col, -.35 + lit * .6 + (R() - .5) * .15); c.beginPath(); c.ellipse(lx, ly, lr * 1.5, lr * .7, a + R() - .5, 0, 7); c.fill();
+      }
+      c.fillStyle = 'rgba(230,255,190,.35)'; for (let j = 0; j < 5; j++) { const a = R() * 6.283, d = R() * r * .6; c.beginPath(); c.arc(x - r * .25 + Math.cos(a) * d * .5, y - r * .25 + Math.sin(a) * d * .5, r * .06, 0, 7); c.fill(); }
+    }
+    // 發光玻璃泡
+    const bubble = (x, y, r, warm) => {
+      const g2 = c.createRadialGradient(x - r * .25, y - r * .2, r * .1, x, y, r);
+      g2.addColorStop(0, warm ? 'rgba(255,225,150,.95)' : 'rgba(210,255,200,.9)'); g2.addColorStop(.55, warm ? 'rgba(190,150,80,.65)' : 'rgba(110,190,120,.6)'); g2.addColorStop(1, 'rgba(30,45,30,.85)');
+      c.fillStyle = g2; c.beginPath(); c.ellipse(x, y, r * 1.15, r, 0, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(220,255,220,.55)'; c.lineWidth = s * .01; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = s * .012; c.beginPath(); c.ellipse(x, y, r * .8, r * .7, 0, Math.PI * 1.1, Math.PI * 1.45); c.stroke();
+    };
+    // 艦首大泡 (居住艙, 裡面有小小的燈)
+    const bx = s * (L - .32), br = s * Wd * .52;
+    bubble(bx, 0, br, true);
+    for (let i = 0; i < 4 + k; i++) { c.fillStyle = 'rgba(255,240,200,.8)'; c.fillRect(bx - br * .5 + R() * br, -br * .4 + R() * br * .8, s * .015, s * .015); }
+    // 兩側種莢 (= 砲塔)
+    const n = SHIPS[k].guns;
+    for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1, x = s * (.45 - Math.floor(i / 2) * (1.1 / Math.max(1, Math.ceil(n / 2)))), y = sd * s * Wd * .78; c.strokeStyle = '#4a3420'; c.lineWidth = s * .02; c.beginPath(); c.moveTo(x, sd * s * Wd * .45); c.lineTo(x, y); c.stroke(); bubble(x, y, s * (.07 + k * .006), i % 3 !== 2); }
+    // 根上的小種莢 (大船才有)
+    for (let i = 0; i < k * 2; i++) bubble(-s * (.6 + R() * .5), (R() - .5) * s * Wd * 1.6, s * (.035 + R() * .03), R() < .5);
   }
   // 虎鯨: 黑白配色的鯨魚身體, 胸鰭, 尾鰭, 越大艘裝甲越多, 頭上有聲波發射器
   function paintOrcaShip(c, k, s, col) {
