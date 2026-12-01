@@ -1,0 +1,728 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+/*PWA*/<title>星海突圍</title>
+<meta name="description" content="太空生存射擊：船會自動開火，撐過 30 波海盜艦隊，升級時三選一，越打越強。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@600;800&display=swap">
+<style>
+:root {
+  --ink: #e8f4ff; --muted: #8fb0c8; --panel: rgba(8, 20, 34, .86); --line: rgba(110, 220, 255, .28);
+  --cyan: #3fe0ff; --gold: #ffc94a; --red: #ff5a5a; --green: #4be38a; --violet: #b48cff;
+  --f-ui: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; --f-num: "Orbitron", "Arial Black", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #02050b; color: var(--ink); font-family: var(--f-ui); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: fixed; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 6px) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px)); pointer-events: none; display: grid; gap: 5px; }
+.xpbar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; border: 1px solid rgba(180,140,255,.4); }
+.xpbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8a5cff, #d0a8ff); }
+.row { display: flex; align-items: center; gap: 8px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; }
+.stat { display: grid; gap: 3px; min-width: 150px; font-size: 12px; color: var(--muted); }
+.stat b { font-family: var(--f-num); color: var(--ink); font-size: 12px; }
+.hp { height: 7px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.hp i { display: block; height: 100%; background: linear-gradient(90deg, #ff6a4a, #ffb04a); }
+.wave { margin-left: auto; text-align: right; }
+.wave b { font-family: var(--f-num); font-size: 15px; color: var(--gold); }
+.wave small { display: block; font-size: 11.5px; color: var(--muted); }
+.tools { display: flex; gap: 6px; pointer-events: auto; }
+.tb { width: 36px; height: 36px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); font-size: 16px; display: grid; place-items: center; }
+.boss { pointer-events: none; text-align: center; font-weight: 900; font-size: 13px; color: #ffb0a0; }
+.boss .hp { height: 9px; margin-top: 2px; border: 1px solid rgba(255,90,90,.5); }
+.boss .hp i { background: linear-gradient(90deg, #c8202a, #ff6a4a); }
+#dashBtn { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(110,220,255,.6); background: radial-gradient(circle at 40% 35%, rgba(90,220,255,.55), rgba(10,40,70,.85)); font-weight: 900; font-size: 15px; box-shadow: 0 0 16px rgba(63,224,255,.45); }
+#dashBtn.cd { opacity: .4; }
+.screen { position: fixed; inset: 0; background: rgba(2, 8, 16, .88); z-index: 20; display: grid; place-items: center; overflow-y: auto; padding: 16px; touch-action: auto; }
+.dlg { width: min(560px, 100%); background: linear-gradient(180deg, rgba(14,32,52,.97), rgba(6,16,28,.97)); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 10px; box-shadow: 0 0 40px rgba(63,224,255,.15); }
+.title { font-family: var(--f-ui); font-weight: 900; font-size: 34px; text-align: center; letter-spacing: .12em; background: linear-gradient(180deg, #fff, #7fe8ff 60%, #3a9fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { text-align: center; color: var(--muted); font-size: 13.5px; margin: -6px 0 0; }
+h2 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+p { margin: 0; line-height: 1.6; font-size: 14px; }
+.races { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.race { border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.04); padding: 8px 6px; display: grid; gap: 4px; justify-items: center; text-align: center; }
+.race[aria-pressed="true"] { border-color: var(--gold); background: rgba(255,201,74,.12); box-shadow: 0 0 0 1px var(--gold) inset; }
+.race canvas { width: 100%; max-width: 110px; height: auto; }
+.race b { font-size: 15px; } .race small { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.go { border: 0; border-radius: 14px; padding: 13px; font-weight: 900; font-size: 18px; letter-spacing: .1em; color: #022; background: linear-gradient(#5ff0ff, #1fb7dd); box-shadow: 0 0 18px rgba(63,224,255,.5); }
+.ghost { border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-weight: 700; background: rgba(255,255,255,.05); }
+.meta { display: grid; gap: 6px; }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 7px 9px; font-size: 14px; }
+.item small { display: block; color: var(--muted); font-size: 12px; }
+.sb { border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font-weight: 900; font-size: 13px; background: rgba(63,224,255,.12); white-space: nowrap; }
+.sb:disabled { opacity: .4; }
+.dust { font-family: var(--f-num); color: var(--violet); }
+.lvl { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+.lvl i { width: 9px; height: 9px; border-radius: 2px; background: rgba(255,255,255,.15); }
+.lvl i.on { background: var(--gold); }
+.cards { display: grid; gap: 8px; }
+.card { text-align: left; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,.05); display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; }
+.card .ic { font-size: 28px; text-align: center; }
+.card b { font-size: 16px; } .card small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.card.new { border-color: var(--gold); }
+.card.new b::after { content: " 新"; color: var(--gold); font-size: 12px; }
+.card.sig { border-color: var(--violet); }
+.owned { display: flex; flex-wrap: wrap; gap: 4px; font-size: 13px; }
+.owned span { background: rgba(255,255,255,.07); border-radius: 8px; padding: 2px 6px; }
+details summary { cursor: pointer; font-weight: 700; }
+.howto { display: grid; gap: 4px; font-size: 13.5px; line-height: 1.55; margin-top: 6px; }
+.toast { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); background: rgba(6,24,40,.92); border: 1px solid var(--cyan); color: var(--ink); padding: 8px 14px; border-radius: 12px; font-weight: 900; z-index: 30; pointer-events: none; white-space: nowrap; animation: tin 2.4s forwards; font-size: 15px; }
+.toast.boss { border-color: var(--red); color: #ffb0a0; font-size: 18px; }
+@keyframes tin { 0% { opacity: 0; transform: translate(-50%, 8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+@media (max-width: 400px) { .title { font-size: 30px; } .race small { font-size: 11px; } }
+</style>
+
+<canvas id="cv"></canvas>
+<div class="hud" id="hud" hidden>
+  <div class="xpbar"><i id="hXp"></i></div>
+  <div class="row">
+    <div class="box stat">
+      <div class="row" style="justify-content:space-between"><span>Lv <b id="hLv">1</b></span><span>💠 <b id="hCr">0</b>　☠ <b id="hKill">0</b></span></div>
+      <div class="hp"><i id="hHp"></i></div>
+    </div>
+    <div class="wave"><b id="hWave">第 1 波</b><small id="hTime"></small></div>
+    <div class="tools"><button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button><button class="tb" id="pauseBtn" type="button" aria-label="暫停">⏸</button></div>
+  </div>
+  <div class="boss" id="bossBar" hidden><span id="bossName"></span><div class="hp"><i id="bossHp"></i></div></div>
+</div>
+<button id="dashBtn" type="button" hidden>衝刺</button>
+
+<div class="screen" id="startScr">
+  <div class="dlg">
+    <div class="title">星海突圍</div>
+    <p class="sub">海盜艦隊一波波湧來，撐過 30 波，擊敗海盜旗艦！</p>
+    <div class="races" id="races"></div>
+    <button class="go" id="goBtn" type="button">出擊</button>
+    <p id="bestLine" style="text-align:center;font-size:13px;color:var(--muted)"></p>
+    <details><summary>🌌 永久升級（星塵 <span class="dust" id="dustTop">0</span>）</summary><div class="meta" id="meta" style="margin-top:8px"></div></details>
+    <details><summary>怎麼玩</summary><div class="howto">
+      <div>🕹 手指在畫面上拖曳開船（電腦用方向鍵或 WASD）。船會<b>自動開火</b>，打最近的敵人。</div>
+      <div>💨 右下<b>衝刺</b>（電腦按空白鍵）：短時間加速而且無敵，用來穿過包圍。</div>
+      <div>💎 敵人掉的紫色經驗晶靠近就會吸過來，經驗滿了升級，從 3 個選項挑 1 個：新武器或強化。</div>
+      <div>💠 時晶：小頭目會掉，可以在升級時<b>重抽</b>選項。</div>
+      <div>🚀 每 6 級船艦進化一次，從護衛艦一路變成無畏艦。</div>
+      <div>☠ 第 10、20 波有頭目，第 30 波是海盜旗艦。結束時依表現得到<b>星塵</b>，可以買永久升級。</div>
+    </div></details>
+  </div>
+</div>
+
+<div class="screen" id="lvlScr" hidden>
+  <div class="dlg">
+    <h2>⬆ 升級！<span style="margin-left:auto;font-size:14px;color:var(--muted)" id="lvlNo"></span></h2>
+    <div class="cards" id="cards"></div>
+    <div class="row"><button class="ghost" id="rerollBtn" type="button" style="flex:1">💠 重抽（剩 0）</button></div>
+    <div class="owned" id="owned"></div>
+  </div>
+</div>
+
+<div class="screen" id="pauseScr" hidden>
+  <div class="dlg">
+    <h2>暫停</h2>
+    <div class="owned" id="owned2"></div>
+    <button class="go" id="resumeBtn" type="button">繼續</button>
+    <button class="ghost" id="quitBtn" type="button">放棄這一局（照樣結算星塵）</button>
+  </div>
+</div>
+
+<div class="screen" id="endScr" hidden>
+  <div class="dlg">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="row" style="gap:8px"><button class="ghost" id="endlessBtn" type="button" style="flex:1" hidden>繼續無盡模式</button><button class="go" id="endOk" type="button" style="flex:1">回開始畫面</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+  const ang = a => Math.atan2(Math.sin(a), Math.cos(a));
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 私密模式存不了 */ } } };
+
+  // ---------- 船艦外型 (從星際艦長搬過來, 同一個宇宙) ----------
+/*ART*/
+  const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+
+  // ---------- 種族 ----------
+  const RACE_INFO = {
+    human: { name: '人類', icon: '🧑‍🚀', desc: '護盾回充：每秒回復 1% 船體。招牌武器：艦載機', regen: .01, speed: 1, hp: 1, sig: 'fighter' },
+    plant: { name: '樹人', icon: '🌿', desc: '船體 +25%，會自己慢慢長回來，經驗晶吸取範圍 +30%。招牌武器：孢子雲', regen: .006, speed: .92, hp: 1.25, magnet: 1.3, sig: 'spore' },
+    orca: { name: '虎鯨', icon: '🐋', desc: '速度 +15%，衝刺冷卻更短。招牌武器：引力潮汐', regen: 0, speed: 1.15, hp: 1, dashCd: .7, sig: 'tide' },
+  };
+
+  // ---------- 武器和被動 ----------
+  // 每項最多 5 級; sig 是種族招牌武器 (只有那一族會抽到)
+  const WEAP = {
+    laser: { name: '雷射砲', icon: '🔫', desc: l => `自動射擊最近的敵人。${l > 1 ? `${Math.min(3, 1 + Math.floor(l / 2))} 道光束，` : ''}傷害 ${12 + l * 4}` },
+    spread: { name: '散射砲', icon: '🎇', desc: l => `扇形散射 ${3 + l} 發彈丸，近距離很痛` },
+    missile: { name: '追蹤飛彈', icon: '🚀', desc: l => `一次 ${Math.ceil(l / 1.5)} 發追蹤飛彈，爆炸波及附近` },
+    drone: { name: '護衛無人機', icon: '🛸', desc: l => `${l} 架無人機繞著船轉，撞到敵人造成傷害` },
+    arc: { name: '電弧砲', icon: '⚡', desc: l => `閃電在敵人之間跳躍 ${1 + l} 次` },
+    nova: { name: '星爆', icon: '💥', desc: l => `定時對周圍爆發衝擊波（半徑 ${130 + l * 20}），把敵人推開` },
+    fighter: { name: '艦載機', icon: '🛩️', sig: 'human', desc: l => `人類招牌：${1 + Math.ceil(l / 2)} 架艦載機自己追打敵人` },
+    spore: { name: '孢子雲', icon: '🍄', sig: 'plant', desc: l => `樹人招牌：在敵群中放出孢子雲，持續腐蝕（${2 + l} 秒）` },
+    tide: { name: '引力潮汐', icon: '🌀', sig: 'orca', desc: l => `虎鯨招牌：放出引力波，大範圍傷害並把敵人遠遠推開` },
+  };
+  const PASS = {
+    dmg: { name: '火控系統', icon: '🎯', desc: l => `所有傷害 +10%（目前 +${(l - 1) * 10}%）` },
+    rate: { name: '冷卻系統', icon: '❄️', desc: l => `武器冷卻 -8%` },
+    hull: { name: '強化船體', icon: '🧱', desc: l => `船體上限 +20，並回滿` },
+    engine: { name: '引擎', icon: '💨', desc: l => `速度 +8%` },
+    magnet: { name: '磁吸器', icon: '🧲', desc: l => `經驗晶吸取範圍 +30%` },
+    repair: { name: '修理無人機', icon: '🔧', desc: l => `每秒修復 ${(.5 * l).toFixed(1)} 船體` },
+    xp: { name: '學習晶片', icon: '📘', desc: l => `經驗 +12%` },
+  };
+  // 永久升級 (星塵)
+  const META = [
+    { k: 'hp', name: '船體', icon: '🧱', desc: '船體上限 +10%', max: 5, cost: l => 40 + l * 40 },
+    { k: 'dmg', name: '火力', icon: '🔥', desc: '傷害 +6%', max: 5, cost: l => 50 + l * 50 },
+    { k: 'spd', name: '引擎', icon: '💨', desc: '速度 +5%', max: 5, cost: l => 30 + l * 30 },
+    { k: 'mag', name: '磁吸', icon: '🧲', desc: '吸取範圍 +15%', max: 5, cost: l => 30 + l * 30 },
+    { k: 'cr', name: '時晶存量', icon: '💠', desc: '每局開始多 1 顆時晶', max: 3, cost: l => 60 + l * 60 },
+    { k: 'rev', name: '緊急修復', icon: '❤️‍🩹', desc: '每局可以復活 1 次（回復一半船體）', max: 1, cost: () => 300 },
+  ];
+  const SAVE_KEY = 'surge-save';
+  let SV = (() => { try { return JSON.parse(store.get(SAVE_KEY)) || null; } catch (e) { return null; } })() || {};
+  SV.dust = SV.dust || 0; SV.meta = SV.meta || {}; SV.best = SV.best || { wave: 0 }; SV.race = SV.race || 'human';
+  const saveSV = () => store.set(SAVE_KEY, JSON.stringify(SV));
+  const mlv = k => SV.meta[k] || 0;
+
+  // ---------- 敵人 ----------
+  // t = 海盜船外型等級 (0~4); hp / spd / dmg 會再乘上波次係數
+  const FOE = {
+    grunt: { t: 0, hp: 14, spd: 115, dmg: 8, xp: 1, sz: 1 },
+    swarm: { t: 0, hp: 7, spd: 185, dmg: 5, xp: 1, sz: .75 },
+    shooter: { t: 1, hp: 26, spd: 95, dmg: 7, xp: 2, sz: 1, shoot: 2.2, keep: 300 },
+    tank: { t: 2, hp: 95, spd: 62, dmg: 14, xp: 5, sz: 1 },
+    heavy: { t: 3, hp: 260, spd: 55, dmg: 18, xp: 10, sz: 1, shoot: 3, keep: 360, spread: 3 },
+  };
+  const WAVES = 30, WAVE_T = 30;
+
+  // ---------- 畫面 ----------
+  const cv = $('cv'), g = cv.getContext('2d');
+  let VW = 0, VH = 0, DPR = 1;
+  function resize() { DPR = Math.min(2.5, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = VW * DPR; cv.height = VH * DPR; }
+  const resizeLater = () => { resize(); for (const ms of [100, 300, 700]) setTimeout(resize, ms); };   // iPhone 轉向後 resize 會先拿到舊寬高
+  addEventListener('resize', resizeLater); addEventListener('orientationchange', resizeLater); resize();
+  // 背景: 星雲貼圖 + 三層視差星星
+  const BG = (() => {
+    const T = 1024, c = mkC(T, T), x = c.getContext('2d'), R = prng(77);
+    x.fillStyle = '#01030a'; x.fillRect(0, 0, T, T);
+    for (let k = 0; k < 40; k++) {
+      const cx = R() * T, cy = R() * T, r = 90 + R() * 260, a = .05 + R() * .1, col = pick([[60, 40, 140], [30, 80, 150], [120, 40, 110], [20, 110, 130]]);
+      for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) { const gg = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, r); gg.addColorStop(0, `rgba(${col},${a})`); gg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gg; x.fillRect(cx + dx - r, cy + dy - r, r * 2, r * 2); }
+    }
+    for (let k = 0; k < 500; k++) { x.fillStyle = `rgba(220,235,255,${R() * .6})`; x.fillRect(R() * T, R() * T, R() < .9 ? 1 : 2, R() < .9 ? 1 : 2); }
+    return { c, T };
+  })();
+  // 敵方子彈預先畫好 (每顆都用漸層太慢)
+  const ESHOT = (() => { const c = mkC(32, 32), x = c.getContext('2d'), gg = x.createRadialGradient(16, 16, 0, 16, 16, 16); gg.addColorStop(0, '#fff0e0'); gg.addColorStop(.4, 'rgba(255,90,60,.9)'); gg.addColorStop(1, 'rgba(255,40,20,0)'); x.fillStyle = gg; x.fillRect(0, 0, 32, 32); return c; })();
+  const GEM = [[4.5, '#a070ff'], [7, '#e0b0ff']].map(([r, col]) => { const c = mkC(r * 4 + 4, r * 5.2 + 4), x = c.getContext('2d'); x.scale(2, 2); x.translate(r + 1, r * 1.3 + 1); x.fillStyle = col; x.beginPath(); x.moveTo(0, -r * 1.3); x.lineTo(r, 0); x.lineTo(0, r * 1.3); x.lineTo(-r, 0); x.closePath(); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(0, -r * 1.3); x.lineTo(r * .5, -r * .2); x.lineTo(0, 0); x.closePath(); x.fill(); return c; });
+  const STARS = [0, 1, 2].map(l => Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: (l + 1) * .6 + Math.random() * .6, a: .3 + Math.random() * .6 })));
+
+  // ---------- 聲音 ----------
+  let AC = null, muted = store.get('surge-mute') === '1';
+  function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* 沒有聲音也能玩 */ } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+  const lastSnd = {};
+  function snd(kind) {
+    const a = ac(); if (!a || muted) return;
+    const now = a.currentTime; if (lastSnd[kind] && now - lastSnd[kind] < (kind === 'shot' ? .09 : .05)) return; lastSnd[kind] = now;
+    const o = a.createOscillator(), gn = a.createGain(); o.connect(gn); gn.connect(a.destination);
+    const env = (v, t) => { gn.gain.setValueAtTime(v, now); gn.gain.exponentialRampToValueAtTime(.001, now + t); o.start(now); o.stop(now + t); };
+    if (kind === 'shot') { o.type = 'square'; o.frequency.setValueAtTime(880, now); o.frequency.exponentialRampToValueAtTime(260, now + .06); env(.025, .07); }
+    else if (kind === 'boom') { o.type = 'sawtooth'; o.frequency.setValueAtTime(160, now); o.frequency.exponentialRampToValueAtTime(40, now + .2); env(.06, .22); }
+    else if (kind === 'big') { o.type = 'sawtooth'; o.frequency.setValueAtTime(110, now); o.frequency.exponentialRampToValueAtTime(25, now + .9); env(.14, 1); }
+    else if (kind === 'gem') { o.type = 'sine'; o.frequency.setValueAtTime(1300 + Math.random() * 300, now); env(.02, .05); }
+    else if (kind === 'lvl') { o.type = 'triangle'; [660, 880, 1100, 1320].forEach((f, k) => o.frequency.setValueAtTime(f, now + k * .07)); env(.09, .35); }
+    else if (kind === 'hit') { o.type = 'square'; o.frequency.setValueAtTime(160, now); env(.06, .1); }
+    else if (kind === 'dash') { o.type = 'sine'; o.frequency.setValueAtTime(300, now); o.frequency.exponentialRampToValueAtTime(1200, now + .18); env(.07, .2); }
+    else if (kind === 'boss') { o.type = 'sawtooth'; o.frequency.setValueAtTime(90, now); o.frequency.setValueAtTime(70, now + .3); o.frequency.setValueAtTime(90, now + .6); env(.12, .9); }
+    else if (kind === 'zap') { o.type = 'sawtooth'; o.frequency.setValueAtTime(1800, now); o.frequency.exponentialRampToValueAtTime(200, now + .12); env(.04, .13); }
+  }
+  $('muteBtn').textContent = muted ? '🔇' : '🔊';
+  $('muteBtn').addEventListener('click', () => { muted = !muted; store.set('surge-mute', muted ? '1' : '0'); $('muteBtn').textContent = muted ? '🔇' : '🔊'; });
+  function toast(t, cls = '') { const d = document.createElement('div'); d.className = 'toast ' + cls; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
+
+  // ---------- 一局的狀態 ----------
+  let R = null;   // run
+  let P = null;   // player
+  let paused = true;
+  function newRun(race) {
+    const ri = RACE_INFO[race];
+    R = { race, wave: 1, wt: 0, time: 0, kills: 0, bosses: 0, foes: [], shots: [], eshots: [], gems: [], parts: [], fx: [], clouds: [], fighters: [], spawnAcc: 0, boss: null, won: false, endless: false, revived: false, cr: mlv('cr'), xpNeed: 6, pendingLv: 0, floaters: [] };
+    const hp0 = 100 * ri.hp * (1 + .1 * mlv('hp'));
+    P = { x: 0, y: 0, vx: 0, vy: 0, a: -Math.PI / 2, hp: hp0, hpMax: hp0, lv: 1, xp: 0, cls: 0, inv: 1.5, dashT: 0, dashCd: 0, hitT: 0, thrust: 0,
+      weap: { laser: 1 }, pass: {}, cds: {}, droneA: 0 };
+  }
+  // 能力 (被動 + 永久升級 + 種族)
+  function stats() {
+    const ri = RACE_INFO[R.race], pa = P.pass, l = k => pa[k] || 0;
+    return {
+      dmg: (1 + .1 * l('dmg')) * (1 + .06 * mlv('dmg')) * (1 + .05 * P.cls),
+      cd: Math.pow(.92, l('rate')),
+      speed: 255 * ri.speed * (1 + .08 * l('engine')) * (1 + .05 * mlv('spd')),
+      magnet: 115 * (ri.magnet || 1) * (1 + .3 * l('magnet')) * (1 + .15 * mlv('mag')),
+      regen: P.hpMax * ri.regen + .5 * l('repair'),
+      xp: 1 + .12 * l('xp'),
+      dashCd: 3 * (ri.dashCd || 1),
+      size: [22, 27, 32, 37, 42, 48][P.cls],   // 比星際艦長小, 畫面才放得下大量敵人
+    };
+  }
+  const hpMul = () => (1 + (R.wave - 1) * .18) * (R.wave > WAVES ? Math.pow(1.07, R.wave - WAVES) : 1);
+
+  // ---------- 輸入 ----------
+  const keys = {};
+  let joy = null;
+  cv.addEventListener('pointerdown', e => { ac(); if (paused) return; joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (joy && e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
+  const endJoy = e => { if (joy && e.pointerId === joy.id) joy = null; };
+  cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', endJoy);
+  addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k === ' ' || k === 'shift') { e.preventDefault(); dash(); } if (k.startsWith('arrow')) e.preventDefault(); if (k === 'escape' || k === 'p') togglePause(); });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  function readInput() {
+    if (window.__botInput) return window.__botInput();   // 測試用自動駕駛
+    let x = 0, y = 0;
+    if (keys.arrowleft || keys.a) x--; if (keys.arrowright || keys.d) x++; if (keys.arrowup || keys.w) y--; if (keys.arrowdown || keys.s) y++;
+    let mag = Math.hypot(x, y);
+    if (joy) { const dx = joy.x - joy.x0, dy = joy.y - joy.y0, d = Math.hypot(dx, dy); if (d > 6) { x = dx / d; y = dy / d; mag = Math.min(1, d / 50); } else mag = 0; }
+    else if (mag) { x /= mag; y /= mag; mag = 1; }
+    return { x, y, mag };
+  }
+  function dash() {
+    if (!R || paused || P.dashCd > 0) return;
+    const inp = readInput(), a = inp.mag ? Math.atan2(inp.y, inp.x) : P.a;
+    P.dashT = .2; P.dashCd = stats().dashCd; P.inv = Math.max(P.inv, .38); P.vx = Math.cos(a) * 1000; P.vy = Math.sin(a) * 1000; P.a = a;
+    snd('dash');
+  }
+  $('dashBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ac(); dash(); });
+
+  // ---------- 生成敵人 ----------
+  function foeMix(w) {
+    // 依波次決定比例
+    const m = [['grunt', 6], ['swarm', w >= 3 ? 4 : 0], ['shooter', w >= 4 ? 3 : 0], ['tank', w >= 7 ? 2 + w * .05 : 0], ['heavy', w >= 14 ? 1 + w * .04 : 0]];
+    let tot = m.reduce((a, x) => a + x[1], 0), r = Math.random() * tot;
+    for (const [k, v] of m) { if ((r -= v) < 0) return k; }
+    return 'grunt';
+  }
+  function spawnPos(margin = 80) {
+    const zoom = viewZoom(), hw = VW / zoom / 2 + margin, hh = VH / zoom / 2 + margin, side = Math.floor(Math.random() * 4);
+    const x = side < 2 ? P.x + (side ? hw : -hw) : P.x + rnd(-hw, hw), y = side >= 2 ? P.y + (side === 3 ? hh : -hh) : P.y + rnd(-hh, hh);
+    return [x, y];
+  }
+  function spawnFoe(kind, opt = {}) {
+    const F = FOE[kind], [x, y] = opt.at || spawnPos(), m = hpMul() * (opt.hpMul || 1);
+    const size = PIR[F.t].size * F.sz * (opt.big || 1);
+    const f = { kind, t: F.t, x, y, vx: 0, vy: 0, a: 0, hp: F.hp * m, hp0: F.hp * m, spd: F.spd * (opt.spdMul || 1) * (1 + Math.min(.4, R.wave * .01)), dmg: F.dmg * (1 + R.wave * .05) * (opt.dmgMul || 1), xp: F.xp * (opt.xpMul || 1), size, shoot: F.shoot, keep: F.keep, spread: F.spread || 1, cd: rnd(.5, 2), flash: 0, slow: 0, mini: opt.mini, boss: opt.boss, name: opt.name };
+    R.foes.push(f); return f;
+  }
+  function spawnMini() {
+    const f = spawnFoe(R.wave >= 15 ? 'heavy' : 'tank', { big: 1.7, hpMul: 9, xpMul: 6, dmgMul: 1.3, mini: true });
+    f.name = '小頭目'; toast('⚠ 小頭目出現！', 'boss');
+  }
+  function spawnBoss() {
+    const final = R.wave % 30 === 0, b = R.wave >= 20 ? 1 : 0;
+    const [x, y] = spawnPos(40);
+    const f = final
+      ? { kind: 'boss', t: 4, x, y, vx: 0, vy: 0, a: 0, hp: 22000 * (R.wave > WAVES ? hpMul() / 5 : 1), hp0: 0, spd: 60, dmg: 30, xp: 120, size: 120, cd: 2, flash: 0, slow: 0, boss: 3, name: '海盜旗艦「黑潮之王」', ph: 0 }
+      : { kind: 'boss', t: 3, x, y, vx: 0, vy: 0, a: 0, hp: (b ? 7000 : 2200) * (R.wave > WAVES ? hpMul() / 5 : 1), hp0: 0, spd: 80, dmg: 22, xp: 60, size: 58 * 1.9, cd: 2, flash: 0, slow: 0, boss: b ? 2 : 1, name: b ? '海盜驅逐艦「鐵鯊號」' : '海盜巡防艦「赤鉤號」', ph: 0 };
+    f.hp0 = f.hp; R.foes.push(f); R.boss = f;
+    snd('boss'); toast(`☠ ${f.name} 來了！`, 'boss');
+  }
+
+  // ---------- 武器發射 ----------
+  function nearest(x, y, maxD = 1e9, skip) {
+    let best = null, bd = maxD;
+    for (const f of R.foes) { if (skip && skip.has(f)) continue; const d = Math.hypot(f.x - x, f.y - y) - f.size * .4; if (d < bd) { bd = d; best = f; } }
+    return best;
+  }
+  function hurt(f, dmg, kx = 0, ky = 0) {
+    f.hp -= dmg; f.flash = .1;
+    if (!f.boss) { f.vx += kx; f.vy += ky; }
+    if (f.hp <= 0 && !f.dead) killFoe(f);
+  }
+  function killFoe(f) {
+    f.dead = true; R.kills++;
+    burst(f.x, f.y, f.boss ? '#ffcf70' : '#ff9a50', f.boss ? 70 : f.mini ? 30 : 10, f.boss ? 2.2 : f.mini ? 1.4 : .8);
+    R.fx.push({ type: 'flash', x: f.x, y: f.y, r: f.size * (f.boss ? 3 : 1.6), t: .35, t0: .35 });
+    snd(f.boss || f.mini ? 'big' : 'boom');
+    // 掉落
+    const n = f.boss ? 30 : f.mini ? 10 : 1;
+    for (let k = 0; k < n; k++) R.gems.push({ x: f.x + (n > 1 ? rnd(-f.size, f.size) : 0), y: f.y + (n > 1 ? rnd(-f.size, f.size) : 0), v: f.xp / n * (f.boss ? 4 : 1), big: f.xp >= 5 });
+    if (f.mini || f.boss) {
+      R.gems.push({ x: f.x + 20, y: f.y, cr: f.boss ? 3 : 1 }); R.gems.push({ x: f.x - 20, y: f.y, heal: 1 }); R.gems.push({ x: f.x, y: f.y + 20, mag: 1 });
+    } else if (Math.random() < .006) R.gems.push({ x: f.x, y: f.y, heal: 1 });
+    if (f.boss) {
+      R.bosses++; R.boss = null;
+      if (f.boss === 3 && !R.endless && !R.won) { R.won = true; setTimeout(() => endRun(true), 1600); }
+      else toast(`🏆 擊敗 ${f.name}！`, 'boss');
+    }
+  }
+  function fireWeapons(dt, s) {
+    const W = P.weap, cds = P.cds;
+    for (const k in W) cds[k] = (cds[k] || 0) - dt;
+    const lvl = k => W[k] || 0;
+    // 雷射
+    if (lvl('laser') && cds.laser <= 0) {
+      const t = nearest(P.x, P.y, 620);
+      if (t) {
+        const l = lvl('laser'), n = Math.min(3, 1 + Math.floor(l / 2)), a = Math.atan2(t.y - P.y, t.x - P.x);
+        for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * 12, ox = -Math.sin(a) * off, oy = Math.cos(a) * off; R.shots.push({ x: P.x + ox, y: P.y + oy, vx: Math.cos(a) * 950, vy: Math.sin(a) * 950, life: .75, dmg: (13 + l * 4) * s.dmg, w: 3 + l * .4, col: '#9ff8ff', pierce: l >= 5 ? 2 : 1 }); }
+        cds.laser = (.42 - l * .03) * s.cd; snd('shot');
+      }
+    }
+    // 散射
+    if (lvl('spread') && cds.spread <= 0) {
+      const t = nearest(P.x, P.y, 420);
+      if (t) { const l = lvl('spread'), n = 3 + l, a0 = Math.atan2(t.y - P.y, t.x - P.x); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * .13; R.shots.push({ x: P.x, y: P.y, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, life: .55, dmg: (9 + l * 2.5) * s.dmg, w: 4, col: '#ffd27a', pierce: 1, kb: 60 }); } cds.spread = (1.15 - l * .06) * s.cd; snd('shot'); }
+    }
+    // 飛彈
+    if (lvl('missile') && cds.missile <= 0) {
+      const l = lvl('missile'), n = Math.ceil(l / 1.5);
+      if (R.foes.length) { for (let i = 0; i < n; i++) { const a = P.a + Math.PI + (i - (n - 1) / 2) * .6; R.shots.push({ x: P.x, y: P.y, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, life: 3, dmg: (34 + l * 10) * s.dmg, w: 5, col: '#ffb070', missile: true, aoe: 70 + l * 8, tgt: null, a }); } cds.missile = (2.3 - l * .15) * s.cd; }
+    }
+    // 無人機 (持續)
+    if (lvl('drone')) {
+      const l = lvl('drone'); P.droneA += dt * (2.4 + l * .2);
+      for (let i = 0; i < l; i++) {
+        const a = P.droneA + i / l * 6.283, r = 85 + l * 6, dx = P.x + Math.cos(a) * r, dy = P.y + Math.sin(a) * r;
+        for (const f of R.foes) { if (Math.hypot(f.x - dx, f.y - dy) < f.size * .6 + 14 && (f.dcd || 0) <= 0) { f.dcd = .35; hurt(f, (10 + l * 3) * s.dmg, Math.cos(a) * 80, Math.sin(a) * 80); } }
+      }
+    }
+    // 電弧
+    if (lvl('arc') && cds.arc <= 0) {
+      const l = lvl('arc'), seen = new Set(); let src = { x: P.x, y: P.y }, t = nearest(P.x, P.y, 380);
+      if (t) {
+        const pts = [[P.x, P.y]];
+        for (let j = 0; j <= l && t; j++) { seen.add(t); hurt(t, (20 + l * 6) * s.dmg); pts.push([t.x, t.y]); src = t; t = nearest(src.x, src.y, 260, seen); }
+        R.fx.push({ type: 'arc', pts, t: .18, t0: .18 }); cds.arc = (1.7 - l * .1) * s.cd; snd('zap');
+      }
+    }
+    // 星爆
+    if (lvl('nova') && cds.nova <= 0) {
+      const l = lvl('nova'), rr = 130 + l * 20;
+      for (const f of R.foes) { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < rr + f.size * .5) { const a = Math.atan2(f.y - P.y, f.x - P.x); hurt(f, (24 + l * 8) * s.dmg, Math.cos(a) * 260, Math.sin(a) * 260); } }
+      R.fx.push({ type: 'ring', x: P.x, y: P.y, r: rr, t: .4, t0: .4, col: '255,190,90' }); cds.nova = (3.2 - l * .2) * s.cd; snd('boom');
+    }
+    // 艦載機: 數量依等級, 追最近的敵人並開火
+    if (lvl('fighter')) {
+      const l = lvl('fighter'), want = 1 + Math.ceil(l / 2);
+      while (R.fighters.length < want) R.fighters.push({ x: P.x, y: P.y, vx: 0, vy: 0, a: 0, cd: 0 });
+      for (const fi of R.fighters) {
+        const t = nearest(fi.x, fi.y, 700); let tx = P.x + Math.cos(R.time + fi.a) * 70, ty = P.y + Math.sin(R.time) * 70;
+        if (t) { tx = t.x; ty = t.y; }
+        const a = Math.atan2(ty - fi.y, tx - fi.x); fi.a = a;
+        fi.vx = lerp(fi.vx, Math.cos(a) * 420, dt * 3); fi.vy = lerp(fi.vy, Math.sin(a) * 420, dt * 3); fi.x += fi.vx * dt; fi.y += fi.vy * dt;
+        fi.cd -= dt;
+        if (t && fi.cd <= 0 && Math.hypot(t.x - fi.x, t.y - fi.y) < 260) { fi.cd = .45; R.shots.push({ x: fi.x, y: fi.y, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, life: .4, dmg: (8 + l * 3) * s.dmg, w: 2.5, col: '#bfefff', pierce: 1 }); }
+      }
+    }
+    // 孢子雲
+    if (lvl('spore') && cds.spore <= 0) {
+      const l = lvl('spore'), t = nearest(P.x, P.y, 500);
+      if (t) { R.clouds.push({ x: t.x, y: t.y, r: 75 + l * 10, t: 2 + l, dps: (18 + l * 7) * s.dmg }); cds.spore = (2.6 - l * .15) * s.cd; snd('boom'); }
+    }
+    // 引力潮汐
+    if (lvl('tide') && cds.tide <= 0 && R.foes.some(f => Math.hypot(f.x - P.x, f.y - P.y) < 300)) {
+      const l = lvl('tide'), rr = 260 + l * 30;
+      for (const f of R.foes) { const d = Math.hypot(f.x - P.x, f.y - P.y); if (d < rr) { const a = Math.atan2(f.y - P.y, f.x - P.x), k = 1 - d / rr; hurt(f, (30 + l * 12) * s.dmg * (.5 + k), Math.cos(a) * 520 * k, Math.sin(a) * 520 * k); f.slow = 1.2; } }
+      R.fx.push({ type: 'ring', x: P.x, y: P.y, r: rr, t: .7, t0: .7, col: '120,200,255' }); cds.tide = (4.4 - l * .3) * s.cd; snd('big');
+    }
+  }
+
+  // ---------- 升級 ----------
+  function gainXp(v) {
+    P.xp += v * stats().xp;
+    while (P.xp >= R.xpNeed) { P.xp -= R.xpNeed; P.lv++; R.xpNeed = Math.round(5 + P.lv * 3 + Math.pow(P.lv, 1.55)); R.pendingLv++; }
+    if (R.pendingLv && $('lvlScr').hidden) openLevel();
+  }
+  function choices() {
+    const out = [], W = P.weap, wc = Object.keys(W).length;
+    for (const [k, w] of Object.entries(WEAP)) {
+      if (w.sig && w.sig !== R.race) continue;
+      const l = W[k] || 0; if (l >= 5 || (!l && wc >= 6)) continue;
+      out.push({ k, kind: 'w', l: l + 1, ...w, weight: w.sig ? 2 : l ? 1.2 : 1 });
+    }
+    for (const [k, p] of Object.entries(PASS)) { const l = P.pass[k] || 0; if (l < 5) out.push({ k, kind: 'p', l: l + 1, ...p, weight: 1 }); }
+    const res = [];
+    while (res.length < 3 && out.length) { let tot = out.reduce((a, x) => a + x.weight, 0), r = Math.random() * tot, i = 0; for (; i < out.length; i++) if ((r -= out[i].weight) < 0) break; res.push(out.splice(Math.min(i, out.length - 1), 1)[0]); }
+    if (!res.length) res.push({ k: 'heal', kind: 'x', icon: '❤️', name: '緊急維修', desc: () => '船體回復 40%', l: 1 });
+    return res;
+  }
+  let curChoices = [];
+  function openLevel() {
+    paused = true; joy = null; snd('lvl');
+    curChoices = choices();
+    $('lvlNo').textContent = `Lv ${P.lv - R.pendingLv + 1}`;
+    $('cards').innerHTML = curChoices.map((c, i) => `<button class="card ${c.l === 1 && c.kind !== 'x' ? 'new' : ''} ${c.sig ? 'sig' : ''}" type="button" data-pick="${i}"><span class="ic">${c.icon}</span><span><b>${c.name}${c.kind !== 'x' && c.l > 1 ? ` Lv ${c.l}` : ''}</b><small>${c.desc(c.l)}</small></span></button>`).join('');
+    $('rerollBtn').textContent = `💠 重抽（剩 ${R.cr}）`; $('rerollBtn').disabled = R.cr <= 0;
+    $('owned').innerHTML = ownedHTML();
+    $('lvlScr').hidden = false;
+  }
+  const ownedHTML = () => Object.entries(P.weap).map(([k, l]) => `<span>${WEAP[k].icon} ${l}</span>`).join('') + Object.entries(P.pass).map(([k, l]) => `<span>${PASS[k].icon} ${l}</span>`).join('');
+  $('cards').addEventListener('click', e => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    const c = curChoices[+b.dataset.pick];
+    if (c.kind === 'w') P.weap[c.k] = c.l;
+    else if (c.kind === 'p') { P.pass[c.k] = c.l; if (c.k === 'hull') { P.hpMax += 20; P.hp = P.hpMax; } }
+    else P.hp = Math.min(P.hpMax, P.hp + P.hpMax * .4);
+    R.pendingLv--;
+    // 每 6 級船艦進化
+    const cls = Math.min(5, Math.floor((P.lv - R.pendingLv) / 6));
+    if (cls > P.cls) { P.cls = cls; P.hpMax = Math.round(P.hpMax * 1.15); P.hp = P.hpMax; toast(`🚀 船艦進化：${SHIPS[cls].name}！`); }
+    if (R.pendingLv > 0) openLevel(); else { $('lvlScr').hidden = true; paused = false; }
+  });
+  $('rerollBtn').addEventListener('click', () => { if (R.cr <= 0) return; R.cr--; R.pendingLv++; R.pendingLv--; openLevel(); });
+
+  // ---------- 更新 ----------
+  function burst(x, y, col, n, sp) { if (R.parts.length > 500) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = rnd(40, 220) * sp; R.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: rnd(.3, .8), col, r: rnd(1.5, 3.5) * Math.min(2.2, sp) }); } }
+  function damageP(n) {
+    if (P.inv > 0 || P.dead) return;
+    P.hp -= n; P.inv = .5; P.hitT = .25; snd('hit');
+    if (P.hp <= 0) {
+      if (mlv('rev') && !R.revived) { R.revived = true; P.hp = P.hpMax * .5; P.inv = 3; toast('❤️‍🩹 緊急修復啟動！'); for (const f of R.foes) { const a = Math.atan2(f.y - P.y, f.x - P.x); if (!f.boss) { f.vx += Math.cos(a) * 600; f.vy += Math.sin(a) * 600; } } return; }
+      P.dead = true; P.hp = 0; burst(P.x, P.y, '#ffb050', 60, 2); snd('big'); setTimeout(() => endRun(false), 1400);
+    }
+  }
+  function update(dt) {
+    const s = stats();
+    R.time += dt;
+    // 波次
+    if (!R.boss || R.wave % 10 !== 0) R.wt += dt;
+    if (R.wt >= WAVE_T) {
+      R.wt = 0; R.wave++;
+      if (R.wave % 10 === 0 && (R.wave <= WAVES || R.endless)) spawnBoss();
+      else if (R.wave % 5 === 0) spawnMini();
+      if (R.wave > SV.best.wave) { SV.best = { wave: R.wave, race: R.race }; }
+    }
+    if (R.wave === 1 && R.time < .1 && !R.boss) { /* 開局 */ }
+    // 生成
+    const alive = R.foes.length, cap = Math.min(150, 50 + R.wave * 5), rate = (.8 + R.wave * .28) * (R.boss ? .45 : 1);
+    R.spawnAcc += dt * rate;
+    while (R.spawnAcc >= 1) { R.spawnAcc--; if (alive < cap) { const k = foeMix(R.wave); if (k === 'swarm') { const [x, y] = spawnPos(); for (let i = 0; i < 4; i++) spawnFoe('swarm', { at: [x + rnd(-40, 40), y + rnd(-40, 40)] }); } else spawnFoe(k); } }
+    // 玩家移動
+    if (!P.dead) {
+      const inp = readInput();
+      if (P.dashT > 0) { P.dashT -= dt; burst(P.x, P.y, '#7fe8ff', 2, .3); }
+      else {
+        const tx = inp.x * s.speed * inp.mag, ty = inp.y * s.speed * inp.mag;
+        P.vx = lerp(P.vx, tx, Math.min(1, dt * 8)); P.vy = lerp(P.vy, ty, Math.min(1, dt * 8));
+        if (inp.mag > .1) { const da = ang(Math.atan2(inp.y, inp.x) - P.a); P.a += clamp(da, -9 * dt, 9 * dt); }
+        P.thrust = inp.mag;
+      }
+      P.x += P.vx * dt; P.y += P.vy * dt;
+      P.inv = Math.max(0, P.inv - dt); P.dashCd = Math.max(0, P.dashCd - dt); P.hitT = Math.max(0, P.hitT - dt);
+      P.hp = Math.min(P.hpMax, P.hp + s.regen * dt);
+      fireWeapons(dt, s);
+    }
+    // 敵人
+    for (const f of R.foes) {
+      if (f.dead) continue;
+      const dx = P.x - f.x, dy = P.y - f.y, d = Math.hypot(dx, dy) || 1;
+      f.flash = Math.max(0, f.flash - dt); f.dcd = (f.dcd || 0) - dt; f.slow = Math.max(0, f.slow - dt);
+      let sp = f.spd * (f.slow > 0 ? .45 : 1), mx = dx / d, my = dy / d;
+      if (f.keep && d < f.keep) { mx = -mx * .6; my = -my * .6; }
+      if (f.boss) bossAI(f, dt, d, dx, dy);
+      f.vx = lerp(f.vx, mx * sp, Math.min(1, dt * 2.5)); f.vy = lerp(f.vy, my * sp, Math.min(1, dt * 2.5));
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      f.a = Math.atan2(dy, dx);
+      // 射擊型
+      if (f.shoot && !f.boss) { f.cd -= dt; if (f.cd <= 0 && d < 560) { f.cd = f.shoot * rnd(.8, 1.2); const a0 = Math.atan2(dy, dx); for (let i = 0; i < f.spread; i++) { const a = a0 + (i - (f.spread - 1) / 2) * .22; R.eshots.push({ x: f.x, y: f.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, life: 3, dmg: f.dmg, r: 6 }); } } }
+      // 撞到玩家
+      if (!P.dead && d < f.size * .55 + s.size * .45) damageP(f.dmg);
+      // 離太遠就移到前方 (避免一直追在後面)
+      if (d > 1500 && !f.boss) { const [x, y] = spawnPos(); f.x = x; f.y = y; }
+    }
+    // 敵人互推 (網格)
+    { const G = new Map(), C = 70, K = (x, y) => x * 100003 + y; for (const f of R.foes) { const key = K(Math.floor(f.x / C), Math.floor(f.y / C)); (G.get(key) || G.set(key, []).get(key)).push(f); }
+      for (const f of R.foes) { const cx = Math.floor(f.x / C), cy = Math.floor(f.y / C); for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) { const arr = G.get(K(cx + ix, cy + iy)); if (!arr) continue; for (const o of arr) { if (o === f) continue; const ddx = f.x - o.x, ddy = f.y - o.y, dd = Math.hypot(ddx, ddy), min = (f.size + o.size) * .42; if (dd > 0 && dd < min) { const push = (min - dd) / dd * .5; if (!f.boss) { f.x += ddx * push; f.y += ddy * push; } } } } } }
+    // 孢子雲
+    for (let i = R.clouds.length - 1; i >= 0; i--) { const c = R.clouds[i]; c.t -= dt; for (const f of R.foes) if (Math.hypot(f.x - c.x, f.y - c.y) < c.r + f.size * .4) { f.hp -= c.dps * dt; f.slow = Math.max(f.slow, .2); if (f.hp <= 0 && !f.dead) killFoe(f); } if (c.t <= 0) R.clouds.splice(i, 1); }
+    // 子彈
+    for (let i = R.shots.length - 1; i >= 0; i--) {
+      const b = R.shots[i]; b.life -= dt;
+      if (b.missile) {
+        if (!b.tgt || b.tgt.dead) b.tgt = nearest(b.x, b.y, 900);
+        if (b.tgt) { const da = ang(Math.atan2(b.tgt.y - b.y, b.tgt.x - b.x) - b.a); b.a += clamp(da, -5 * dt, 5 * dt); }
+        b.vx = lerp(b.vx, Math.cos(b.a) * 620, dt * 3); b.vy = lerp(b.vy, Math.sin(b.a) * 620, dt * 3);
+        if (Math.random() < .5) R.parts.push({ x: b.x, y: b.y, vx: 0, vy: 0, t: .3, col: '#ffcf90', r: 2.5 });
+      }
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      let gone = b.life <= 0;
+      if (!gone) for (const f of R.foes) {
+        if (f.dead || (b.hit && b.hit.has(f))) continue;
+        if (Math.hypot(f.x - b.x, f.y - b.y) < f.size * .5 + b.w) {
+          if (b.missile) { for (const o of R.foes) if (!o.dead && Math.hypot(o.x - b.x, o.y - b.y) < b.aoe + o.size * .4) hurt(o, b.dmg * (o === f ? 1 : .6)); R.fx.push({ type: 'flash', x: b.x, y: b.y, r: b.aoe, t: .3, t0: .3 }); gone = true; break; }
+          const sp = Math.hypot(b.vx, b.vy) || 1; hurt(f, b.dmg, b.vx / sp * (b.kb || 25), b.vy / sp * (b.kb || 25));
+          (b.hit || (b.hit = new Set())).add(f);
+          if (--b.pierce <= 0) { gone = true; break; }
+        }
+      }
+      if (gone) R.shots.splice(i, 1);
+    }
+    for (let i = R.eshots.length - 1; i >= 0; i--) { const b = R.eshots[i]; b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; if (!P.dead && Math.hypot(b.x - P.x, b.y - P.y) < b.r + s.size * .4) { damageP(b.dmg); R.eshots.splice(i, 1); } else if (b.life <= 0) R.eshots.splice(i, 1); }
+    R.foes = R.foes.filter(f => !f.dead);
+    // 經驗晶
+    if (R.gems.length > 400) { const keep = R.gems.slice(-300), lost = R.gems.slice(0, -300).reduce((a, q) => a + (q.v || 0), 0); R.gems = keep; R.gems.push({ x: P.x + rnd(-200, 200), y: P.y + rnd(-200, 200), v: lost, big: true }); }
+    for (let i = R.gems.length - 1; i >= 0; i--) {
+      const q = R.gems[i], d = Math.hypot(P.x - q.x, P.y - q.y);
+      if (q.pull || d < s.magnet) { q.pull = true; const sp = 520 + (q.pull ? 200 : 0); q.x += (P.x - q.x) / (d || 1) * sp * dt; q.y += (P.y - q.y) / (d || 1) * sp * dt; }
+      if (d < s.size * .6 + 10 && !P.dead) {
+        R.gems.splice(i, 1);
+        if (q.cr) { R.cr += q.cr; toast(`💠 時晶 +${q.cr}`); }
+        else if (q.heal) { P.hp = Math.min(P.hpMax, P.hp + P.hpMax * .3); R.floaters.push({ x: P.x, y: P.y - 40, t: 1, text: '+船體', col: '#7fff9a' }); }
+        else if (q.mag) { for (const o of R.gems) o.pull = true; R.floaters.push({ x: P.x, y: P.y - 40, t: 1, text: '🧲 全吸', col: '#9fe8ff' }); }
+        else { gainXp(q.v); snd('gem'); }
+      }
+    }
+    // 特效
+    for (let i = R.parts.length - 1; i >= 0; i--) { const q = R.parts[i]; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .96; q.vy *= .96; q.t -= dt; if (q.t <= 0) R.parts.splice(i, 1); }
+    for (let i = R.fx.length - 1; i >= 0; i--) { R.fx[i].t -= dt; if (R.fx[i].t <= 0) R.fx.splice(i, 1); }
+    for (let i = R.floaters.length - 1; i >= 0; i--) { const f = R.floaters[i]; f.y -= 40 * dt; f.t -= dt; if (f.t <= 0) R.floaters.splice(i, 1); }
+  }
+  // 頭目的攻擊模式
+  function bossAI(f, dt, d, dx, dy) {
+    f.ph += dt; f.cd -= dt;
+    if (f.cd > 0) return;
+    const a0 = Math.atan2(dy, dx), shot = (a, v = 240, r = 8) => R.eshots.push({ x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 4, dmg: f.dmg * .6, r });
+    const pat = Math.floor(f.ph / 6) % (f.boss === 3 ? 4 : 3);
+    if (pat === 0) { for (let i = 0; i < 5; i++) shot(a0 + (i - 2) * .16, 300); f.cd = f.boss === 3 ? .9 : 1.3; }
+    else if (pat === 1) { const n = f.boss === 3 ? 22 : 14; for (let i = 0; i < n; i++) shot(i / n * 6.283 + f.ph * .3, 200, 7); f.cd = f.boss === 3 ? 1.4 : 2; }
+    else if (pat === 2) { for (let i = 0; i < (f.boss === 1 ? 3 : 6); i++) spawnFoe(f.boss === 3 ? 'shooter' : 'grunt', { at: [f.x + rnd(-80, 80), f.y + rnd(-80, 80)] }); f.cd = 3.5; }
+    else { for (let i = 0; i < 3; i++) setTimeout(() => { if (!f.dead && R) for (let k = 0; k < 9; k++) shot(Math.atan2(P.y - f.y, P.x - f.x) + (k - 4) * .07, 380, 6); }, i * 220); f.cd = 1.8; }
+  }
+
+  // ---------- 繪圖 ----------
+  const viewZoom = () => clamp(Math.min(VW, VH) / 420, .7, 1.4) * [1, .93, .86, .8, .74, .68][P ? P.cls : 0];
+  function render() {
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.fillStyle = '#02050b'; g.fillRect(0, 0, VW, VH);
+    const cx = P ? P.x : 0, cy = P ? P.y : 0;
+    // 背景
+    const T = BG.T, f0 = .15, ox = ((-cx * f0) % T + T) % T, oy = ((-cy * f0) % T + T) % T;
+    for (let x = ox - T; x < VW; x += T) for (let y = oy - T; y < VH; y += T) g.drawImage(BG.c, x, y);
+    STARS.forEach((layer, l) => { const fz = [.3, .5, .8][l], W2 = VW * 1.4, H2 = VH * 1.4; for (const st of layer) { const x = ((st.x * W2 - cx * fz) % W2 + W2) % W2 - VW * .2, y = ((st.y * H2 - cy * fz) % H2 + H2) % H2 - VH * .2; if (x < 0 || y < 0 || x > VW || y > VH) continue; g.fillStyle = `rgba(230,240,255,${st.a})`; g.fillRect(x, y, st.r, st.r); } });
+    if (!R) return;
+    const zoom = viewZoom();
+    g.save(); g.translate(VW / 2, VH / 2); g.scale(zoom, zoom); g.translate(-cx, -cy);
+    const hw = VW / zoom / 2 + 120, hh = VH / zoom / 2 + 120, vis = (x, y, r = 0) => Math.abs(x - cx) < hw + r && Math.abs(y - cy) < hh + r;
+    const t = performance.now() / 1000;
+    // 孢子雲
+    for (const c of R.clouds) { const gg = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r); gg.addColorStop(0, 'rgba(190,240,80,.4)'); gg.addColorStop(1, 'rgba(90,160,40,0)'); g.fillStyle = gg; g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.fill(); }
+    // 經驗晶
+    for (const q of R.gems) {
+      if (!vis(q.x, q.y)) continue;
+      if (q.cr || q.heal || q.mag) { g.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(q.cr ? '💠' : q.heal ? '❤️' : '🧲', q.x, q.y + Math.sin(t * 4 + q.x) * 3); continue; }
+      const sp = q.big ? GEM[1] : GEM[0]; g.drawImage(sp, q.x - sp.width / 4, q.y - sp.height / 4, sp.width / 2, sp.height / 2);
+    }
+    // 敵人
+    for (const f of R.foes) {
+      if (!vis(f.x, f.y, f.size)) continue;
+      g.save(); g.translate(f.x, f.y); g.rotate(f.a);
+      if (f.boss) engineGlow(g, f.t, f.size, .6, true, null);
+      drawShip(g, 'p' + f.t, f.size, null, { flash: f.flash > 0 });
+      g.restore();
+      if (f.mini || f.boss) { g.fillStyle = '#ffb0a0'; g.font = `900 ${f.boss ? 20 : 14}px "Noto Sans TC", sans-serif`; g.textAlign = 'center'; g.fillText(f.name, f.x, f.y - f.size - 14); if (f.mini) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(f.x - 30, f.y - f.size - 8, 60, 5); g.fillStyle = '#ff6a4a'; g.fillRect(f.x - 30, f.y - f.size - 8, 60 * f.hp / f.hp0, 5); } }
+    }
+    // 艦載機
+    for (const fi of R.fighters) { g.save(); g.translate(fi.x, fi.y); g.rotate(fi.a); drawShip(g, 0, 10, null, { thrust: .7, race: 'human' }); g.restore(); }
+    // 玩家
+    if (!P.dead) {
+      const s = stats();
+      g.save(); g.translate(P.x, P.y); g.rotate(P.a);
+      if (P.inv > 0 && P.dashT <= 0 && Math.floor(P.inv * 10) % 2) g.globalAlpha = .45;
+      drawShip(g, P.cls, s.size, null, { thrust: P.thrust, race: R.race, flash: P.hitT > 0 });
+      g.restore(); g.globalAlpha = 1;
+      // 無人機
+      const l = P.weap.drone || 0;
+      for (let i = 0; i < l; i++) { const a = P.droneA + i / l * 6.283, r = 85 + l * 6, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r; const gg = g.createRadialGradient(x, y, 0, x, y, 16); gg.addColorStop(0, '#ffffff'); gg.addColorStop(.4, 'rgba(120,230,255,.9)'); gg.addColorStop(1, 'rgba(60,160,255,0)'); g.fillStyle = gg; g.beginPath(); g.arc(x, y, 16, 0, 7); g.fill(); }
+      // 磁吸範圍 (淡淡的圈)
+      g.strokeStyle = 'rgba(180,140,255,.12)'; g.lineWidth = 2; g.beginPath(); g.arc(P.x, P.y, s.magnet, 0, 7); g.stroke();
+    }
+    // 子彈 (發光)
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (const b of R.shots) { if (!vis(b.x, b.y)) continue; const tx = b.x - b.vx * .03, ty = b.y - b.vy * .03; g.strokeStyle = hexA(b.col, .45); g.lineWidth = b.w * 1.8; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(tx, ty); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = b.w * .55; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(tx, ty); g.stroke(); }
+    for (const b of R.eshots) { if (!vis(b.x, b.y)) continue; const r2 = b.r * 2; g.drawImage(ESHOT, b.x - r2, b.y - r2, r2 * 2, r2 * 2); }
+    for (const q of R.parts) { g.fillStyle = q.col; g.globalAlpha = Math.min(1, q.t * 2); g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    for (const e of R.fx) {
+      const k = e.t / e.t0;
+      if (e.type === 'flash') { const gg = g.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r); gg.addColorStop(0, `rgba(255,240,200,${k})`); gg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gg; g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); }
+      else if (e.type === 'ring') { g.strokeStyle = `rgba(${e.col},${k})`; g.lineWidth = 6 + 10 * k; g.beginPath(); g.arc(e.x, e.y, e.r * (1.1 - k * .6), 0, 7); g.stroke(); }
+      else if (e.type === 'arc') { g.strokeStyle = `rgba(180,220,255,${k})`; g.lineWidth = 3; g.beginPath(); e.pts.forEach(([x, y], i) => { const jx = i && i < e.pts.length ? rnd(-6, 6) : 0; i ? g.lineTo(x + jx, y + jx) : g.moveTo(x, y); }); g.stroke(); g.strokeStyle = `rgba(255,255,255,${k})`; g.lineWidth = 1.2; g.stroke(); }
+    }
+    g.globalCompositeOperation = 'source-over';
+    for (const f of R.floaters) { g.globalAlpha = Math.min(1, f.t * 2); g.fillStyle = f.col; g.font = '900 18px "Noto Sans TC", sans-serif'; g.textAlign = 'center'; g.fillText(f.text, f.x, f.y); }
+    g.globalAlpha = 1;
+    g.restore();
+    // 頭目方向箭頭
+    if (R.boss) { const b = R.boss, dx = (b.x - cx) * zoom, dy = (b.y - cy) * zoom; if (Math.abs(dx) > VW / 2 - 20 || Math.abs(dy) > VH / 2 - 20) { const a = Math.atan2(dy, dx), m = Math.min((VW / 2 - 30) / Math.abs(Math.cos(a) || 1e-6), (VH / 2 - 60) / Math.abs(Math.sin(a) || 1e-6)), x = VW / 2 + Math.cos(a) * m, y = VH / 2 + Math.sin(a) * m; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#ff5a5a'; g.beginPath(); g.moveTo(14, 0); g.lineTo(-8, -10); g.lineTo(-8, 10); g.fill(); g.restore(); } }
+    // 拖曳搖桿
+    if (joy && !paused) { g.strokeStyle = 'rgba(120,220,255,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(joy.x0, joy.y0, 50, 0, 7); g.stroke(); const dx = joy.x - joy.x0, dy = joy.y - joy.y0, d = Math.min(50, Math.hypot(dx, dy)), a = Math.atan2(dy, dx); g.fillStyle = 'rgba(120,220,255,.35)'; g.beginPath(); g.arc(joy.x0 + Math.cos(a) * d, joy.y0 + Math.sin(a) * d, 20, 0, 7); g.fill(); }
+  }
+  function hud() {
+    $('hXp').style.width = Math.min(100, P.xp / R.xpNeed * 100) + '%';
+    $('hLv').textContent = P.lv; $('hCr').textContent = R.cr; $('hKill').textContent = R.kills;
+    $('hHp').style.width = Math.max(0, P.hp / P.hpMax * 100) + '%';
+    $('hWave').textContent = R.wave > WAVES ? `無盡 ${R.wave} 波` : `第 ${R.wave}／${WAVES} 波`;
+    $('hTime').textContent = R.boss && R.wave % 10 === 0 ? '擊敗頭目才會進下一波' : `下一波 ${Math.ceil(WAVE_T - R.wt)} 秒`;
+    $('bossBar').hidden = !R.boss; if (R.boss) { $('bossName').textContent = R.boss.name; $('bossHp').style.width = Math.max(0, R.boss.hp / R.boss.hp0 * 100) + '%'; }
+    $('dashBtn').classList.toggle('cd', P.dashCd > 0); $('dashBtn').textContent = P.dashCd > 0 ? Math.ceil(P.dashCd) : '衝刺';
+  }
+
+  // ---------- 主迴圈 ----------
+  let last = 0, hudT = 0, idleN = 0;
+  function frame(t) {
+    if (innerWidth !== VW || innerHeight !== VH) resize();
+    const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+    if (!paused && R && !R.over) update(dt);
+    // 暫停或選單打開時背景不用每格重畫 (手機省電)
+    if (!paused || ++idleN % 10 === 0) render();
+    hudT += dt; if (R && hudT > .1) { hudT = 0; hud(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && R && !paused && !R.over) togglePause(); });
+
+  // ---------- 畫面切換 ----------
+  function startRun() {
+    newRun(SV.race); saveSV();
+    $('startScr').hidden = true; $('hud').hidden = false; $('dashBtn').hidden = false; paused = false;
+    toast('第 1 波開始！');
+  }
+  function togglePause() {
+    if (!R || R.over || !$('lvlScr').hidden) return;
+    if ($('pauseScr').hidden) { paused = true; $('owned2').innerHTML = ownedHTML(); $('pauseScr').hidden = false; }
+    else { $('pauseScr').hidden = true; paused = false; }
+  }
+  $('pauseBtn').addEventListener('click', togglePause);
+  $('resumeBtn').addEventListener('click', togglePause);
+  $('quitBtn').addEventListener('click', () => { $('pauseScr').hidden = true; endRun(false, true); });
+  function dustOf() { return Math.round((R.wave - 1) * 4 + R.kills / 12 + R.bosses * 30 + (R.won ? 100 : 0)); }
+  function endRun(win, quit) {
+    if (!R || R.over) return;
+    R.over = true; paused = true; joy = null; $('lvlScr').hidden = true; $('pauseScr').hidden = true;
+    const dust = Math.max(0, dustOf() - (R.dustGiven || 0)); R.dustGiven = (R.dustGiven || 0) + dust; SV.dust += dust;   // 無盡模式結束時只算增加的部分 if (R.wave > SV.best.wave) SV.best = { wave: R.wave, race: R.race }; saveSV();
+    $('endTitle').textContent = win ? '🏆 擊敗海盜旗艦！' : quit ? '結束這一局' : '💥 船艦被擊沉了';
+    $('endText').innerHTML = `撐到第 <b>${R.wave}</b> 波・擊沉 <b>${R.kills}</b> 艘・Lv ${P.lv}・${RACE_INFO[R.race].name}${SHIPS[P.cls].name}<br>得到星塵 <b class="dust">+${dust}</b>（共 ${SV.dust}）。回開始畫面可以買永久升級。` + (win ? '<br>還想挑戰的話，可以繼續無盡模式（越來越強，星塵另外算）。' : '');
+    $('endlessBtn').hidden = !win; $('endScr').hidden = false;
+  }
+  $('endlessBtn').addEventListener('click', () => { $('endScr').hidden = true; R.over = false; R.endless = true; R.won = true; R.kills0 = R.kills; paused = false; toast('無盡模式開始！'); });
+  $('endOk').addEventListener('click', () => { $('endScr').hidden = true; $('hud').hidden = true; $('dashBtn').hidden = true; R = null; P = null; openStart(); });
+  function openStart() {
+    paused = true; $('startScr').hidden = false;
+    $('races').innerHTML = Object.entries(RACE_INFO).map(([k, r]) => `<button class="race" type="button" data-race="${k}" aria-pressed="${SV.race === k}"><canvas width="220" height="140" data-shipcv="${k}"></canvas><b>${r.icon} ${r.name}</b><small>${r.desc}</small></button>`).join('');
+    document.querySelectorAll('[data-shipcv]').forEach(c => { const x = c.getContext('2d'); x.clearRect(0, 0, 220, 140); x.save(); x.translate(110, 70); x.rotate(-Math.PI / 2); x.scale(1.6, 1.6); drawShip(x, 1, 26, null, { race: c.dataset.shipcv, thrust: .5 }); x.restore(); });
+    $('dustTop').textContent = SV.dust;
+    $('bestLine').textContent = SV.best.wave > 1 ? `最佳紀錄：第 ${SV.best.wave} 波（${RACE_INFO[SV.best.race] ? RACE_INFO[SV.best.race].name : ''}）` : '';
+    $('meta').innerHTML = `<p style="font-size:13px;color:var(--muted)">每局結束依撐過的波數、擊沉數和頭目得到星塵。</p>` + META.map(m => { const l = mlv(m.k), c = m.cost(l); return `<div class="item"><div>${m.icon} <b>${m.name}</b><span class="lvl">${Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><small>${m.desc}</small></div>${l >= m.max ? '<span class="sb" style="opacity:.6">滿級</span>' : `<button class="sb" type="button" data-meta="${m.k}" ${SV.dust >= c ? '' : 'disabled'}>✦ ${c}</button>`}</div>`; }).join('');
+  }
+  $('races').addEventListener('click', e => { const b = e.target.closest('[data-race]'); if (!b) return; SV.race = b.dataset.race; saveSV(); document.querySelectorAll('.race').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  $('meta').addEventListener('click', e => { const b = e.target.closest('[data-meta]'); if (!b) return; const m = META.find(x => x.k === b.dataset.meta), l = mlv(m.k), c = m.cost(l); if (l >= m.max || SV.dust < c) return; SV.dust -= c; SV.meta[m.k] = l + 1; saveSV(); snd('lvl'); openStart(); });
+  $('goBtn').addEventListener('click', () => { ac(); startRun(); });
+  openStart();
+  // 測試用
+  window.__sv = { get R() { return R; }, get P() { return P; }, get SV() { return SV; }, update, stats, startRun, endRun, spawnBoss, spawnFoe, gainXp, openLevel, WEAP, PASS, killFoe, set paused(v) { paused = v; }, get paused() { return paused; } };
+})();
+</script>
