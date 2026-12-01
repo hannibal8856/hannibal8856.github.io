@@ -291,7 +291,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     turbo: { name: '渦輪引擎', icon: '💨', cat: 's', size: 1, min: 0, cost: 1500, desc: '速度 +18%' },
     shieldb: { name: '護盾增強器', icon: '🔷', cat: 's', size: 1, min: 0, cost: 1800, desc: '護盾 +30%、回充 +30%' },
     cargo: { name: '擴充貨艙', icon: '📦', cat: 's', size: 1, min: 0, cost: 1000, desc: '貨艙 +35%' },
-    cloak: { name: '匿蹤裝置', icon: '👻', cat: 's', size: 1, min: 0, max: 0, cost: 2500, desc: '只有護衛艦裝得下。海盜要靠到 300 以內才發現你，砲塔也先不開火；被打到或手動發射飛彈、魚雷會暴露 3 秒' },
+    cloak: { name: '匿蹤裝置', icon: '👻', cat: 's', size: 1, min: 0, max: 1, cost: 2500, desc: '只有護衛艦和驅逐艦裝得下。海盜要靠到 300 以內才發現你，砲塔也先不開火；被打到或手動發射飛彈、魚雷會暴露 3 秒' },
     drill: { name: '採礦雷射組', icon: '⛏️', cat: 's', size: 1, min: 0, cost: 1100, desc: '挖礦速度 +50%' },
     hangar: { name: '艦載機機庫', icon: '🛩️', cat: 'w', race: 'human', size: 2, min: 2, cost: 14000, desc: '人類終極武器：放出 3 架艦載機自動追打海盜。被擊落的艦載機會在機庫補充' },
     spore: { name: '孢子槽', icon: '🍄', cat: 'w', race: 'plant', size: 2, min: 2, cost: 12000, desc: '樹人終極武器：靠近敵人時噴出孢子雲，孢子穿透護盾、附著在敵艦上慢慢腐蝕裝甲（可疊 3 層）' },
@@ -355,7 +355,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * rm.hull * m('armor') * (1 + .5 * c('rhull')) * (1 + .08 * c('gym'))), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon') * (1 + .06 * wp),
       rate: b.rate * mf * (1 + .04 * wp), speed: b.speed * rm.speed * (1 + .08 * u.engine) * (1 + .18 * Math.min(3, c('turbo'))) * (1 + .35 * c('rengine')) * (1 + .05 * en), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining) * (1 + .5 * c('drill')) * mf,
       regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield')) * mf * (1 + .1 * en),
-      cloak: k === 0 && c('cloak') ? 1 : 0, missiles: c('missile'), torps: c('qtorp'), mcap: c('missile') ? c('missile') * 8 + 16 * c('bigmag') : 0, tcap: c('qtorp') ? c('qtorp') * 4 + 2 * c('bigmag') : 0, rails: c('railgun') + 2 * c('rlance'), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
+      cloak: k <= MODS.cloak.max && c('cloak') ? 1 : 0, missiles: c('missile'), torps: c('qtorp'), mcap: c('missile') ? c('missile') * 8 + 16 * c('bigmag') : 0, tcap: c('qtorp') ? c('qtorp') * 4 + 2 * c('bigmag') : 0, rails: c('railgun') + 2 * c('rlance'), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
       moraleCap: Math.min(100, 55 + Math.round(8 * xo) + (mods || []).reduce((a, x) => a + (x && MODS[x] && MODS[x].morale || 0), 0)) };
   };
   const st = () => stOf(S.cls, S.race, S.up, S.mods, S.morale, offBonus());
@@ -2287,7 +2287,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         const saved = S.mods.slice(); freeSlot(pickSlot); const fits = slotFree(pickSlot, m.size); S.mods = saved;
         const tooBig = m.max != null && S.cls > m.max;
         const cost = modCost(k), ok = S.cls >= m.min && !tooBig && fits && S.credits + refund >= cost && cur !== k;
-        const why = tooBig ? `只有${SHIPS[m.max].name}` : S.cls < m.min ? `${SHIPS[m.min].name}以上` : !fits ? '後面一格要空著' : cur === k ? '已安裝' : m.relic ? '免費安裝' : `$${fmt(cost)}`;
+        const why = tooBig ? (m.max ? `${SHIPS[m.max].name}以下` : `只有${SHIPS[0].name}`) : S.cls < m.min ? `${SHIPS[m.min].name}以上` : !fits ? '後面一格要空著' : cur === k ? '已安裝' : m.relic ? '免費安裝' : `$${fmt(cost)}`;
         h += `<div class="slotRow cat-${m.cat}"><span class="ic">${m.icon}</span><div><b>${m.name}</b>${m.size > 1 ? '（佔 2 格）' : ''}<small>${m.desc}</small></div><button class="sb buy" type="button" data-inst="${k}" ${ok ? '' : 'disabled'}>${why}</button></div>`;
       }
       h += `<button class="sb" data-cancel="1" type="button">取消</button>`;
