@@ -291,6 +291,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     turbo: { name: '渦輪引擎', icon: '💨', cat: 's', size: 1, min: 0, cost: 1500, desc: '速度 +18%' },
     shieldb: { name: '護盾增強器', icon: '🔷', cat: 's', size: 1, min: 0, cost: 1800, desc: '護盾 +30%、回充 +30%' },
     cargo: { name: '擴充貨艙', icon: '📦', cat: 's', size: 1, min: 0, cost: 1000, desc: '貨艙 +35%' },
+    cloak: { name: '匿蹤裝置', icon: '👻', cat: 's', size: 1, min: 0, max: 0, cost: 2500, desc: '只有護衛艦裝得下。海盜要靠到 300 以內才發現你，砲塔也先不開火；被打到或手動發射飛彈、魚雷會暴露 3 秒' },
     drill: { name: '採礦雷射組', icon: '⛏️', cat: 's', size: 1, min: 0, cost: 1100, desc: '挖礦速度 +50%' },
     hangar: { name: '艦載機機庫', icon: '🛩️', cat: 'w', race: 'human', size: 2, min: 2, cost: 14000, desc: '人類終極武器：放出 3 架艦載機自動追打海盜。被擊落的艦載機會在機庫補充' },
     spore: { name: '孢子槽', icon: '🍄', cat: 'w', race: 'plant', size: 2, min: 2, cost: 12000, desc: '樹人終極武器：靠近敵人時噴出孢子雲，孢子穿透護盾、附著在敵艦上慢慢腐蝕裝甲（可疊 3 層）' },
@@ -354,7 +355,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * rm.hull * m('armor') * (1 + .5 * c('rhull')) * (1 + .08 * c('gym'))), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon') * (1 + .06 * wp),
       rate: b.rate * mf * (1 + .04 * wp), speed: b.speed * rm.speed * (1 + .08 * u.engine) * (1 + .18 * Math.min(3, c('turbo'))) * (1 + .35 * c('rengine')) * (1 + .05 * en), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining) * (1 + .5 * c('drill')) * mf,
       regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield')) * mf * (1 + .1 * en),
-      missiles: c('missile'), torps: c('qtorp'), mcap: c('missile') ? c('missile') * 8 + 16 * c('bigmag') : 0, tcap: c('qtorp') ? c('qtorp') * 4 + 2 * c('bigmag') : 0, rails: c('railgun') + 2 * c('rlance'), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
+      cloak: k === 0 && c('cloak') ? 1 : 0, missiles: c('missile'), torps: c('qtorp'), mcap: c('missile') ? c('missile') * 8 + 16 * c('bigmag') : 0, tcap: c('qtorp') ? c('qtorp') * 4 + 2 * c('bigmag') : 0, rails: c('railgun') + 2 * c('rlance'), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
       moraleCap: Math.min(100, 55 + Math.round(8 * xo) + (mods || []).reduce((a, x) => a + (x && MODS[x] && MODS[x].morale || 0), 0)) };
   };
   const st = () => stOf(S.cls, S.race, S.up, S.mods, S.morale, offBonus());
@@ -1404,9 +1405,14 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         }
       }
     }
-    // 自動射擊: 最近的海盜
+    // 匿蹤 (護衛艦專用): 沒被打到 3 秒、也沒手動發射時生效
+    pl.reveal = Math.max(0, (pl.reveal || 0) - dt);
+    const hidden = !!s.cloak && !pl.dead && pl.reveal <= 0 && pl.lastHit > 3;
+    if (hidden !== !!pl.hid && s.cloak && !pl.dead) W.floaters.push({ x: pl.x, y: pl.y - s.size - 40, t: 1.2, text: hidden ? '👻 匿蹤中' : '⚠ 被發現了', col: hidden ? '#b8d8ff' : '#ffb070' });
+    pl.hid = hidden;
+    // 自動射擊: 最近的海盜 (匿蹤時不開火)
     pl.cd -= dt;
-    let target = null, td = s.range;
+    let target = null, td = hidden ? 0 : s.range;
     for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < td) { td = d; target = p; } }
     if (target && pl.cd <= 0 && !pl.dead) {
       pl.cd = 1 / s.rate;
@@ -1420,7 +1426,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       snd('shot');
     }
     // 電磁炮和飛彈: 射程比較遠, 另外找目標
-    let far = null, fd = 1000;
+    let far = null, fd = hidden ? 0 : 1000;
     for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < fd) { fd = d; far = p; } }
     if (far && !pl.dead) {
       pl.rcd = (pl.rcd || 0) - dt;
@@ -1567,7 +1573,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       const aggro = p.boss ? 1400 : 1000;
       // 目標: 玩家或 NPC, 誰近打誰 (太空站附近有防禦, 不打)
       let T = null, Td = aggro;
-      if (!pl.dead && d < aggro && !nearSafeStation()) { T = { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, size: s.size, pl: true }; Td = d * .85; }
+      if (!pl.dead && d < (hidden ? 300 : aggro) && !nearSafeStation()) { T = { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, size: s.size, pl: true }; Td = d * .85; }
       for (const n of W.npcs) { const dn = Math.hypot(n.x - p.x, n.y - p.y); if (dn < Td && Math.hypot(n.x, n.y) > 650) { Td = dn; T = n; } }
       p.T = T;
       if (T) {
@@ -1670,7 +1676,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (S.ammo <= 0) return toast('🚀 飛彈用完了，到太空站補充');
     if ((pl.mcd || 0) > 0) return;
     const tgt = fireTarget(); if (!tgt) return toast('附近沒有目標');
-    const n = Math.min(s.missiles, S.ammo); pl.mcd = 1.2;
+    const n = Math.min(s.missiles, S.ammo); pl.mcd = 1.2; pl.reveal = 3;
     for (let i = 0; i < n; i++) {
       S.ammo--; const side = (pl.mside = -(pl.mside || 1)), a0 = pl.a + side * (1.1 + i * .15);
       W.missiles.push({ x: pl.x + Math.cos(a0) * s.size * .5, y: pl.y + Math.sin(a0) * s.size * .5, vx: Math.cos(a0) * 200 + pl.vx, vy: Math.sin(a0) * 200 + pl.vy, a: a0, sp: 520, turn: 4, life: 5, dmg: 45 * (1 + S.cls * .6) * (1 + .15 * S.up.weapon), mine: true, tgt });
@@ -1682,7 +1688,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (S.torp <= 0) return toast('☢️ 魚雷用完了，到太空站補充');
     if ((pl.tcd || 0) > 0) return;
     const tgt = fireTarget(); if (!tgt) return toast('附近沒有目標');
-    S.torp--; pl.tcd = 2.5;
+    S.torp--; pl.tcd = 2.5; pl.reveal = 3;
     W.missiles.push({ x: pl.x + Math.cos(pl.a) * s.size, y: pl.y + Math.sin(pl.a) * s.size, vx: Math.cos(pl.a) * 150 + pl.vx, vy: Math.sin(pl.a) * 150 + pl.vy, a: pl.a, sp: 340, turn: 2.6, life: 8, dmg: 700 * (1 + S.cls * .35) * (1 + .15 * S.up.weapon), mine: true, torp: true, tgt });
     snd('rail'); toast('☢️ 量子魚雷發射！');
   }
@@ -1891,6 +1897,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       g.save(); g.translate(pl.x, pl.y); g.rotate(pl.a);
       if (pl.shield > 1 && pl.lastHit < .4) { const al = .7 * (1 - pl.lastHit / .4), sg = g.createRadialGradient(0, 0, s.size * .5, 0, 0, s.size * 1.5); sg.addColorStop(0, 'rgba(60,180,255,0)'); sg.addColorStop(.8, `rgba(90,200,255,${al * .35})`); sg.addColorStop(1, `rgba(170,235,255,${al})`); g.fillStyle = sg; g.beginPath(); g.ellipse(0, 0, s.size * 1.6, s.size * 1.05, 0, 0, 7); g.fill(); }
       if (pl.inv > 0 && Math.floor(pl.inv * 8) % 2) g.globalAlpha = .5;
+      if (pl.hid) g.globalAlpha = .3 + .1 * Math.sin(performance.now() / 200);   // 匿蹤: 半透明閃動
       drawShip(g, S.cls, s.size, st().col, { thrust: pl.thrust, race: S.race });
       g.restore();
     }
@@ -2254,6 +2261,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       const k = +b.dataset.shipBuy, cost = Math.max(0, SHIPS[k].price - Math.round(SHIPS[S.cls].price * .5));
       if (S.credits < cost || S.rep < SHIPS[k].rep || SYS[W.i].race !== S.race || (SHIPS[k].bp && !S.bp[SHIPS[k].bp])) return;
       S.credits -= cost; S.cls = k; S.up = { weapon: 0, shield: 0, armor: 0, cargo: 0, engine: 0, mining: 0 }; normalize(S);   // 裝備原封不動搬到新船, 多出來的槽是空的
+      S.mods.forEach((x, j) => { if (x && x !== '#' && MODS[x].max != null && S.cls > MODS[x].max) { S.mods[j] = null; S.credits += Math.round(modCost(x, 0) / 2); toast(`${MODS[x].icon} ${MODS[x].name}裝不上新船，已拆下退一半的錢`); } });
       const s2 = st(); pl.hull = s2.hull; pl.shield = s2.shield;
       snd('coin');
       showMsg(`🚀 換到${shipName(k)}！`, `船體 ${s2.hull}、護盾 ${s2.shield}、${s2.guns} 座砲塔、貨艙 ${s2.cargo}、裝備槽 ${SLOTS[k]} 格、船員 ${CREW[k]} 人。原本的裝備都搬過來了。` + (k === 4 ? '<br>現在可以去<b>黑霧星雲</b>挑戰海盜旗艦「赤牙」了！' : k === 3 ? '<br>海盜旗艦在黑霧星雲，最好換到戰艦再去。' : ''));
@@ -2277,8 +2285,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         if (m.bp && !S.bp[m.bp]) continue;
         const cur = S.mods[pickSlot], refund = cur && cur !== '#' && !MODS[cur].relic ? Math.round(modCost(cur) / 2) : 0;
         const saved = S.mods.slice(); freeSlot(pickSlot); const fits = slotFree(pickSlot, m.size); S.mods = saved;
-        const cost = modCost(k), ok = S.cls >= m.min && fits && S.credits + refund >= cost && cur !== k;
-        const why = S.cls < m.min ? `${SHIPS[m.min].name}以上` : !fits ? '後面一格要空著' : cur === k ? '已安裝' : m.relic ? '免費安裝' : `$${fmt(cost)}`;
+        const tooBig = m.max != null && S.cls > m.max;
+        const cost = modCost(k), ok = S.cls >= m.min && !tooBig && fits && S.credits + refund >= cost && cur !== k;
+        const why = tooBig ? `只有${SHIPS[m.max].name}` : S.cls < m.min ? `${SHIPS[m.min].name}以上` : !fits ? '後面一格要空著' : cur === k ? '已安裝' : m.relic ? '免費安裝' : `$${fmt(cost)}`;
         h += `<div class="slotRow cat-${m.cat}"><span class="ic">${m.icon}</span><div><b>${m.name}</b>${m.size > 1 ? '（佔 2 格）' : ''}<small>${m.desc}</small></div><button class="sb buy" type="button" data-inst="${k}" ${ok ? '' : 'disabled'}>${why}</button></div>`;
       }
       h += `<button class="sb" data-cancel="1" type="button">取消</button>`;
