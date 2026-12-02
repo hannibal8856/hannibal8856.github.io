@@ -689,7 +689,18 @@
       for (const m of [mast, dish, tp]) { m.isPickable = false; m.renderingGroupId = 1; }
       (n.metadata || (n.metadata = {})).dish = d; return n;
     }
-    const spinDish = (n, t) => { const d = n.metadata && n.metadata.dish; if (d) d.rotation.y = t * 2.2; };
+    // 進階射控搜索系統 (2026-12-02): 船頭後方一座旋轉的長條雷達 (綠色發光邊)
+    function addFcs(n, on) {
+      if (!n || !on) return n;
+      const d = new B.TransformNode('fcs', scene); d.parent = n; d.position.set(.35, .45, 0); d.scaling.setAll(1.5);
+      const metal = mat('ecmM', '#aab4c0', { spec: '#ffffff', pow: 40 }), lit = glowMat('fcsG', '#6dff9a');
+      const mast = MB.CreateCylinder('fcsMast', { height: .3, diameter: .05, tessellation: 8 }, scene); mast.material = metal; mast.parent = d; mast.position.y = -.14;
+      const bar = MB.CreateBox('fcsBar', { width: .07, height: .14, depth: .5 }, scene); bar.material = metal; bar.parent = d;
+      const edge = MB.CreateBox('fcsEdge', { width: .02, height: .1, depth: .46 }, scene); edge.material = lit; edge.parent = d; edge.position.x = .045;
+      for (const m of [mast, bar, edge]) { m.isPickable = false; m.renderingGroupId = 1; }
+      (n.metadata || (n.metadata = {})).fcs = d; return n;
+    }
+    const spinDish = (n, t) => { const d = n.metadata && n.metadata.dish; if (d) d.rotation.y = t * 2.2; const f = n.metadata && n.metadata.fcs; if (f) f.rotation.y = -t * 3.2; };
 
     // ---- bookkeeping: one 3D node per game object, removed when the object goes away ----
     const pools = {};
@@ -751,8 +762,8 @@
       // distress ship
       pool('sos', W.event && W.event.type === 'distress' ? [W.event] : [], ev => spawn(shipTemplate(ev.race, ev.k)), (n, ev) => { n.scaling.setAll(SHIPS[ev.k].size); at(n, ev.x, ev.y, .4); n.rotation.z = Math.sin(t) * .2; });
       // player
-      const s3 = st(), elv = s3.ecm2 ? 2 : s3.ecm ? 1 : 0, key = S.race + S.cls + ':' + elv;   // ECM 裝上或拆下時換一個有 / 沒有天線的模型
-      if (key !== playerKey) { if (playerNode) playerNode.dispose(); playerNode = addDish(spawn(shipTemplate(S.race, S.cls)), elv); playerKey = key; }
+      const s3 = st(), elv = s3.ecm2 ? 2 : s3.ecm ? 1 : 0, key = S.race + S.cls + ':' + elv + ':' + (s3.fcs ? 1 : 0);   // ECM 裝上或拆下時換一個有 / 沒有天線的模型
+      if (key !== playerKey) { if (playerNode) playerNode.dispose(); playerNode = addFcs(addDish(spawn(shipTemplate(S.race, S.cls)), elv), s3.fcs); playerKey = key; }
       if (playerNode) {
         playerNode.setEnabled(!pl.dead);
         const sz = SHIPS[S.cls].size * (pl.scale || 1); playerNode.scaling.setAll(sz);
