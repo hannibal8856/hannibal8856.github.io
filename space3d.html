@@ -1101,7 +1101,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (r === br || L() < .3) continue;
       for (let t = 0; t < 20; t++) { const a = L() * 6.283, [x, y] = at(r, a), pr = 110 + L() * 160; if (inB(x, y, 4900) && Math.hypot(x, y) > 1500 && farG(x, y, 700)) { planets.push({ x, y, r: pr, spr: Math.floor(L() * SYS.length), name: sy.name + ROMAN[orbits.indexOf(r)] }); break; } }
     }
-    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
+    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] }; W.jelly = jellyFor(i);
     // 沒有太空站的星系: 海盜要塞 (可以攻打, 打下後 30 分鐘重建; 重建中只剩廢墟)
     if (!sy.station) { const down = S.fortDown[i]; if (down != null && S.time - down < FORT_REBUILD) W.base = { x: 0, y: 0, r: 110, hp: 1, ruin: true }; else if (i !== BOSS_SYS || S.bossDead) spawnFort(); }   // 頭目星系: 打倒赤牙後要塞才出現, 免得兩邊夾擊
     // 一開始的海盜
@@ -1338,7 +1338,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       return;
     }
     // 太空美人魚: 比較安靜的星系, 至少隔 5 分鐘
-    if (sy.danger <= 2 && (S.time - (S.lastMermaid || -999)) > 300 && !W.mermaid) {
+    if (false) {   // 3D 版: 美人魚換成星海水母 (見 updateJelly)
       const a = Math.random() * 6.283; W.mermaid = { x: pl.x + Math.cos(a) * 1100, y: pl.y + Math.sin(a) * 1100, t: 75, ph: 0 };
       toast('🎵 附近傳來奇妙的歌聲……好像是太空美人魚！');
     }
@@ -1379,6 +1379,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         showMsg('🧜‍♀️ 太空美人魚', '美人魚繞著船游了一圈，唱了一首好聽的歌。船員們都跑到窗邊看，心情大好！<br><b>士氣 +25</b>（可以超過上限，之後會慢慢回到上限）。');
       } else if (mm.t <= 0) { W.mermaid = null; toast('美人魚游走了……'); }
     }
+    updateJelly(dt);
     // 寶藏
     if (W.chest && Math.hypot(pl.x - W.chest.x, pl.y - W.chest.y) < 140) {
       const c0 = W.chest; W.chest = null; S.treasure = null;
@@ -2513,7 +2514,78 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       return r;
     }
 
-    return { mat, dyn, glowMat, bgTexture, template, shipTemplate, spawn, spawnRock, rockTemplate, pirateShip, freighter, station, pirateBase, planetMesh, starMesh, gateMesh };
+    // ---- 星海水母 (照使用者的圖): 半透明紫藍色鐘形傘, 發光的網狀脈絡和光點, 中間垂下的口腕, 一圈細長觸手, 旁邊幾隻小水母 ----
+    let veinT = null;
+    function veinTex() {
+      if (veinT) return veinT;
+      const R = prng(6060);
+      veinT = dyn('jellyVein', 512, 512, (x, w) => {
+        x.fillStyle = '#0a0620'; x.fillRect(0, 0, w, w);
+        const gg = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w * .7); gg.addColorStop(0, 'rgba(120,90,255,.5)'); gg.addColorStop(1, 'rgba(40,30,140,.2)'); x.fillStyle = gg; x.fillRect(0, 0, w, w);
+        function vein(px, py, a, len, wd, depth) {
+          x.strokeStyle = `rgba(${170 + R() * 60 | 0},${150 + R() * 80 | 0},255,${.5 + R() * .4})`; x.lineWidth = wd; x.beginPath(); x.moveTo(px, py);
+          for (let i = 0; i < 8; i++) { a += (R() - .5) * .7; px += Math.cos(a) * len / 8; py += Math.sin(a) * len / 8; x.lineTo(px, py); }
+          x.stroke();
+          if (depth > 0) for (let k = 0; k < 2; k++) vein(px, py, a + (R() - .5) * 1.6, len * .6, wd * .6, depth - 1);
+        }
+        for (let i = 0; i < 26; i++) vein(R() * w, R() * w, R() * 6.283, 120 + R() * 120, 2.5, 2);
+        for (let i = 0; i < 160; i++) { const px = R() * w, py = R() * w, r = 1 + R() * 3; const s = x.createRadialGradient(px, py, 0, px, py, r * 4); s.addColorStop(0, 'rgba(255,255,255,1)'); s.addColorStop(.3, 'rgba(220,200,255,.6)'); s.addColorStop(1, 'rgba(160,140,255,0)'); x.fillStyle = s; x.fillRect(px - r * 4, py - r * 4, r * 8, r * 8); }
+      });
+      veinT.wrapU = veinT.wrapV = B.Texture.WRAP_ADDRESSMODE;
+      return veinT;
+    }
+    function jellyMats() {
+      if (mats.has('jBell')) return { bell: mats.get('jBell'), arm: mats.get('jArm'), ten: mats.get('jTen'), rim: mats.get('jRim') };
+      const bell = new B.StandardMaterial('jBell', scene); bell.disableLighting = true; bell.diffuseColor = C3('#6a5ad8'); bell.emissiveTexture = veinTex(); bell.emissiveColor = C3('#9080e0'); bell.alpha = .5; bell.alphaMode = B.Engine.ALPHA_ADD; bell.backFaceCulling = true; bell.backFaceCulling = false; bell.specularColor = C3('#c8c0ff'); bell.specularPower = 80;
+      const arm = new B.StandardMaterial('jArm', scene); arm.disableLighting = true; arm.diffuseColor = C3('#8a7aff'); arm.emissiveTexture = veinTex(); arm.emissiveColor = C3('#8878e0'); arm.alpha = .35; arm.alphaMode = B.Engine.ALPHA_ADD; arm.emissiveColor = C3('#5a4cb0'); arm.backFaceCulling = false;
+      const ten = new B.StandardMaterial('jTen', scene); ten.disableLighting = true; ten.emissiveColor = C3('#7a70e8'); ten.alpha = .5;
+      const rim = new B.StandardMaterial('jRim', scene); rim.disableLighting = true; rim.emissiveColor = C3('#c8b8ff');
+      for (const m of [bell, arm, ten, rim]) mats.set(m.name, m);
+      return { bell, arm, ten, rim };
+    }
+    function jellyfish(scale, nTent, nArm) {
+      const r = new B.TransformNode('jelly', scene), M = jellyMats(), R = prng(9090 + nTent);
+      const bell = MB.CreateSphere('bell', { diameter: 2, segments: 32, slice: .52, sideOrientation: B.Mesh.DOUBLESIDE }, scene); bell.material = M.bell; bell.parent = r; bell.scaling.set(1, .5, 1);
+      const inner = MB.CreateSphere('bellIn', { diameter: 1.7, segments: 24, slice: .52 }, scene); inner.material = M.arm; inner.parent = r; inner.scaling.set(1, .42, 1); inner.position.y = -.05;
+      const rim = MB.CreateTorus('rim', { diameter: 2, thickness: .04, tessellation: 64 }, scene); rim.material = M.rim; rim.parent = r; rim.position.y = .02;
+      const sway = [];
+      // oral arms: frilly ribbons hanging from the middle
+      for (let i = 0; i < nArm; i++) {
+        const a = i / nArm * 6.283, n = new B.TransformNode('armN', scene); n.parent = r; n.position = V(Math.cos(a) * .15, -.1, Math.sin(a) * .15);
+        const A = [], Bq = [];
+        for (let k = 0; k <= 20; k++) { const u = k / 20, y = -u * 2.4, wv = Math.sin(u * 9 + i) * .14 * u, wd = .22 * (1 - u * .6); A.push(V(Math.cos(a) * (u * .25 + wv) - Math.sin(a) * wd, y, Math.sin(a) * (u * .25 + wv) + Math.cos(a) * wd)); Bq.push(V(Math.cos(a) * (u * .25 + wv) + Math.sin(a) * wd, y, Math.sin(a) * (u * .25 + wv) - Math.cos(a) * wd)); }
+        const rb = MB.CreateRibbon('arm', { pathArray: [A, Bq], sideOrientation: B.Mesh.DOUBLESIDE }, scene); rb.material = M.arm; rb.parent = n;
+        sway.push({ n, ph: R() * 6, amp: .12 });
+      }
+      // long thin tentacles from the rim
+      for (let i = 0; i < nTent; i++) {
+        const a = i / nTent * 6.283 + R() * .2, n = new B.TransformNode('tenN', scene); n.parent = r; n.position = V(Math.cos(a) * .95, 0, Math.sin(a) * .95);
+        const len = 2.2 + R() * 1.6, path = [];
+        for (let k = 0; k <= 12; k++) { const u = k / 12; path.push(V(Math.cos(a) * u * .3 + Math.sin(u * 7 + i) * .06, -u * len, Math.sin(a) * u * .3 + Math.cos(u * 6 + i) * .06)); }
+        const tb = MB.CreateTube('ten', { path, radiusFunction: (k) => .02 * (1 - k / 13) + .004, tessellation: 4, cap: B.Mesh.NO_CAP }, scene); tb.material = M.ten; tb.parent = n;
+        sway.push({ n, ph: R() * 6, amp: .18 });
+      }
+      r.scaling.setAll(scale);
+      r.getChildMeshes().forEach(m => { m.isPickable = false; if (m.material === M.bell || m.material === M.arm) glow.addExcludedMesh(m); });
+      r.metadata = {
+        tick(t, heal) {
+          const p = Math.sin(t * 1.6);
+          bell.scaling.set(1 - p * .04, .5 * (1 + p * .1), 1 - p * .04); inner.scaling.set(1 - p * .05, .42 * (1 + p * .12), 1 - p * .05);
+          rim.scaling.set(1 - p * .04, 1, 1 - p * .04);
+          for (const s of sway) { s.n.rotation.x = Math.sin(t * 1.1 + s.ph) * s.amp; s.n.rotation.z = Math.cos(t * .9 + s.ph) * s.amp; }
+          const k = heal ? 1.5 + .25 * Math.sin(t * 6) : 1; M.bell.emissiveColor.set(.32 * k, .26 * k, .7 * k);
+        },
+      };
+      return r;
+    }
+    function jellyGroup() {
+      const g = new B.TransformNode('jellyGroup', scene), big = jellyfish(1, 30, 6); big.parent = g;
+      const kids = [];
+      for (let i = 0; i < 4; i++) { const k = jellyfish(.16 + i * .03, 10, 4); k.parent = g; kids.push({ k, a: i * 1.6, d: 2.2 + i * .5, y: -1 - i * .4 }); }
+      g.metadata = { tick(t, heal) { big.metadata.tick(t, heal); for (const c of kids) { c.k.position.set(Math.cos(t * .15 + c.a) * c.d, c.y + Math.sin(t * .7 + c.a) * .2, Math.sin(t * .15 + c.a) * c.d); c.k.metadata.tick(t + c.a, heal); } } };
+      return g;
+    }
+    return { mat, dyn, glowMat, bgTexture, template, shipTemplate, spawn, spawnRock, rockTemplate, pirateShip, freighter, station, pirateBase, planetMesh, starMesh, gateMesh, jellyGroup };
   }
   R3 = (() => {
     const B = window.BABYLON, cv3 = $('cv3');
@@ -2533,7 +2605,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const sun = new B.DirectionalLight('sun', V(0.45, -1, 0.35), scene); sun.intensity = 1.6; sun.diffuse = C3('#fff1dd');
     const glow = new B.GlowLayer('glow3', scene, { mainTextureSamples: 1, blurKernelSize: 32, mainTextureRatio: 0.4 }); glow.intensity = 0.75;
     const MB = B.MeshBuilder;
-    const { mat, dyn, glowMat, bgTexture, template, shipTemplate, spawn, spawnRock, rockTemplate, pirateShip, freighter, station, pirateBase, planetMesh, starMesh, gateMesh } = makeKit(scene, glow);
+    const { mat, dyn, glowMat, bgTexture, template, shipTemplate, spawn, spawnRock, rockTemplate, pirateShip, freighter, station, pirateBase, planetMesh, starMesh, gateMesh, jellyGroup } = makeKit(scene, glow);
     const bg = MB.CreatePlane('bg', { size: 1 }, scene);
     const bgM = new B.StandardMaterial('bgM', scene); bgM.disableLighting = true; bgM.backFaceCulling = false; bg.material = bgM;
     bg.parent = cam; bg.position.z = 30000; bg.isPickable = false; glow.addExcludedMesh(bg);
@@ -2583,6 +2655,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       for (const n of sysNodes) if (n.metadata && n.metadata.disc) n.metadata.disc.rotation.y = t * 1.5;
       // rocks
       pool('rocks', W.rocks, (r, i) => spawnRock(r, i), (n, r) => { const s = r.r; n.position.set(r.x, 0, -r.y); n.scaling.set(s, s, s); n.rotation.y = r.rot; });
+      // 星海水母
+      pool('jelly', W.jelly ? [W.jelly] : [], () => jellyGroup(), (n, j) => { n.scaling.setAll(110); n.position.set(j.x, 110, -j.y); n.metadata.tick(t, j.heal); });
       // pirates (fortresses stay 2D)
       pool('pir', W.pirates, p => p.fort ? null : spawn(template('x' + p.t, () => pirateShip(p.t))), (n, p) => {
         n.scaling.setAll(p.size); at(n, p.x, p.y, p.a + (p.spin > 0 ? Math.sin(p.spin * 14) * p.spin * .7 : 0)); n.rotation.x = p.spin > 0 ? Math.sin(p.spin * 9) * .5 : 0; setThrust(n, .6);
@@ -2670,6 +2744,45 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
   if (R3V) $('view3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en);
   else $('view3d').hidden = true;
+  // ---------- 星海水母 (3D 版限定, 2026-12-02 使用者要求, 取代太空美人魚) ----------
+  // 每個星系固定有一隻, 在出生點附近慢慢漂. 發現玩家的船受傷 (900 以內) 就漂過來, 260 以內慢慢修好船體並提高士氣 (最多 +20, 可以超過上限),
+  // 修好後休息 150 秒. 也會修附近受傷的友軍 NPC.
+  function jellyFor(i) {
+    const R = prng((S.seed || 1) * 31 + i * 7919 + 17);
+    let x = 0, y = 0;
+    for (let k = 0; k < 30; k++) {
+      const a = R() * 6.283, d = 1600 + R() * 2600; x = Math.cos(a) * d; y = Math.sin(a) * d;
+      const okSun = !W.stars || W.stars.every(o => Math.hypot(x - o.x, y - o.y) > o.r + 900);
+      const okGate = W.gates.every(gt => Math.hypot(x - gt.x, y - gt.y) > 600);
+      if (okSun && okGate) break;
+    }
+    return { x0: x, y0: y, x, y, ph: R() * 50, cd: 0, boost: 0, heal: false, seen: false };
+  }
+  function updateJelly(dt) {
+    const j = W.jelly; if (!j || !pl) return;
+    j.ph += dt; j.cd = Math.max(0, j.cd - dt);
+    const s = st(), d = Math.hypot(pl.x - j.x, pl.y - j.y);
+    const hurt = !pl.dead && pl.hull < s.hull * .98;
+    let tx = j.x0 + Math.cos(j.ph * .07) * 260, ty = j.y0 + Math.sin(j.ph * .05) * 200;
+    if (hurt && j.cd <= 0 && d < 900) { tx = pl.x; ty = pl.y - 40; if (!j.seen) { j.seen = true; toast('🪼 星海水母發現你的船受傷了，正朝你漂過來'); } }
+    const dx = tx - j.x, dy = ty - j.y, dd = Math.hypot(dx, dy);
+    if (dd > 4) { const v = Math.min(dd, (j.seen ? 110 : 35) * dt); j.x += dx / dd * v; j.y += dy / dd * v; }
+    j.heal = false;
+    if (hurt && j.cd <= 0 && d < 260) {
+      j.heal = true;
+      pl.hull = Math.min(s.hull, pl.hull + s.hull * .12 * dt);
+      const add = Math.min(20 - j.boost, 8 * dt); if (add > 0) { j.boost += add; S.morale = Math.min(100, S.morale + add); }
+      if (Math.random() < dt * 6) W.floaters.push({ x: pl.x + rnd(-30, 30), y: pl.y - 50, t: 1, text: pick(['✚', '✦', '♥']), col: '#c8b8ff' });
+      if (pl.hull >= s.hull * .98) {
+        j.cd = 150; j.seen = false; snd('mermaid');
+        showMsg('🪼 星海水母', `巨大的水母用發光的觸手輕輕包住你的船，船殼上的裂痕一道道合起來了。船員們看著窗外一閃一閃的光，心情變得很平靜。<br><b>船體修好了</b>，士氣 +${Math.round(j.boost)}（可以超過上限，之後會慢慢回到上限）。`);
+        j.boost = 0;
+      }
+    } else if (!hurt) j.seen = false;
+    // 也會幫附近受傷的友軍
+    for (const n of W.npcs) if (n.hp < n.hp0 && Math.hypot(n.x - j.x, n.y - j.y) < 260) n.hp = Math.min(n.hp0, n.hp + n.hp0 * .1 * dt);
+  }
+
   function render() {
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (R3) g.clearRect(0, 0, VW, VH); else { g.fillStyle = '#02050b'; g.fillRect(0, 0, VW, VH); }
@@ -2737,6 +2850,10 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 寶箱
     if (W.chest) { const c0 = W.chest, tt = performance.now() / 1000; const gg = g.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, 70); gg.addColorStop(0, 'rgba(255,220,100,.6)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gg; g.beginPath(); g.arc(c0.x, c0.y, 70, 0, 7); g.fill(); g.save(); g.translate(c0.x, c0.y); g.rotate(Math.sin(tt) * .2); g.font = '44px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText('🧰', 0, 0); g.restore(); }
     if (W.alien && vis(W.alien.x, W.alien.y, 200)) drawAlien(W.alien, performance.now() / 1000);
+    if (W.jelly) { const j = W.jelly, tt = performance.now() / 1000;
+      if (!R3) { g.save(); g.globalCompositeOperation = 'lighter'; const jg = g.createRadialGradient(j.x, j.y, 0, j.x, j.y, 120); jg.addColorStop(0, 'rgba(190,160,255,.6)'); jg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = jg; g.beginPath(); g.arc(j.x, j.y, 120, 0, 7); g.fill(); g.strokeStyle = 'rgba(170,150,255,.5)'; g.lineWidth = 3; for (let k = 0; k < 12; k++) { g.beginPath(); g.moveTo(j.x + (k - 6) * 14, j.y + 20); for (let q = 1; q <= 8; q++) g.lineTo(j.x + (k - 6) * 14 + Math.sin(tt * 2 + k + q) * 8, j.y + 20 + q * 22); g.stroke(); } g.restore(); }
+      if (j.heal) { g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(200,180,255,${.25 + .2 * Math.sin(tt * 6 + k)})`; g.lineWidth = 10 - k * 3; g.beginPath(); g.moveTo(j.x, j.y + 40); g.quadraticCurveTo((j.x + pl.x) / 2 + Math.sin(tt * 3 + k) * 30, (j.y + pl.y) / 2, pl.x, pl.y); g.stroke(); } const hg = g.createRadialGradient(pl.x, pl.y, 0, pl.x, pl.y, 70); hg.addColorStop(0, 'rgba(200,180,255,.45)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hg; g.beginPath(); g.arc(pl.x, pl.y, 70, 0, 7); g.fill(); g.restore(); }
+    }
     // 太空美人魚
     if (W.mermaid) { const mm = W.mermaid; const gg = g.createRadialGradient(mm.x, mm.y, 0, mm.x, mm.y, 90); gg.addColorStop(0, 'rgba(255,160,230,.45)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gg; g.beginPath(); g.arc(mm.x, mm.y, 90, 0, 7); g.fill(); g.save(); g.translate(mm.x, mm.y); g.rotate(Math.sin(mm.ph * 2) * .25); g.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText('🧜‍♀️', 0, 0); g.restore(); }
     // 戰利品
@@ -2871,6 +2988,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (W.event) targets.push({ x: W.event.x, y: W.event.y, col: '#ff6a6a', label: 'SOS' });
     if (W.chest) targets.push({ x: W.chest.x, y: W.chest.y, col: '#ffd860', label: '寶' });
     else if (S.treasure && S.treasure.sys !== W.i) { const gt = W.gates.find(x => x.to === nextHop(W.i, S.treasure.sys)); if (gt) targets.push({ x: gt.x, y: gt.y, col: '#ffd860', label: '寶' }); }
+    if (W.jelly && !pl.dead && pl.hull < st().hull * .7 && W.jelly.cd <= 0) targets.push({ x: W.jelly.x, y: W.jelly.y, col: '#b8a0ff', label: '🪼' });
     if (W.mermaid) targets.push({ x: W.mermaid.x, y: W.mermaid.y, col: '#ff9ae0', label: '♪' });
     if (W.alien) targets.push({ x: W.alien.x, y: W.alien.y, col: '#e8a0ff', label: '?' });
     // 新任務的方向: 別的星系指往下一個跳躍門, 觀測任務在本星系指向恆星
@@ -2918,6 +3036,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 海盜: 只有在雷達範圍內才看得到 (旗艦在巢穴, 位置大家都知道)
     if (W.planet) { const [x, y] = P(W.planet.x, W.planet.y); mg.fillStyle = '#ffe08a'; mg.beginPath(); mg.arc(x, y, 5, 0, 7); mg.fill(); }
     if (W.event) { const [x, y] = P(W.event.x, W.event.y); mg.strokeStyle = '#ff5050'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, 6 + Math.sin(performance.now() / 150) * 2, 0, 7); mg.stroke(); }
+    if (W.jelly) { const [x, y] = P(W.jelly.x, W.jelly.y); mg.fillStyle = W.jelly.cd > 0 ? '#6a5a9a' : '#c8a8ff'; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); }
     if (W.chest) { const [x, y] = P(W.chest.x, W.chest.y); mg.fillStyle = '#ffd860'; mg.fillRect(x - 4, y - 4, 8, 8); }
     if (W.alien) { const [x, y] = P(W.alien.x, W.alien.y); mg.fillStyle = '#e8a0ff'; mg.font = '900 16px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('?', x, y); }
     for (const p of W.pirates) { if (!p.boss && !p.elite && !p.fort && Math.hypot(p.x - pl.x, p.y - pl.y) > RADAR[S.cls]) continue; const [x, y] = P(p.x, p.y); mg.fillStyle = '#ff5a5a'; mg.beginPath(); mg.arc(x, y, p.fort ? 8 : p.boss ? 7 : 3.5, 0, 7); mg.fill(); }

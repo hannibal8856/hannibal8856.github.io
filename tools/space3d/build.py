@@ -98,6 +98,24 @@ rep("    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k 
     "    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k = +c.dataset.ship, x = c.getContext('2d'); x.translate(96, 60); const sz = 20 + k * 7; drawShip(x, k, sz, null, { thrust: .5, race: S.race }); if (R3V) { c.style.cursor = 'zoom-in'; c.title = '點一下用 3D 看'; c.onclick = () => R3V.open(S.race, k, shipName(k), SHIPS[k].en + '・船廠展示'); } });")
 rep('  function render() {\n', "  if (R3V) $('view3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en);\n  else $('view3d').hidden = true;\n  function render() {\n")
 
+# ---- 星海水母 (3D 版限定, 取代太空美人魚) ----
+jelly = open(os.path.join(HERE, 'jelly_rules.js'), encoding='utf-8').read()
+rep('  function render() {\n', jelly + '\n  function render() {\n')
+a = s.index('    W = { i, rocks, npcs: [], npcT: 0,')
+b = s.index('\n', a)
+s = s[:a] + s[a:b] + ' W.jelly = jellyFor(i);' + s[b:]
+rep('    // 寶藏\n', '    updateJelly(dt);\n    // 寶藏\n')
+rep("    if (sy.danger <= 2 && (S.time - (S.lastMermaid || -999)) > 300 && !W.mermaid) {", "    if (false) {   // 3D 版: 美人魚換成星海水母 (見 updateJelly)")
+rep("    if (W.mermaid) targets.push(", "    if (W.jelly && !pl.dead && pl.hull < st().hull * .7 && W.jelly.cd <= 0) targets.push({ x: W.jelly.x, y: W.jelly.y, col: '#b8a0ff', label: '🪼' });\n    if (W.mermaid) targets.push(")
+rep("    if (W.chest) { const [x, y] = P(W.chest.x, W.chest.y); mg.fillStyle = '#ffd860';",
+    "    if (W.jelly) { const [x, y] = P(W.jelly.x, W.jelly.y); mg.fillStyle = W.jelly.cd > 0 ? '#6a5a9a' : '#c8a8ff'; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); }\n    if (W.chest) { const [x, y] = P(W.chest.x, W.chest.y); mg.fillStyle = '#ffd860';")
+# healing light between the jellyfish and the ship (2D layer), and a simple 2D jellyfish when 3D is off
+rep("    // 太空美人魚\n",
+    "    if (W.jelly) { const j = W.jelly, tt = performance.now() / 1000;\n"
+    "      if (!R3) { g.save(); g.globalCompositeOperation = 'lighter'; const jg = g.createRadialGradient(j.x, j.y, 0, j.x, j.y, 120); jg.addColorStop(0, 'rgba(190,160,255,.6)'); jg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = jg; g.beginPath(); g.arc(j.x, j.y, 120, 0, 7); g.fill(); g.strokeStyle = 'rgba(170,150,255,.5)'; g.lineWidth = 3; for (let k = 0; k < 12; k++) { g.beginPath(); g.moveTo(j.x + (k - 6) * 14, j.y + 20); for (let q = 1; q <= 8; q++) g.lineTo(j.x + (k - 6) * 14 + Math.sin(tt * 2 + k + q) * 8, j.y + 20 + q * 22); g.stroke(); } g.restore(); }\n"
+    "      if (j.heal) { g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(200,180,255,${.25 + .2 * Math.sin(tt * 6 + k)})`; g.lineWidth = 10 - k * 3; g.beginPath(); g.moveTo(j.x, j.y + 40); g.quadraticCurveTo((j.x + pl.x) / 2 + Math.sin(tt * 3 + k) * 30, (j.y + pl.y) / 2, pl.x, pl.y); g.stroke(); } const hg = g.createRadialGradient(pl.x, pl.y, 0, pl.x, pl.y, 70); hg.addColorStop(0, 'rgba(200,180,255,.45)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hg; g.beginPath(); g.arc(pl.x, pl.y, 70, 0, 7); g.fill(); g.restore(); }\n"
+    "    }\n    // 太空美人魚\n")
+
 # off-screen arrows use screen distance, which is squashed vertically
 rep('const dx = (t.x - cx) * zoom, dy = (t.y - cy) * zoom;', 'const dx = (t.x - cx) * zoom, dy = (t.y - cy) * zoom * SQ3;')
 
