@@ -796,8 +796,6 @@
     const B = window.BABYLON;
     if (!B || !R3) return null;
     let box = null, engine = null, scene = null, cam = null, shipNode = null, kit = null;
-    // 透視船艙 (2026-12-02 使用者要求把「3D 看我的船」和船艙平面圖結合): 船身變半透明, 平面圖 (space.html 的 makeLayout / drawLayout) 貼成船裡的一層甲板
-    let deck = null, deckTex = null, deckCv = null, VL = null, cabin = false, own = false;
     function build() {
       box = document.createElement('div'); box.id = 'v3d';
       box.style.cssText = 'position:fixed;inset:0;z-index:200;background:#02050b;display:none';
@@ -832,50 +830,236 @@
       const sky = B.MeshBuilder.CreateSphere('sky', { diameter: 400, segments: 16, sideOrientation: B.Mesh.BACKSIDE }, scene);
       const sm = new B.StandardMaterial('skyM', scene); sm.disableLighting = true; sm.backFaceCulling = false; sm.emissiveTexture = kit.bgTexture(0); sky.material = sm; sky.infiniteDistance = true; glow.addExcludedMesh(sky);
       const pl3 = kit.planetMesh(4, 60); pl3.position = new B.Vector3(40, -80, 60);
-      // 甲板: 平面圖畫在 2 倍大小的畫布上, 每格更新貼圖; 永遠畫在船身上面 (renderingGroupId 1)
-      deckCv = document.createElement('canvas'); deckCv.width = 1800; deckCv.height = 840;
-      deckTex = new B.DynamicTexture('deckT', deckCv, scene, true); deckTex.hasAlpha = true;
-      const dm = new B.StandardMaterial('deckM', scene); dm.disableLighting = true; dm.emissiveTexture = deckTex; dm.opacityTexture = deckTex; dm.backFaceCulling = false;
-      deck = B.MeshBuilder.CreateGround('deck', { width: 1, height: 1 }, scene); deck.material = dm; deck.renderingGroupId = 1; deck.setEnabled(false); glow.addExcludedMesh(deck);
+      glowL = glow;
+      // 透視船艙的名牌層 (畫布上面, 名牌可以點)
+      lbl = document.createElement('div'); lbl.hidden = true; lbl.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden';
+      const css = document.createElement('style'); css.textContent = '.v3dTag{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:auto;cursor:pointer;font-size:12px;font-weight:800;color:#f2f6ff;background:#0b1424e0;border:1.5px solid #d8e4f4;border-radius:8px;padding:3px 8px}.v3dTag.sel{border-color:#ffc94a;color:#ffd36a}';
+      box.appendChild(css); box.insertBefore(lbl, box.children[1]);
       scene.onPointerObservable.add(pi => {
         if (!cabin || pi.type !== B.PointerEventTypes.POINTERTAP) return;
-        const h = scene.pick(scene.pointerX, scene.pointerY, m => m === deck), uv = h && h.hit && h.getTextureCoordinates();
-        if (!uv) return;
-        const x = uv.x * VL.W2, y = (1 - uv.y) * VL.H2;
-        VL.sel = VL.rooms.findIndex(r => x >= r.x && x <= r.x + r.wpx && y >= r.y && y <= r.y + r.h);
-        showInfo();
+        const h = scene.pick(scene.pointerX, scene.pointerY, m => !!(m.metadata && m.metadata.room != null));
+        if (h && h.hit) { selRoom = h.pickedMesh.metadata.room; showInfo(); }
       });
       engine.runRenderLoop(() => {
         if (box.style.display === 'none') return;
-        if (cabin && VL) { drawLayout(deckCv.getContext('2d'), VL, performance.now(), true); deckTex.update(); }
+        if (cabin && inner) tickInterior();
         scene.render();
       });
       addEventListener('resize', () => engine && engine.resize());
     }
+    // 透視船艙 (2026-12-02): 一開始是把平面圖貼成船裡的甲板; 同一天使用者給了樹人船的剖面概念圖, 改成照圖做:
+    // 船身變半透明並加高, 裡面照 space.html 的 cutLayout() 一層一層放 3D 小房間 (跟裝備連動), 中間是豎井
+    // (人類是玻璃電梯, 樹人是發光的樹幹, 頂上長出樹冠, 虎鯨是氣泡水道), 船員在樓層間走動; 每間房拉一條線到外面的名牌, 點房間看說明.
+    let inner = null, CL = null, cabin = false, own = false, glowL = null, lbl = null, ticks = [], walkers = [], anchors = [], selRoom = -1, lastT = 0, GEO = null;
+    const hexMul = (hex, f) => '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, '0')).join('');
+    function buildInterior() {
+      if (inner) inner.dispose();
+      ticks = []; walkers = []; anchors = [];
+      const MB = B.MeshBuilder, V = (x, y, z) => new B.Vector3(x, y, z), race = S.race, M = kit.mat, G = kit.glowMat, plant = race === 'plant', orca = race === 'orca';
+      CL = cutLayout();
+      shipNode.scaling.setAll(1); shipNode.computeWorldMatrix(true);
+      const bb = shipNode.getHierarchyBoundingVectors(true), len = bb.max.x - bb.min.x, Lb = len * .74, cx = (bb.max.x + bb.min.x) / 2 - len * .03;
+      const nL = CL.nL, hL = Lb * .13, H = nL * hL, D = Lb * .17, th = hL * .05;
+      // 船身加高加寬到裝得下艙室 (概念圖的船也是胖胖的)
+      const ys = Math.max(1, H * 1.32 / (bb.max.y - bb.min.y)), zs = Math.max(1, D * 1.5 / (bb.max.z - bb.min.z));
+      shipNode.scaling.set(1, ys, zs);
+      const cy = (bb.max.y + bb.min.y) / 2 * ys, y0 = cy - H / 2, X = f => cx + (f - .5) * Lb;
+      GEO = { cx, cy, y0, H, Lb, hL, D, top: bb.max.y * ys, bot: bb.min.y * ys };
+      inner = new B.TransformNode('inner', scene);
+      const part = (mesh, mat, x, y, z) => { mesh.material = mat; mesh.parent = inner; mesh.position.set(x, y, z); mesh.renderingGroupId = 1; mesh.isPickable = false; return mesh; };
+      const box = (w, h, d, mat, x, y, z) => part(MB.CreateBox('b', { width: w, height: h, depth: d }, scene), mat, x, y, z);
+      const cyl = (h, d, mat, x, y, z, tess = 16) => part(MB.CreateCylinder('c', { height: h, diameter: d, tessellation: tess }, scene), mat, x, y, z);
+      const sph = (d, mat, x, y, z) => part(MB.CreateSphere('s', { diameter: d, segments: 12 }, scene), mat, x, y, z);
+      const floorM = M('cFloor' + race, race === 'human' ? '#5a6472' : plant ? '#8a6a3a' : '#b8c4d0', { em: race === 'human' ? '#14181e' : plant ? '#1e1408' : '#1e242c' });
+      const frameM = race === 'human' ? M('cFrameH', '#8a96a6', { em: '#14181e' }) : plant ? M('cFrameP', '#c89a3a', { em: '#2e1e06', spec: '#fff0b0' }) : M('cFrameO', '#2a3a4e', { em: '#0a1420' });
+      const wallM = cat => { const col = { f: '#3a4656', w: '#6a2e2a', s: '#23405e', l: '#5a2a5e', e: '#1a2230' }[cat]; return M('cWall' + race + cat, col, { em: hexMul(col, .5) }); };
+      const crateM = M('cCrate', '#a8784a', { em: '#2a1a0a' }), crate2 = M('cCrate2', '#6a7a8a', { em: '#1a1e24' }), dark = M('cDark', '#3a4250', { em: '#0e1218' }), white = M('cWhite', '#e8e8e8', { em: '#4a4a4a' });
+      const water = M('cWater', '#3fb8ff', { em: '#1a5aa8', alpha: .85 }), glass = M('cGlass', '#9fd8ff', { em: '#203850', alpha: .25, back: true });
+      const cyan = G('cCyan', '#5ae6ff'), purple = G('cPurple', '#c890ff'), green = G('cGreen', '#7aff9a'), red = G('cRed', '#ff4a3a'), amber = G('cAmber', '#ffc860'), blueG = G('cBlueG', '#7fc8ff');
+      // ---- 豎井 ----
+      const sx = (X(CL.shaft[0]) + X(CL.shaft[1])) / 2, sw = X(CL.shaft[1]) - X(CL.shaft[0]);
+      if (plant) {
+        cyl(H + hL * .9, sw * .8, M('cTrunk', '#9a7430', { em: '#3a2808' }), sx, y0 + (H + hL * .9) / 2, 0, 12);
+        const core = cyl(H + hL * .7, sw * .18, purple, sx, y0 + (H + hL * .7) / 2, -sw * .3, 8);
+        ticks.push(t => core.scaling.x = core.scaling.z = 1 + .3 * Math.sin(t * 3));
+        // 樹冠: 在船殼頂上長出來
+        const leafM = M('cLeaf', '#5aa82a', { em: '#1e4008' }), leaf2 = M('cLeaf2', '#8ac84a', { em: '#2e5a12' }), ct = GEO.top + hL * .5;
+        cyl(ct - (y0 + H), sw * .5, M('cTrunk', '#9a7430'), sx, (ct + y0 + H) / 2, 0, 10);
+        [[0, .9, 0, 1.5], [-.9, .55, .2, 1.1], [.9, .6, -.1, 1.15], [-.4, 1.35, -.2, 1], [.5, 1.3, .3, 1], [-1.5, .25, 0, .75], [1.5, .3, .1, .8], [0, .5, .7, 1], [0, .55, -.7, 1]].forEach(([dx, dy, dz, r], i) => {
+          const m = sph(hL * 1.25 * r, i % 2 ? leaf2 : leafM, sx + dx * hL, ct + dy * hL, dz * hL); ticks.push(t => m.position.y = ct + dy * hL + Math.sin(t * 1.2 + i) * hL * .03);
+        });
+      } else {
+        box(sw * .8, H, D * .6, glass, sx, y0 + H / 2, 0);
+        if (orca) { for (let k = 0; k < 8; k++) { const b = sph(hL * (.06 + (k % 3) * .03), glass, sx, 0, 0); ticks.push(t => { const f = (t * .25 + k / 8) % 1; b.position.set(sx + Math.sin(t * 2 + k) * sw * .2, y0 + f * H, (k % 3 - 1) * D * .1); }); } }
+        else { const car = box(sw * .7, hL * .55, D * .5, dark, sx, 0, 0); box(sw * .6, hL * .08, D * .45, blueG, sx, 0, 0).parent = car; car.getChildMeshes()[0].position.set(0, hL * .1, -D * .01); ticks.push(t => car.position.y = y0 + hL * .3 + (H - hL * .6) * (.5 + .5 * Math.sin(t * .6))); }
+      }
+      // 樹人: 金色樹枝骨架 (在艙室後面, 從船殼裡透出來)
+      if (plant) {
+        for (let k = 0; k < 6; k++) {
+          const xa = X(-.1 + k * .24), pts = [V(xa - hL, GEO.bot * .9, D * .62), V(xa + hL * .3, cy - H * .2, D * .62), V(xa - hL * .3, cy + H * .2, D * .62), V(xa + hL, GEO.top * .9, D * .62)];
+          const tube = MB.CreateTube('rib', { path: B.Curve3.CreateCatmullRomSpline(pts, 8).getPoints(), radius: hL * .05, tessellation: 6 }, scene); part(tube, frameM, 0, 0, 0);
+        }
+      }
+      // ---- 艙室 ----
+      CL.rooms.forEach((r, idx) => {
+        const x0 = X(r.x0), x1 = X(r.x1), w = x1 - x0 - th * 2, h = r.lv < 0 ? H : hL, yb = r.lv < 0 ? y0 : y0 + r.lv * hL, xc = (x0 + x1) / 2;
+        const fl = box(w, th, D, floorM, xc, yb + th / 2, 0), bk = box(w, h - th, th, wallM(r.cat), xc, yb + h / 2, D / 2);
+        for (const m of [fl, bk]) { m.isPickable = true; m.metadata = { room: idx }; }
+        box(th, h, D, frameM, x0 + th / 2, yb + h / 2, 0); box(th, h, D, frameM, x1 - th / 2, yb + h / 2, 0);
+        if (r.lv === nL - 1 || r.lv < 0) box(w + th * 2, th, D, frameM, xc, yb + h - th / 2, 0);
+        anchors.push({ r, idx, p: V(xc, yb + h * .55, -D * .2) });
+        roomProps(r, xc, yb + th, w, h - th * 2, D, { box, cyl, sph, part, MB, V, M, G, cyan, purple, green, red, amber, blueG, white, dark, water, glass, crateM, crate2, plant, nL, ticks });
+      });
+      // ---- 船員: 沿樓層走, 換樓層走到豎井 ----
+      const bodyM = race === 'human' ? M('cSuit', '#ff9a3a', { em: '#5a2a08' }) : plant ? M('cTreeman', '#6ab83a', { em: '#2a4a12' }) : M('cOrca', '#14181f', { em: '#05070a' });
+      const headM = race === 'human' ? M('cHelm', '#e8eef4', { em: '#404850' }) : plant ? M('cLeafHat', '#b8e86a', { em: '#4a6a1a' }) : white;
+      const floorY = l => y0 + l * hL + th;
+      for (let i = 0; i < Math.min(CREW[S.cls], 14); i++) {
+        const n = new B.TransformNode('crew', scene); n.parent = inner;
+        if (orca) { const b = sph(hL * .3, bodyM, 0, 0, 0); b.scaling.set(1.6, .8, .8); b.parent = n; const belly = sph(hL * .26, headM, 0, -hL * .05, 0); belly.scaling.set(1.4, .5, .7); belly.parent = n; }
+        else { const b = part(MB.CreateCapsule('cb', { radius: hL * .07, height: hL * .34, tessellation: 8 }, scene), bodyM, 0, hL * .17, 0); b.parent = n; const hd = sph(hL * .14, headM, 0, hL * .4, 0); hd.parent = n; }
+        const r0 = CL.rooms[i % CL.rooms.length], l = Math.max(0, r0.lv);
+        walkers.push({ n, lv: l, x: X((r0.x0 + r0.x1) / 2) + (Math.random() - .5) * hL * .4, y: floorY(l), z: -D * (.05 + Math.random() * .25), path: [], wait: Math.random() * 3, ph: Math.random() * 6 });
+      }
+      GEO.floorY = floorY; GEO.sx = sx; GEO.X = X;
+      // 只有發光材質 (螢幕, 水晶, 引擎光) 進泛光層, 其他房間結構不要糊成一片
+      for (const m of inner.getChildMeshes()) if (!(m.material && m.material.disableLighting)) glowL.addExcludedMesh(m);
+    }
+    // 每種艙室的 3D 小道具 (xc: 中心, yb: 地板上緣, w / h / D: 房間大小)
+    function roomProps(r, xc, yb, w, h, D, K) {
+      const { box, cyl, sph, MB, M, cyan, purple, green, red, amber, blueG, white, dark, water, glass, crateM, crate2, plant, nL, ticks } = K, k = r.k, x0 = xc - w / 2, zb = D * .3;
+      const along = m => { m.rotation.z = Math.PI / 2; return m; };
+      if (k === 'bridge') {
+        for (let j = 0; j < 3; j++) { const s = box(w * .24, h * .32, h * .02, cyan, x0 + w * (.2 + j * .3), yb + h * .62, D * .45); ticks.push(t => s.scaling.y = .95 + .05 * Math.sin(t * 2 + j)); }
+        box(w * .6, h * .22, D * .25, dark, xc, yb + h * .11, zb * .6); cyl(h * .25, h * .2, M('cChair', '#c8a050', { em: '#3a2a10' }), xc, yb + h * .2, -D * .05);
+        const ring = MB.CreateTorus('rg', { diameter: w * .5, thickness: h * .03, tessellation: 24 }, scene); K.part(ring, amber, xc, yb + h * .02, -D * .05);
+      } else if (k === 'quarters') {
+        const n = Math.max(1, Math.round(w / (h * .9)));
+        for (let j = 0; j < n; j++) for (let lv = 0; lv < 2; lv++) { const bx = x0 + w * (j + .5) / n; box(w / n * .8, h * .08, D * .45, M('cBed', '#8a6a4a', { em: '#2a1a0a' }), bx, yb + h * (.12 + lv * .38), zb * .5); box(w / n * .75, h * .05, D * .4, white, bx, yb + h * (.18 + lv * .38), zb * .5); }
+        sph(h * .1, amber, x0 + w * .9, yb + h * .8, D * .4);
+      } else if (k === 'hold' || k === 'cargo') {
+        const full = k === 'hold' ? cargoUsed() / Math.max(1, st().cargo) : .6, s = h * .28, cols = Math.max(2, Math.floor(w / (s * 1.1))), n = Math.ceil(full * cols * 2);
+        for (let j = 0; j < n; j++) box(s, s, s, j % 3 ? crateM : crate2, x0 + s * .6 + (j % cols) * s * 1.1, yb + s / 2 + Math.floor(j / cols) * s, zb * ((j % 2) ? .2 : .8));
+      } else if (k === 'engine') {
+        for (let j = 0; j < nL; j++) { const ey = yb + h * (j + .5) / nL, c = along(cyl(w * .8, h / nL * .55, M('cEng', '#a8b0bc', { em: '#2a3038' }), xc, ey, 0)); const d = along(cyl(w * .05, h / nL * .45, plant ? purple : blueG, x0 + w * .05, ey, 0)); ticks.push(t => d.scaling.x = d.scaling.z = .85 + .15 * Math.sin(t * 8 + j)); }
+      } else if (k === 'pool' || k === 'spa') {
+        const wt = box(w * .85, h * .4, D * .7, water, xc, yb + h * .2, 0); ticks.push(t => wt.scaling.y = 1 + .04 * Math.sin(t * 3));
+        if (k === 'spa') for (let j = 0; j < 5; j++) { const b = sph(h * .06, white, 0, 0, 0); ticks.push(t => { const f = (t * .4 + j / 5) % 1; b.position.set(x0 + w * (.15 + j * .17), yb + h * (.1 + f * .5), (j % 2 - .5) * D * .3); }); }
+      } else if (k === 'holo' || k === 'holo2') {
+        const g = box(w * .85, h * .8, D * .7, k === 'holo2' ? purple : cyan, xc, yb + h * .4, 0); g.material = M('cHoloW' + k, '#000000', { em: k === 'holo2' ? '#c890ff' : '#5affd8', flat: true }); g.material.wireframe = true;
+        const o = sph(h * .2, green, xc, yb + h * .45, 0); ticks.push(t => { o.position.x = xc + Math.sin(t) * w * .25; o.position.y = yb + h * (.45 + .1 * Math.sin(t * 2)); });
+      } else if (k === 'bar') {
+        box(w * .8, h * .3, D * .25, M('cBar', '#7a4a22', { em: '#2a1408' }), xc, yb + h * .15, zb);
+        for (let j = 0; j < 5; j++) cyl(h * .14, h * .06, [amber, green, red][j % 3], x0 + w * (.2 + j * .15), yb + h * .37, zb);
+        for (let j = 0; j < 3; j++) cyl(h * .25, h * .12, dark, x0 + w * (.25 + j * .25), yb + h * .12, -D * .1);
+      } else if (k === 'gym') {
+        box(w * .45, h * .1, D * .3, dark, x0 + w * .3, yb + h * .05, zb * .5);
+        const bar = along(cyl(w * .3, h * .04, white, x0 + w * .75, yb + h * .4, 0)); const p1 = cyl(h * .05, h * .22, dark, 0, 0, 0); const p2 = cyl(h * .05, h * .22, dark, 0, 0, 0);
+        ticks.push(t => { const y = yb + h * (.3 + .2 * Math.abs(Math.sin(t * 2))); bar.position.y = y; p1.position.set(x0 + w * .6, y, 0); p2.position.set(x0 + w * .9, y, 0); p1.rotation.z = p2.rotation.z = Math.PI / 2; });
+      } else if (k === 'missile' || k === 'bigmag') {
+        const n = Math.max(2, Math.floor(w / (h * .16)));
+        for (let j = 0; j < n; j++) { const mx = x0 + w * (j + .5) / n; cyl(h * .55, h * .1, white, mx, yb + h * .3, zb * .4); cyl(h * .1, h * .1, red, mx, yb + h * .62, zb * .4); }
+      } else if (k === 'qtorp') {
+        for (let j = 0; j < 2; j++) { along(cyl(w * .85, h * .2, dark, xc, yb + h * (.2 + j * .32), 0)); along(cyl(w * .7, h * .06, green, xc, yb + h * (.2 + j * .32), -h * .1)); }
+      } else if (k === 'turret' || k === 'railgun' || k === 'rlance' || k === 'ciws') {
+        box(w * .35, h * .45, D * .5, dark, x0 + w * .3, yb + h * .22, 0);
+        const br = along(cyl(w * .55, h * .1, k === 'rlance' ? purple : k === 'railgun' ? blueG : white, x0 + w * .68, yb + h * .32, 0)); ticks.push(t => br.position.x = x0 + w * .68 - Math.max(0, Math.sin(t * 2)) ** 8 * w * .05);
+      } else if (k === 'hangar') {
+        const f = box(w * .4, h * .08, D * .4, M('cFighter', '#9aa6b4', { em: '#2a3038' }), xc, yb + h * .1, 0); box(w * .15, h * .05, D * .7, M('cFighter', '#9aa6b4'), xc - w * .05, yb + h * .1, 0);
+      } else if (k === 'spore') {
+        for (let j = 0; j < 3; j++) { cyl(h * .55, h * .25, M('cJar', '#7aff7a', { em: '#1a5a1a', alpha: .45 }), x0 + w * (.2 + j * .3), yb + h * .28, 0); const b = sph(h * .06, green, 0, 0, 0); ticks.push(t => b.position.set(x0 + w * (.2 + j * .3), yb + h * (.1 + ((t * .3 + j * .3) % 1) * .4), 0)); }
+      } else if (k === 'wave') {
+        const tr = MB.CreateTorus('wv', { diameter: h * .6, thickness: h * .05, tessellation: 24 }, scene); K.part(tr, purple, xc, yb + h * .45, 0); tr.rotation.x = Math.PI / 2; ticks.push(t => { tr.rotation.y = t; tr.scaling.setAll(.8 + .2 * Math.sin(t * 3)); });
+      } else if (k === 'ecm' || k === 'ecm2' || k === 'fcs') {
+        cyl(h * .4, h * .06, dark, x0 + w * .35, yb + h * .2, 0);
+        const dish = MB.CreateSphere('dish', { diameter: h * .5, segments: 12, slice: .35, sideOrientation: B.Mesh.DOUBLESIDE }, scene); K.part(dish, k === 'ecm2' ? purple : k === 'fcs' ? green : blueG, x0 + w * .35, yb + h * .5, 0); dish.rotation.x = Math.PI;
+        ticks.push(t => dish.rotation.y = t * 1.2);
+        box(w * .25, h * .3, h * .03, green, x0 + w * .75, yb + h * .55, D * .45);
+      } else if (k === 'shieldb' || k === 'rshield') {
+        const o = sph(h * .45, k === 'rshield' ? purple : blueG, xc, yb + h * .4, 0); ticks.push(t => o.scaling.setAll(.85 + .15 * Math.sin(t * 3)));
+        box(w * .3, h * .1, D * .3, dark, xc, yb + h * .05, 0);
+      } else if (k === 'turbo' || k === 'rengine') {
+        along(cyl(w * .75, h * .4, M('cTurbo', '#7a8494', { em: '#20242c' }), xc, yb + h * .3, 0)); const g = along(cyl(w * .7, h * .1, amber, xc, yb + h * .3, -h * .18)); ticks.push(t => g.scaling.x = g.scaling.z = .8 + .2 * Math.sin(t * 10));
+      } else if (k === 'printer') {
+        const fr = box(w * .7, h * .75, D * .5, dark, xc, yb + h * .38, 0); fr.material = M('cPrinterW', '#000000', { em: '#8a96a8', flat: true }); fr.material.wireframe = true;
+        const hd = box(h * .12, h * .08, h * .12, amber, xc, yb + h * .7, 0); ticks.push(t => hd.position.x = xc + Math.sin(t * 2) * w * .28);
+      } else if (k === 'cloak') {
+        const c = box(w * .7, h * .7, D * .5, M('cCloak', '#c8dcff', { em: '#6a7a9a', alpha: .2 }), xc, yb + h * .35, 0); ticks.push(t => c.visibility = .4 + .4 * Math.sin(t * 5));
+      } else if (k === 'drill') {
+        box(w * .4, h * .25, D * .4, dark, x0 + w * .25, yb + h * .12, 0); const beam = along(cyl(w * .45, h * .03, red, x0 + w * .7, yb + h * .15, 0)); ticks.push(t => beam.visibility = .5 + .5 * Math.sin(t * 12));
+      } else if (k === 'rhull') {
+        const s = MB.CreateSphere('sh', { diameter: h * .8, segments: 12, slice: .5 }, scene); K.part(s, M('cShell', '#f0d8c0', { em: '#4a3a2a' }), xc, yb, 0);
+      } else if (k === null) {
+        const g = box(w * .85, h * .85, D * .7, dark, xc, yb + h * .43, 0); g.material = M('cEmpty', '#000000', { em: '#5a6a80', flat: true }); g.material.wireframe = true;
+      } else {
+        box(w * .5, h * .45, D * .4, dark, xc, yb + h * .22, 0); for (let j = 0; j < 3; j++) { const l = box(h * .06, h * .06, h * .02, green, x0 + w * (.35 + j * .15), yb + h * .35, -D * .2 - h * .01); ticks.push(t => l.visibility = (Math.floor(t * 3) + j) % 3 ? 1 : .2); }
+      }
+    }
+    // 每格: 動畫, 船員走路, 名牌位置
+    function tickInterior() {
+      const t = performance.now() / 1000, dt = Math.min(.05, t - (lastT || t)); lastT = t;
+      for (const f of ticks) f(t);
+      const { X, floorY, sx, Lb, hL } = GEO, orca = S.race === 'orca', sp = Lb / (orca ? 9 : 14);
+      for (const p of walkers) {
+        if (!p.path.length) {
+          p.wait -= dt;
+          if (p.wait <= 0) { const r = CL.rooms[Math.floor(Math.random() * CL.rooms.length)], tl = r.lv < 0 ? Math.floor(Math.random() * CL.nL) : r.lv, tx = X(r.x0 + (r.x1 - r.x0) * (.25 + Math.random() * .5)); p.path = tl === p.lv ? [[tx, floorY(tl), tl]] : [[sx, floorY(p.lv), p.lv], [sx, floorY(tl), tl], [tx, floorY(tl), tl]]; p.wait = 1.5 + Math.random() * 3; }
+        } else {
+          const [tx, ty, tl] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), s = sp * dt;
+          if (d <= s) { p.x = tx; p.y = ty; p.lv = tl; p.path.shift(); } else { p.x += dx / d * s; p.y += dy / d * s; if (Math.abs(dx) > 1e-4) p.dir = Math.sign(dx); }
+        }
+        p.ph += dt * 6;
+        p.n.position.set(p.x, p.y + (orca ? hL * .3 + Math.sin(p.ph * .5) * hL * .05 : p.path.length ? Math.abs(Math.sin(p.ph)) * hL * .03 : 0), p.z);
+        p.n.rotation.y = (p.dir || 1) > 0 ? 0 : Math.PI;
+      }
+      placeLabels();
+    }
+    // 名牌: 最上層和引擎室的放在船上方, 其他放在船下方, 太擠就往外多排一列; 線拉到房間
+    function placeLabels() {
+      const W = engine.getRenderWidth(), Hh = engine.getRenderHeight(), k = engine.getHardwareScalingLevel(), vp = cam.viewport.toGlobal(W, Hh), mtx = scene.getTransformMatrix(), I = B.Matrix.Identity();
+      const pr = v => { const p = B.Vector3.Project(v, I, mtx, vp); return [p.x * k, p.y * k]; };
+      const topY = pr(new B.Vector3(GEO.cx, GEO.top + GEO.hL * (S.race === 'plant' ? 2.4 : .6), 0))[1], botY = pr(new B.Vector3(GEO.cx, GEO.bot - GEO.hL * .3, 0))[1];
+      const rows = { up: [], dn: [] }, svg = lbl.querySelector('svg');
+      let lines = '';
+      const items = anchors.map(a => ({ a, s: pr(a.p), up: a.r.lv < 0 || a.r.lv === CL.nL - 1 })).sort((p, q) => p.s[0] - q.s[0]);
+      for (const it of items) {
+        const el = it.a.el, wd = it.a.wd || (it.a.wd = el.offsetWidth || 70), side = it.up ? rows.up : rows.dn;
+        let left = Math.max(4, Math.min(innerWidth - wd - 4, it.s[0] - wd / 2)), row = 0;
+        while ((side[row] ?? -1e9) > left - 4) row++;
+        side[row] = left + wd;
+        const y = it.up ? topY - 30 - row * 28 : botY + 6 + row * 28;
+        el.style.transform = `translate(${left}px,${y}px)`;
+        el.classList.toggle('sel', it.a.idx === selRoom);
+        lines += `<line x1="${left + wd / 2}" y1="${it.up ? y + 24 : y}" x2="${it.s[0]}" y2="${it.s[1]}" stroke="${it.a.idx === selRoom ? '#ffc94a' : 'rgba(230,240,255,.75)'}" stroke-width="1.5"/><circle cx="${it.s[0]}" cy="${it.s[1]}" r="3.5" fill="#fff"/>`;
+      }
+      svg.innerHTML = lines;
+    }
+    function makeLabels() {
+      lbl.innerHTML = '<svg style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"></svg>';
+      for (const a of anchors) { const el = document.createElement('div'); el.className = 'v3dTag'; el.textContent = `${a.r.icon} ${a.r.name}`; el.onclick = () => { selRoom = a.idx; showInfo(); }; lbl.appendChild(el); a.el = el; }
+    }
     function showInfo() {
-      const el = box.querySelector('#v3dInfo'), r = cabin && VL && VL.rooms[VL.sel];
+      const el = box.querySelector('#v3dInfo'), r = cabin && CL && CL.rooms[selRoom];
       el.hidden = !cabin;
-      el.innerHTML = r ? roomInfo(r) : `點艙室看說明・士氣 ${Math.round(S.morale)}／${st().moraleCap}・船員 ${CREW[S.cls]} 人` + (inStation ? '' : '<br>停靠太空站時可以在「裝備」換裝備');
+      el.innerHTML = r ? roomInfo(r) : `點艙室或名牌看說明・士氣 ${Math.round(S.morale)}／${st().moraleCap}・船員 ${CREW[S.cls]} 人` + (inStation ? '' : '<br>停靠太空站時可以在「裝備」換裝備');
     }
     function setCabin(on) {
       cabin = on && own;
       box.querySelector('#v3dCab').textContent = cabin ? '🚀 外觀' : '🛏 透視船艙';
       box.querySelector('#v3dCab').hidden = !own;
-      shipNode.getChildMeshes().forEach(m => m.visibility = cabin ? .22 : 1);
-      deck.setEnabled(cabin);
-      cam.useAutoRotationBehavior = !cabin;
+      shipNode.getChildMeshes().forEach(m => m.visibility = cabin ? .3 : 1);
+      cam.useAutoRotationBehavior = !cabin; selRoom = -1;
       if (cabin) {
-        VL = makeLayout(false);
-        // 甲板對齊船身: 平面圖船尾到船頭 (A0..A1) 對到船身長度的 85%, 船頭朝 +x; 平面圖上面一排在船的左舷 (+z)
-        const bb = shipNode.getHierarchyBoundingVectors(true), len = (bb.max.x - bb.min.x) * .85, sc = len / (VL.A1 - VL.A0);
-        const scz = Math.min(sc, (bb.max.z - bb.min.z) * 1.15 / (VL.B1 - VL.B0));   // 寬度壓到船身寬一點點
-        deck.scaling.set(VL.W2 * sc, 1, VL.H2 * scz);
-        const cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2;
-        deck.position.set(cx - ((VL.A0 + VL.A1) / 2 - VL.W2 / 2) * sc, (bb.max.y + bb.min.y) / 2, cz + ((VL.B0 + VL.B1) / 2 - VL.H2 / 2) * scz);
-        // 從上方偏一點看, 船頭朝右, 整艘船塞進畫面寬度
-        cam.target.set(cx, 0, cz); cam.alpha = -Math.PI / 2 + .3; cam.beta = .6;
-        cam.radius = Math.min(cam.upperRadiusLimit, len / .85 * (innerWidth < innerHeight ? 2.3 : 1.3));
-      } else { VL = null; cam.target.set(0, 0, 0); }
+        buildInterior(); makeLabels();
+        // 從側面偏左前上方看 (像概念圖), 船頭朝右, 整艘船加上名牌塞進畫面寬度
+        const asp = engine.getRenderWidth() / engine.getRenderHeight(), hf = 2 * Math.atan(Math.tan(cam.fov / 2) * asp), need = GEO.Lb * (asp < 1 ? 1.45 : 1.25);
+        cam.target.set(GEO.cx, GEO.cy + GEO.hL * (S.race === 'plant' ? .5 : 0), 0); cam.alpha = -Math.PI / 2 - .3; cam.beta = 1.36;
+        cam.radius = Math.min(cam.upperRadiusLimit, Math.max(cam.lowerRadiusLimit, need / 2 / Math.tan(Math.min(hf, cam.fov) / 2)));
+      } else {
+        if (inner) { inner.dispose(); inner = null; }
+        shipNode.scaling.setAll(1); cam.target.set(0, 0, 0); lbl.innerHTML = '';
+      }
+      lbl.hidden = !cabin;
       showInfo();
     }
     function open(race, k, title, sub, opt) {
