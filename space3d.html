@@ -162,7 +162,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 <div class="screen" id="layoutScr" hidden>
   <div class="dlg" style="width:min(900px,100%)">
-    <h2><span id="lyTitle">船艙</span><span class="grow"></span><button class="sb" id="lyClose" type="button">關閉</button></h2>
+    <h2><span id="lyTitle">船艙</span><span class="grow"></span><button class="sb" id="ly3d" type="button" style="margin-right:6px">🔍 3D 透視</button><button class="sb" id="lyClose" type="button">關閉</button></h2>
     <canvas id="lyCv" style="width:100%;height:auto;border-radius:12px;background:#050a12;touch-action:manipulation"></canvas>
     <div class="pane" id="lyPane" style="max-height:34dvh"></div>
   </div>
@@ -2852,16 +2852,22 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const B = window.BABYLON;
     if (!B || !R3) return null;
     let box = null, engine = null, scene = null, cam = null, shipNode = null, kit = null;
+    // 透視船艙 (2026-12-02 使用者要求把「3D 看我的船」和船艙平面圖結合): 船身變半透明, 平面圖 (space.html 的 makeLayout / drawLayout) 貼成船裡的一層甲板
+    let deck = null, deckTex = null, deckCv = null, VL = null, cabin = false, own = false;
     function build() {
       box = document.createElement('div'); box.id = 'v3d';
       box.style.cssText = 'position:fixed;inset:0;z-index:200;background:#02050b;display:none';
       box.innerHTML = `<canvas id="v3dCv" style="position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none"></canvas>
         <div style="position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:flex;gap:10px;align-items:flex-start;pointer-events:none">
           <div style="flex:1;min-width:0"><div id="v3dName" style="font-weight:900;font-size:20px;color:#e8f1ff;text-shadow:0 1px 6px #000"></div><div id="v3dSub" style="font-size:13px;color:#9fb4d0;margin-top:2px"></div></div>
+          <button type="button" id="v3dCab" style="pointer-events:auto;font:inherit;font-weight:800;border:0;border-radius:999px;padding:9px 14px;background:#1e7bd8;color:#fff;cursor:pointer">🛏 透視船艙</button>
           <button type="button" id="v3dX" style="pointer-events:auto;font:inherit;font-weight:800;border:0;border-radius:999px;padding:9px 16px;background:#ffffff22;color:#fff;cursor:pointer">關閉</button></div>
-        <div style="position:absolute;left:0;right:0;bottom:0;padding:0 16px calc(env(safe-area-inset-bottom,0px) + 16px);text-align:center;font-size:13px;color:#8fa3c4;pointer-events:none">拖曳旋轉・雙指或滾輪縮放</div>`;
+        <div style="position:absolute;left:0;right:0;bottom:0;padding:0 16px calc(env(safe-area-inset-bottom,0px) + 16px);text-align:center;pointer-events:none">
+          <div id="v3dInfo" hidden style="margin:0 auto 10px;max-width:560px;text-align:left;font-size:14px;line-height:1.5;color:#e8f1ff;background:#0b1626e6;border:1px solid #2c4466;border-radius:12px;padding:10px 12px"></div>
+          <div id="v3dHint" style="font-size:13px;color:#8fa3c4">拖曳旋轉・雙指或滾輪縮放</div></div>`;
       document.body.appendChild(box);
       box.querySelector('#v3dX').onclick = close;
+      box.querySelector('#v3dCab').onclick = () => setCabin(!cabin);
       const cv = box.querySelector('#v3dCv');
       engine = new B.Engine(cv, true, { stencil: true }, true);
       engine.setHardwareScalingLevel(1 / Math.min(2, devicePixelRatio || 1));
@@ -2882,11 +2888,55 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       const sky = B.MeshBuilder.CreateSphere('sky', { diameter: 400, segments: 16, sideOrientation: B.Mesh.BACKSIDE }, scene);
       const sm = new B.StandardMaterial('skyM', scene); sm.disableLighting = true; sm.backFaceCulling = false; sm.emissiveTexture = kit.bgTexture(0); sky.material = sm; sky.infiniteDistance = true; glow.addExcludedMesh(sky);
       const pl3 = kit.planetMesh(4, 60); pl3.position = new B.Vector3(40, -80, 60);
-      engine.runRenderLoop(() => { if (box.style.display !== 'none') scene.render(); });
+      // 甲板: 平面圖畫在 2 倍大小的畫布上, 每格更新貼圖; 永遠畫在船身上面 (renderingGroupId 1)
+      deckCv = document.createElement('canvas'); deckCv.width = 1800; deckCv.height = 840;
+      deckTex = new B.DynamicTexture('deckT', deckCv, scene, true); deckTex.hasAlpha = true;
+      const dm = new B.StandardMaterial('deckM', scene); dm.disableLighting = true; dm.emissiveTexture = deckTex; dm.opacityTexture = deckTex; dm.backFaceCulling = false;
+      deck = B.MeshBuilder.CreateGround('deck', { width: 1, height: 1 }, scene); deck.material = dm; deck.renderingGroupId = 1; deck.setEnabled(false); glow.addExcludedMesh(deck);
+      scene.onPointerObservable.add(pi => {
+        if (!cabin || pi.type !== B.PointerEventTypes.POINTERTAP) return;
+        const h = scene.pick(scene.pointerX, scene.pointerY, m => m === deck), uv = h && h.hit && h.getTextureCoordinates();
+        if (!uv) return;
+        const x = uv.x * VL.W2, y = (1 - uv.y) * VL.H2;
+        VL.sel = VL.rooms.findIndex(r => x >= r.x && x <= r.x + r.wpx && y >= r.y && y <= r.y + r.h);
+        showInfo();
+      });
+      engine.runRenderLoop(() => {
+        if (box.style.display === 'none') return;
+        if (cabin && VL) { drawLayout(deckCv.getContext('2d'), VL, performance.now(), true); deckTex.update(); }
+        scene.render();
+      });
       addEventListener('resize', () => engine && engine.resize());
     }
-    function open(race, k, title, sub) {
+    function showInfo() {
+      const el = box.querySelector('#v3dInfo'), r = cabin && VL && VL.rooms[VL.sel];
+      el.hidden = !cabin;
+      el.innerHTML = r ? roomInfo(r) : `點艙室看說明・士氣 ${Math.round(S.morale)}／${st().moraleCap}・船員 ${CREW[S.cls]} 人` + (inStation ? '' : '<br>停靠太空站時可以在「裝備」換裝備');
+    }
+    function setCabin(on) {
+      cabin = on && own;
+      box.querySelector('#v3dCab').textContent = cabin ? '🚀 外觀' : '🛏 透視船艙';
+      box.querySelector('#v3dCab').hidden = !own;
+      shipNode.getChildMeshes().forEach(m => m.visibility = cabin ? .22 : 1);
+      deck.setEnabled(cabin);
+      cam.useAutoRotationBehavior = !cabin;
+      if (cabin) {
+        VL = makeLayout(false);
+        // 甲板對齊船身: 平面圖船尾到船頭 (A0..A1) 對到船身長度的 85%, 船頭朝 +x; 平面圖上面一排在船的左舷 (+z)
+        const bb = shipNode.getHierarchyBoundingVectors(true), len = (bb.max.x - bb.min.x) * .85, sc = len / (VL.A1 - VL.A0);
+        const scz = Math.min(sc, (bb.max.z - bb.min.z) * 1.15 / (VL.B1 - VL.B0));   // 寬度壓到船身寬一點點
+        deck.scaling.set(VL.W2 * sc, 1, VL.H2 * scz);
+        const cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2;
+        deck.position.set(cx - ((VL.A0 + VL.A1) / 2 - VL.W2 / 2) * sc, (bb.max.y + bb.min.y) / 2, cz + ((VL.B0 + VL.B1) / 2 - VL.H2 / 2) * scz);
+        // 從上方偏一點看, 船頭朝右, 整艘船塞進畫面寬度
+        cam.target.set(cx, 0, cz); cam.alpha = -Math.PI / 2 + .3; cam.beta = .6;
+        cam.radius = Math.min(cam.upperRadiusLimit, len / .85 * (innerWidth < innerHeight ? 2.3 : 1.3));
+      } else { VL = null; cam.target.set(0, 0, 0); }
+      showInfo();
+    }
+    function open(race, k, title, sub, opt) {
       if (!box) build();
+      own = !!(opt && opt.own);
       if (shipNode) shipNode.dispose();
       shipNode = kit.spawn(kit.shipTemplate(race, k));
       shipNode.getChildMeshes().forEach(m => m.renderingGroupId = 0);
@@ -2895,13 +2945,16 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       box.querySelector('#v3dName').textContent = title || '';
       box.querySelector('#v3dSub').textContent = sub || '';
       box.style.display = 'block'; engine.resize();
+      setCabin(!!(opt && opt.cabin));
     }
     function close() { if (box) box.style.display = 'none'; }
     return { open, close };
   })();
 
-  if (R3V) $('view3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en);
+  if (R3V) $('view3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en, { own: true });
   else $('view3d').hidden = true;
+  if (R3V) $('ly3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en, { own: true, cabin: true });
+  else $('ly3d').hidden = true;
   function render() {
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (R3) g.clearRect(0, 0, VW, VH); else { g.fillStyle = '#02050b'; g.fillRect(0, 0, VW, VH); }
@@ -3611,10 +3664,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     rooms.push({ k: 'engine', name: '引擎室', icon: '⚙️', cat: 'f', w: 1.3 });
     return rooms;
   }
-  function openLayout() {
-    $('layoutScr').hidden = false; paused = true;
-    const vert = innerWidth < innerHeight && innerWidth < 640;
-    const cv2 = $('lyCv'), W2 = vert ? 420 : 900, H2 = vert ? 820 : 420; cv2.width = W2 * 2; cv2.height = H2 * 2;
+  // 2026-12-02: 拆成 makeLayout / drawLayout, 讓 3D 版的「透視船艙」(tools/space3d/viewer.js) 把同一張平面圖貼在 3D 船身裡
+  function makeLayout(vert) {
+    const W2 = vert ? 420 : 900, H2 = vert ? 820 : 420;
     const rooms = layoutRooms(), mid = rooms.slice(1, -1);
     // 先用「船頭朝右」的座標排: 長軸 (船尾→船頭) 和短軸 (上排/下排); 直的時候再轉成船頭朝上
     const A0 = vert ? 60 : 70, A1 = vert ? 780 : 830, B0 = vert ? 30 : 70, B1 = vert ? 390 : 350, corr = 36, bc = (B0 + B1) / 2;
@@ -3629,7 +3681,12 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     aa = A0 + ew; for (const r of unitsBot) { put(r, aa, bc + corr / 2, r.w * uw, sideH); aa += r.w * uw; }
     for (const r of rooms) { r.cx = r.x + r.wpx / 2; r.cy = r.y + r.h / 2; }
     const crew = Array.from({ length: Math.min(CREW[S.cls], 24) }, (_, i) => { const r = rooms[i % rooms.length]; return { x: r.cx + rnd(-12, 12), y: r.cy + rnd(-10, 10), path: [], wait: rnd(0, 3), ph: Math.random() * 6 }; });
-    LY = { rooms, crew, W2, H2, vert, corr, A0, A1, B0, B1, bc, sel: -1, t0: performance.now(), cy: bc, x0: A0, x1: A1 };
+    return { rooms, crew, W2, H2, vert, corr, A0, A1, B0, B1, bc, sel: -1, t0: performance.now(), cy: bc, x0: A0, x1: A1 };
+  }
+  function openLayout() {
+    $('layoutScr').hidden = false; paused = true;
+    LY = makeLayout(innerWidth < innerHeight && innerWidth < 640);
+    const cv2 = $('lyCv'); cv2.width = LY.W2 * 2; cv2.height = LY.H2 * 2;
     $('lyTitle').textContent = `${RACES[S.race].icon} ${shipName(S.cls)}・船艙平面圖`;
     renderLayoutPanel();
     requestAnimationFrame(layoutFrame);
@@ -3643,11 +3700,15 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const r = LY.rooms[LY.sel]; if (r && r.slot !== undefined && inStation) pickSlot = r.slot;
     renderLayoutPanel();
   });
+  function roomInfo(r) {
+    if (r.slot !== undefined) return r.k ? `<b>${r.icon} ${r.name}</b>：${MODS[r.k].desc}` : `<b>空槽</b>：停靠太空站時可以安裝裝備。`;
+    return `<b>${r.icon} ${r.name}</b>：${{ bridge: '艦長和駕駛員在這裡開船、指揮砲塔。', quarters: `船員 ${CREW[S.cls]} 人住在這裡。`, hold: `貨艙 ${cargoUsed()}／${st().cargo}：` + (Object.entries(S.cargo).map(([k, n]) => GOODS.find(x => x.k === k).name + ' ' + n).join('、') || '空的'), engine: '推進器和發電機。' }[r.k]}`;
+  }
   function renderLayoutPanel() {
     if (!LY) return;
     const r = LY.rooms[LY.sel];
     let h = '';
-    if (r && r.slot === undefined) h += `<p><b>${r.icon} ${r.name}</b>：${{ bridge: '艦長和駕駛員在這裡開船、指揮砲塔。', quarters: `船員 ${CREW[S.cls]} 人住在這裡。`, hold: `貨艙 ${cargoUsed()}／${st().cargo}：` + (Object.entries(S.cargo).map(([k, n]) => GOODS.find(x => x.k === k).name + ' ' + n).join('、') || '空的'), engine: '推進器和發電機。' }[r.k]}</p>`;
+    if (r && r.slot === undefined) h += `<p>${roomInfo(r)}</p>`;
     if (inStation) {
       if (r && r.slot !== undefined) pickSlot = r.slot;
       h += fitHTML(true).replace(/<button class="sb" data-layout="1"[^>]*>.*?<\/button>/, '');
@@ -3657,12 +3718,17 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   $('lyPane').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) { fitClick(b); if (b.dataset.inst || b.dataset.unin !== undefined) openLayout(); } });
   function layoutFrame(t) {
     if (!LY || $('layoutScr').hidden) return;
-    const c = $('lyCv').getContext('2d'), L = LY, dt = Math.min(.05, (t - (L.last || t)) / 1000); L.last = t;
+    drawLayout($('lyCv').getContext('2d'), LY, t, false);
+    requestAnimationFrame(layoutFrame);
+  }
+  // deck: 3D 透視船艙用, 不畫船身外形、圖例和船頭船尾字 (3D 船身已經看得出來)
+  function drawLayout(c, L, t, deck) {
+    const dt = Math.min(.05, (t - (L.last || t)) / 1000); L.last = t;
     c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, L.W2, L.H2);
     const orca = S.race === 'orca', plant = S.race === 'plant';
     // 船身外形 (放大的船圖, 半透明)
-    c.save(); c.globalAlpha = .55; c.translate(L.W2 / 2, L.H2 / 2 + (L.vert ? 10 : 0)); if (L.vert) c.rotate(-Math.PI / 2); const sc = (L.A1 - L.A0) / (SHIPS[S.cls].size * 2.6); c.scale(sc, sc * (L.B1 - L.B0) / (SHIPS[S.cls].size * 1.0) / sc * .5);
-    drawShip(c, S.cls, SHIPS[S.cls].size, null, { race: S.race }); c.restore();
+    if (!deck) { c.save(); c.globalAlpha = .55; c.translate(L.W2 / 2, L.H2 / 2 + (L.vert ? 10 : 0)); if (L.vert) c.rotate(-Math.PI / 2); const sc = (L.A1 - L.A0) / (SHIPS[S.cls].size * 2.6); c.scale(sc, sc * (L.B1 - L.B0) / (SHIPS[S.cls].size * 1.0) / sc * .5);
+    drawShip(c, S.cls, SHIPS[S.cls].size, null, { race: S.race }); c.restore(); }
     // 走廊
     c.fillStyle = orca ? 'rgba(40,120,200,.35)' : plant ? 'rgba(90,70,40,.55)' : 'rgba(60,70,85,.75)';
     if (L.vert) c.fillRect(L.bc - L.corr / 2, L.H2 - L.A1, L.corr, L.A1 - L.A0); else c.fillRect(L.A0, L.bc - L.corr / 2, L.A1 - L.A0, L.corr);
@@ -3709,6 +3775,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       c.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(o.emoji, ox, oy);
       c.font = `900 ${L.vert ? 11 : 10}px "Noto Sans TC", sans-serif`; c.fillStyle = '#ffd36a'; c.fillText(q.name, ox, oy + fs * .8 + 8);
     }
+    if (deck) return;
     // 圖例
     c.font = '700 12px "Noto Sans TC", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const ly = L.vert ? L.H2 - 18 : 403;
@@ -3716,7 +3783,6 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     c.fillStyle = '#ffd36a'; c.textAlign = 'right'; c.fillText(`士氣 ${Math.round(S.morale)}／${st().moraleCap}・船員 ${CREW[S.cls]} 人`, L.W2 - 20, L.vert ? 22 : 403);
     c.fillStyle = 'rgba(200,230,255,.6)';
     if (L.vert) { c.textAlign = 'left'; c.fillText('▲ 船頭', 20, 22); } else { c.fillText('船頭 ▶', 830, 50); c.textAlign = 'left'; c.fillText('◀ 船尾', 70, 50); }
-    requestAnimationFrame(layoutFrame);
   }
   // ---------- 訊息 ----------
   let msgCb = null;

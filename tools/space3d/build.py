@@ -96,7 +96,11 @@ rep('<span class="money2" id="stMoney"></span></h2>',
     '<span class="money2" id="stMoney"></span><button type="button" id="view3d" style="font:inherit;font-size:13px;font-weight:800;border:0;border-radius:999px;padding:6px 12px;margin-left:8px;background:#1e7bd8;color:#fff;cursor:pointer">🔍 3D 看我的船</button></h2>')
 rep("    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k = +c.dataset.ship, x = c.getContext('2d'); x.translate(96, 60); const sz = 20 + k * 7; drawShip(x, k, sz, null, { thrust: .5, race: S.race }); });",
     "    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k = +c.dataset.ship, x = c.getContext('2d'); x.translate(96, 60); const sz = 20 + k * 7; drawShip(x, k, sz, null, { thrust: .5, race: S.race }); if (R3V) { c.style.cursor = 'zoom-in'; c.title = '點一下用 3D 看'; c.onclick = () => R3V.open(S.race, k, shipName(k), SHIPS[k].en + '・船廠展示'); } });")
-rep('  function render() {\n', "  if (R3V) $('view3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en);\n  else $('view3d').hidden = true;\n  function render() {\n")
+rep('  function render() {\n', "  if (R3V) $('view3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en, { own: true });\n  else $('view3d').hidden = true;\n  if (R3V) $('ly3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en, { own: true, cabin: true });\n  else $('ly3d').hidden = true;\n  function render() {\n")
+
+# 船艙平面圖: 加一顆「3D 透視」按鈕, 開 3D 展示的透視船艙模式
+rep('<h2><span id="lyTitle">船艙</span><span class="grow"></span><button class="sb" id="lyClose" type="button">關閉</button></h2>',
+    '<h2><span id="lyTitle">船艙</span><span class="grow"></span><button class="sb" id="ly3d" type="button" style="margin-right:6px">🔍 3D 透視</button><button class="sb" id="lyClose" type="button">關閉</button></h2>')
 
 # 星海水母: 規則和 2D 畫法在 space.html; 3D 版用 r3.js 的模型, 不畫 2D 的身體
 rep('      drawJelly(j, tt);', '      if (!R3) drawJelly(j, tt);')
