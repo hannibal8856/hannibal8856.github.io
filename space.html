@@ -328,10 +328,10 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     { name: '海盜快艇', size: 18, hull: 45, dmg: 5, rate: 1.3, speed: 290, range: 380, bounty: 140, col: '#c0503a' },
     { name: '海盜砲艇', size: 26, hull: 140, dmg: 9, rate: 1.3, speed: 265, range: 420, bounty: 380, col: '#b8462e' },
     { name: '海盜巡防艦', size: 40, hull: 480, dmg: 15, rate: 1.5, speed: 245, range: 480, bounty: 1150, col: '#a63c2a' },
-    { name: '海盜驅逐艦', size: 58, hull: 1300, dmg: 24, rate: 1.8, speed: 225, range: 540, bounty: 2900, col: '#962e22' },
+    { name: '海盜驅逐艦', size: 58, hull: 7800, dmg: 24, rate: 1.8, speed: 225, range: 540, bounty: 5800, col: '#962e22' },
     { name: '海盜旗艦「赤牙」', size: 130, hull: 40000, dmg: 40, rate: 4, speed: 150, range: 640, bounty: 40000, col: '#7e1c14', boss: true },
     // 2026-12-01: 戰艦級, 只當賞金目標 (戰鬥巡洋艦以上接任務才會出現)
-    { name: '海盜戰艦', size: 92, hull: 3200, dmg: 30, rate: 1.8, speed: 205, range: 620, bounty: 8000, col: '#8a2418' },
+    { name: '海盜戰艦', size: 92, hull: 28800, dmg: 30, rate: 1.8, speed: 205, range: 620, bounty: 16000, col: '#8a2418' },
   ];
   const WORLD = 11000;   // 每個星系是 7800 × 7800 的正方形 (中心 0, 0); 2026-11-28 從 5200 放大
 
@@ -346,15 +346,17 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   const shipNameX = 0;
   const shipName = (k, race = S.race) => RACES[race].name + SHIPS[k].name;
   // 船的數值 = 船級基本值 × 種族倍率 × 改裝
+  // 大型船加厚裝甲和護盾 (2026-12-02 使用者要求: 大船互轟要打 30 秒到 1 分鐘), 依船級: 巡洋艦 1.4 倍 ... 無畏艦 2.5 倍
+  const HEAVY = [1, 1, 1.4, 1.8, 2.2, 2.5];
   const stOf = (k, race, u, mods = [], morale = 70, ob = {}) => {
     const b = SHIPS[k], rm = RACES[race].mods, m = q => 1 + .15 * u[q], c = q => modCount(mods, q);
-    const shield = b.shield * rm.shield * m('shield') * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield'));
+    const shield = b.shield * HEAVY[k] * rm.shield * m('shield') * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield'));
     // 士氣係數: 士氣 0 → 0.8 倍, 100 → 1.2 倍 (射速、挖礦、護盾回充)
     // 副艦長每點讓士氣效果再 +3%; 輪機長每點速度 +5%, 護盾回充 +10%; 武器官每點傷害 +6%, 射速 +4%
     const xo = ob.xo || 0, en = ob.eng || 0, wp = ob.wpn || 0;
     const mf = (.8 + .4 * clamp(morale, 0, 100) / 100) * (1 + .03 * xo);
     const cargo0 = b.cargo * rm.cargo * m('cargo');
-    return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * rm.hull * m('armor') * (1 + .5 * c('rhull')) * (1 + .08 * c('gym'))), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon') * (1 + .06 * wp),
+    return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * HEAVY[k] * rm.hull * m('armor') * (1 + .5 * c('rhull')) * (1 + .08 * c('gym'))), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon') * (1 + .06 * wp),
       rate: b.rate * mf * (1 + .04 * wp), speed: b.speed * rm.speed * (1 + .08 * u.engine) * (1 + .18 * Math.min(3, c('turbo'))) * (1 + .35 * c('rengine')) * (1 + .05 * en), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining) * (1 + .5 * c('drill')) * mf,
       regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield')) * mf * (1 + .1 * en),
       cloak: k <= MODS.cloak.max && c('cloak') ? 1 : 0, missiles: c('missile'), torps: c('qtorp'), mcap: c('missile') ? c('missile') * 8 + 16 * c('bigmag') : 0, tcap: c('qtorp') ? c('qtorp') * 4 + 2 * c('bigmag') : 0, rails: c('railgun') + 2 * c('rlance'), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
@@ -1098,7 +1100,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (r === br || L() < .3) continue;
       for (let t = 0; t < 20; t++) { const a = L() * 6.283, [x, y] = at(r, a), pr = 110 + L() * 160; if (inB(x, y, 4900) && Math.hypot(x, y) > 1500 && farG(x, y, 700)) { planets.push({ x, y, r: pr, spr: Math.floor(L() * SYS.length), name: sy.name + ROMAN[orbits.indexOf(r)] }); break; } }
     }
-    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] };
+    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] }; W.jelly = jellyFor(i);
     // 沒有太空站的星系: 海盜要塞 (可以攻打, 打下後 30 分鐘重建; 重建中只剩廢墟)
     if (!sy.station) { const down = S.fortDown[i]; if (down != null && S.time - down < FORT_REBUILD) W.base = { x: 0, y: 0, r: 110, hp: 1, ruin: true }; else if (i !== BOSS_SYS || S.bossDead) spawnFort(); }   // 頭目星系: 打倒赤牙後要塞才出現, 免得兩邊夾擊
     // 一開始的海盜
@@ -1312,7 +1314,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
   function spawnElite(m) {
     const P = PIR[m.t], a = Math.random() * 6.283, d = rnd(2500, WORLD * .4);
-    W.pirates.push({ t: m.t, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, a: 0, hp: P.hull * 4, hp0: P.hull * 4, cd: 1, size: P.size * 1.3, wander: Math.random() * 6, orbit: 1, hit: 0, elite: m.id, name: `${m.t === 5 ? '海盜戰艦' : '大海盜'}「${m.name}」`, dmgMul: 1.5 });
+    W.pirates.push({ t: m.t, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, a: 0, hp: P.hull * (m.t >= 5 ? 1.5 : m.t >= 3 ? 2.5 : 4), hp0: P.hull * (m.t >= 5 ? 1.5 : m.t >= 3 ? 2.5 : 4), cd: 1, size: P.size * 1.3, wander: Math.random() * 6, orbit: 1, hit: 0, elite: m.id, name: `${m.t === 5 ? '海盜戰艦' : '大海盜'}「${m.name}」`, dmgMul: 1.5 });
     toast(`☠ 雷達偵測到大海盜「${m.name}」的訊號！`);
   }
   function startEvent() {
@@ -1335,7 +1337,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       return;
     }
     // 太空美人魚: 比較安靜的星系, 至少隔 5 分鐘
-    if (sy.danger <= 2 && (S.time - (S.lastMermaid || -999)) > 300 && !W.mermaid) {
+    if (false) {   // 2026-12-02: 美人魚換成星海水母 (見 updateJelly), 這段先留著不用
       const a = Math.random() * 6.283; W.mermaid = { x: pl.x + Math.cos(a) * 1100, y: pl.y + Math.sin(a) * 1100, t: 75, ph: 0 };
       toast('🎵 附近傳來奇妙的歌聲……好像是太空美人魚！');
     }
@@ -1376,6 +1378,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
         showMsg('🧜‍♀️ 太空美人魚', '美人魚繞著船游了一圈，唱了一首好聽的歌。船員們都跑到窗邊看，心情大好！<br><b>士氣 +25</b>（可以超過上限，之後會慢慢回到上限）。');
       } else if (mm.t <= 0) { W.mermaid = null; toast('美人魚游走了……'); }
     }
+    updateJelly(dt);
     // 寶藏
     if (W.chest && Math.hypot(pl.x - W.chest.x, pl.y - W.chest.y) < 140) {
       const c0 = W.chest; W.chest = null; S.treasure = null;
@@ -1957,6 +1960,65 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
 
   // ---------- 繪圖 ----------
+  // ---------- 星海水母 (2026-12-02 使用者要求, 取代太空美人魚; 2D 和 3D 版都有) ----------
+  // 每個星系固定有一隻, 在出生點附近慢慢漂. 發現玩家的船受傷 (900 以內) 就漂過來, 260 以內慢慢修好船體並提高士氣 (最多 +20, 可以超過上限),
+  // 修好後休息 150 秒. 也會修附近受傷的友軍 NPC.
+  function jellyFor(i) {
+    const R = prng((S.seed || 1) * 31 + i * 7919 + 17);
+    let x = 0, y = 0;
+    for (let k = 0; k < 30; k++) {
+      const a = R() * 6.283, d = 1600 + R() * 2600; x = Math.cos(a) * d; y = Math.sin(a) * d;
+      const okSun = !W.stars || W.stars.every(o => Math.hypot(x - o.x, y - o.y) > o.r + 900);
+      const okGate = W.gates.every(gt => Math.hypot(x - gt.x, y - gt.y) > 600);
+      if (okSun && okGate) break;
+    }
+    return { x0: x, y0: y, x, y, ph: R() * 50, cd: 0, boost: 0, heal: false, seen: false };
+  }
+  function updateJelly(dt) {
+    const j = W.jelly; if (!j || !pl) return;
+    j.ph += dt; j.cd = Math.max(0, j.cd - dt);
+    const s = st(), d = Math.hypot(pl.x - j.x, pl.y - j.y);
+    const hurt = !pl.dead && pl.hull < s.hull * .98;
+    let tx = j.x0 + Math.cos(j.ph * .07) * 260, ty = j.y0 + Math.sin(j.ph * .05) * 200;
+    if (hurt && j.cd <= 0 && d < 900) { tx = pl.x; ty = pl.y - 40; if (!j.seen) { j.seen = true; toast('🪼 星海水母發現你的船受傷了，正朝你漂過來'); } }
+    const dx = tx - j.x, dy = ty - j.y, dd = Math.hypot(dx, dy);
+    if (dd > 4) { const v = Math.min(dd, (j.seen ? 110 : 35) * dt); j.x += dx / dd * v; j.y += dy / dd * v; }
+    j.heal = false;
+    if (hurt && j.cd <= 0 && d < 260) {
+      j.heal = true;
+      pl.hull = Math.min(s.hull, pl.hull + s.hull * .12 * dt);
+      const add = Math.min(20 - j.boost, 8 * dt); if (add > 0) { j.boost += add; S.morale = Math.min(100, S.morale + add); }
+      if (Math.random() < dt * 6) W.floaters.push({ x: pl.x + rnd(-30, 30), y: pl.y - 50, t: 1, text: pick(['✚', '✦', '♥']), col: '#c8b8ff' });
+      if (pl.hull >= s.hull * .98) {
+        j.cd = 150; j.seen = false; snd('mermaid');
+        showMsg('🪼 星海水母', `巨大的水母用發光的觸手輕輕包住你的船，船殼上的裂痕一道道合起來了。船員們看著窗外一閃一閃的光，心情變得很平靜。<br><b>船體修好了</b>，士氣 +${Math.round(j.boost)}（可以超過上限，之後會慢慢回到上限）。`);
+        j.boost = 0;
+      }
+    } else if (!hurt) j.seen = false;
+    // 也會幫附近受傷的友軍
+    for (const n of W.npcs) if (n.hp < n.hp0 && Math.hypot(n.x - j.x, n.y - j.y) < 260) n.hp = Math.min(n.hp0, n.hp + n.hp0 * .1 * dt);
+  }
+
+  // 2D 水母: 俯視看到圓形的傘 (網狀脈絡和光點), 觸手往外漂, 小水母繞著游
+  function drawJelly(j, t) {
+    const R0 = 120 * (1 + Math.sin(t * 1.6) * .05), lit = j.heal ? 1.4 : 1;
+    g.save(); g.translate(j.x, j.y); g.globalCompositeOperation = 'lighter';
+    // tentacles drifting outward
+    g.lineCap = 'round';
+    for (let k = 0; k < 30; k++) { const a = k / 30 * 6.283, len = 160 + (k * 37 % 90); g.strokeStyle = `rgba(140,120,255,${.25 * lit})`; g.lineWidth = 2.5; g.beginPath(); g.moveTo(Math.cos(a) * R0 * .9, Math.sin(a) * R0 * .9); for (let q = 1; q <= 8; q++) { const d = R0 * .9 + len * q / 8, w = Math.sin(t * 1.3 + k + q * .7) * 14; g.lineTo(Math.cos(a) * d - Math.sin(a) * w, Math.sin(a) * d + Math.cos(a) * w); } g.stroke(); }
+    // oral arms (frilly, lighter)
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + t * .1; g.strokeStyle = `rgba(200,180,255,${.3 * lit})`; g.lineWidth = 9; g.beginPath(); g.moveTo(0, 0); for (let q = 1; q <= 6; q++) { const d = q * 22, w = Math.sin(t * 1.6 + k + q) * 10; g.lineTo(Math.cos(a) * d - Math.sin(a) * w, Math.sin(a) * d + Math.cos(a) * w); } g.stroke(); }
+    // bell
+    const bg2 = g.createRadialGradient(0, 0, R0 * .1, 0, 0, R0); bg2.addColorStop(0, `rgba(150,130,255,${.35 * lit})`); bg2.addColorStop(.75, `rgba(90,70,220,${.25 * lit})`); bg2.addColorStop(.95, `rgba(190,170,255,${.5 * lit})`); bg2.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = bg2; g.beginPath(); g.arc(0, 0, R0, 0, 7); g.fill();
+    // veins and sparkles (fixed pattern)
+    const Rn = prng(77); g.strokeStyle = `rgba(210,200,255,${.35 * lit})`; g.lineWidth = 1.5;
+    for (let k = 0; k < 18; k++) { let a = Rn() * 6.283, d = Rn() * R0 * .3; g.beginPath(); g.moveTo(Math.cos(a) * d, Math.sin(a) * d); for (let q = 0; q < 5; q++) { a += (Rn() - .5) * .6; d += R0 * .13; g.lineTo(Math.cos(a) * d, Math.sin(a) * d); } g.stroke(); }
+    for (let k = 0; k < 40; k++) { const a = Rn() * 6.283, d = Rn() * R0 * .95, tw = .5 + .5 * Math.sin(t * 3 + k); g.fillStyle = `rgba(255,255,255,${.7 * tw})`; g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, 2 + Rn() * 2, 0, 7); g.fill(); }
+    // small jellies circling
+    for (let k = 0; k < 4; k++) { const a = t * .15 + k * 1.6, d = 260 + k * 50, x = Math.cos(a) * d, y = Math.sin(a) * d, r = 20 + k * 4; const sg = g.createRadialGradient(x, y, 0, x, y, r); sg.addColorStop(0, 'rgba(170,150,255,.45)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    g.restore();
+  }
   function render() {
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     g.fillStyle = '#02050b'; g.fillRect(0, 0, VW, VH);
@@ -2022,6 +2084,11 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 寶箱
     if (W.chest) { const c0 = W.chest, tt = performance.now() / 1000; const gg = g.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, 70); gg.addColorStop(0, 'rgba(255,220,100,.6)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gg; g.beginPath(); g.arc(c0.x, c0.y, 70, 0, 7); g.fill(); g.save(); g.translate(c0.x, c0.y); g.rotate(Math.sin(tt) * .2); g.font = '44px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText('🧰', 0, 0); g.restore(); }
     if (W.alien && vis(W.alien.x, W.alien.y, 200)) drawAlien(W.alien, performance.now() / 1000);
+    // 星海水母: 半透明紫藍色的傘, 發光脈絡和光點, 飄動的觸手; 修船時有一道紫色治療光
+    if (W.jelly && vis(W.jelly.x, W.jelly.y, 500)) { const j = W.jelly, tt = performance.now() / 1000;
+      drawJelly(j, tt);
+      if (j.heal) { g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(200,180,255,${.25 + .2 * Math.sin(tt * 6 + k)})`; g.lineWidth = 10 - k * 3; g.beginPath(); g.moveTo(j.x, j.y + 40); g.quadraticCurveTo((j.x + pl.x) / 2 + Math.sin(tt * 3 + k) * 30, (j.y + pl.y) / 2, pl.x, pl.y); g.stroke(); } const hg = g.createRadialGradient(pl.x, pl.y, 0, pl.x, pl.y, 70); hg.addColorStop(0, 'rgba(200,180,255,.45)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hg; g.beginPath(); g.arc(pl.x, pl.y, 70, 0, 7); g.fill(); g.restore(); }
+    }
     // 太空美人魚
     if (W.mermaid) { const mm = W.mermaid; const gg = g.createRadialGradient(mm.x, mm.y, 0, mm.x, mm.y, 90); gg.addColorStop(0, 'rgba(255,160,230,.45)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gg; g.beginPath(); g.arc(mm.x, mm.y, 90, 0, 7); g.fill(); g.save(); g.translate(mm.x, mm.y); g.rotate(Math.sin(mm.ph * 2) * .25); g.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText('🧜‍♀️', 0, 0); g.restore(); }
     // 戰利品
@@ -2156,6 +2223,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (W.event) targets.push({ x: W.event.x, y: W.event.y, col: '#ff6a6a', label: 'SOS' });
     if (W.chest) targets.push({ x: W.chest.x, y: W.chest.y, col: '#ffd860', label: '寶' });
     else if (S.treasure && S.treasure.sys !== W.i) { const gt = W.gates.find(x => x.to === nextHop(W.i, S.treasure.sys)); if (gt) targets.push({ x: gt.x, y: gt.y, col: '#ffd860', label: '寶' }); }
+    if (W.jelly && !pl.dead && pl.hull < st().hull * .7 && W.jelly.cd <= 0) targets.push({ x: W.jelly.x, y: W.jelly.y, col: '#b8a0ff', label: '🪼' });
     if (W.mermaid) targets.push({ x: W.mermaid.x, y: W.mermaid.y, col: '#ff9ae0', label: '♪' });
     if (W.alien) targets.push({ x: W.alien.x, y: W.alien.y, col: '#e8a0ff', label: '?' });
     // 新任務的方向: 別的星系指往下一個跳躍門, 觀測任務在本星系指向恆星
@@ -2203,6 +2271,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 海盜: 只有在雷達範圍內才看得到 (旗艦在巢穴, 位置大家都知道)
     if (W.planet) { const [x, y] = P(W.planet.x, W.planet.y); mg.fillStyle = '#ffe08a'; mg.beginPath(); mg.arc(x, y, 5, 0, 7); mg.fill(); }
     if (W.event) { const [x, y] = P(W.event.x, W.event.y); mg.strokeStyle = '#ff5050'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, 6 + Math.sin(performance.now() / 150) * 2, 0, 7); mg.stroke(); }
+    if (W.jelly) { const [x, y] = P(W.jelly.x, W.jelly.y); mg.fillStyle = W.jelly.cd > 0 ? '#6a5a9a' : '#c8a8ff'; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); }
     if (W.chest) { const [x, y] = P(W.chest.x, W.chest.y); mg.fillStyle = '#ffd860'; mg.fillRect(x - 4, y - 4, 8, 8); }
     if (W.alien) { const [x, y] = P(W.alien.x, W.alien.y); mg.fillStyle = '#e8a0ff'; mg.font = '900 16px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('?', x, y); }
     for (const p of W.pirates) { if (!p.boss && !p.elite && !p.fort && Math.hypot(p.x - pl.x, p.y - pl.y) > RADAR[S.cls]) continue; const [x, y] = P(p.x, p.y); mg.fillStyle = '#ff5a5a'; mg.beginPath(); mg.arc(x, y, p.fort ? 8 : p.boss ? 7 : 3.5, 0, 7); mg.fill(); }
