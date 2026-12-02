@@ -2001,6 +2001,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   // ---------- 星海水母 (2026-12-02 使用者要求, 取代太空美人魚; 2D 和 3D 版都有) ----------
   // 每個星系固定有一隻, 在出生點附近慢慢漂. 發現玩家的船受傷 (900 以內) 就漂過來, 260 以內慢慢修好船體並提高士氣 (最多 +20, 可以超過上限),
   // 修好後休息 150 秒. 也會修附近受傷的友軍 NPC.
+  // 2026-12-02 使用者要求: 進入雷達範圍時提示 "太空水母出現" (像以前的美人魚); 士氣低於 JELLY_LOW 時, 在雷達範圍內也會漂過來, 提高士氣 +20 才離開.
+  const JELLY_LOW = 40;
   function jellyFor(i) {
     const R = prng((S.seed || 1) * 31 + i * 7919 + 17);
     let x = 0, y = 0;
@@ -2016,23 +2018,33 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const j = W.jelly; if (!j || !pl) return;
     j.ph += dt; j.cd = Math.max(0, j.cd - dt);
     const s = st(), d = Math.hypot(pl.x - j.x, pl.y - j.y);
-    const hurt = !pl.dead && pl.hull < s.hull * .98;
+    const hurt = !pl.dead && pl.hull < s.hull * .98, low = !pl.dead && S.morale < JELLY_LOW, rr = RADAR[S.cls];
+    // 進入雷達範圍: 提示一次, 離開 1.3 倍雷達範圍後才會再提示
+    if (!pl.dead && d < rr && !j.near) { j.near = true; if (!(low && j.cd <= 0)) toast('🪼 太空水母出現！'); }   // 士氣低時會直接接著「正朝你漂過來」的提示
+    else if (d > rr * 1.3) j.near = false;
     let tx = j.x0 + Math.cos(j.ph * .07) * 260, ty = j.y0 + Math.sin(j.ph * .05) * 200;
-    if (hurt && j.cd <= 0 && d < 900) { tx = pl.x; ty = pl.y - 40; if (!j.seen) { j.seen = true; toast('🪼 星海水母發現你的船受傷了，正朝你漂過來'); } }
+    if (j.cd <= 0 && ((hurt && d < Math.max(900, low ? rr : 0)) || (low && d < rr) || (j.mm && d < rr))) {
+      tx = pl.x; ty = pl.y - 40;
+      if (low) j.mm = true;
+      if (!j.seen) { j.seen = true; toast(hurt ? '🪼 太空水母出現！星海水母發現你的船受傷了，正朝你漂過來' : '🪼 太空水母出現！它感覺到船員心情低落，正朝你漂過來'); }
+    }
     const dx = tx - j.x, dy = ty - j.y, dd = Math.hypot(dx, dy);
     if (dd > 4) { const v = Math.min(dd, (j.seen ? 110 : 35) * dt); j.x += dx / dd * v; j.y += dy / dd * v; }
     j.heal = false;
-    if (hurt && j.cd <= 0 && d < 260) {
+    if ((hurt || j.mm) && j.cd <= 0 && d < 260) {
       j.heal = true;
-      pl.hull = Math.min(s.hull, pl.hull + s.hull * .12 * dt);
+      if (hurt) { j.fix = true; pl.hull = Math.min(s.hull, pl.hull + s.hull * .12 * dt); }
       const add = Math.min(20 - j.boost, 8 * dt); if (add > 0) { j.boost += add; S.morale = Math.min(100, S.morale + add); }
       if (Math.random() < dt * 6) W.floaters.push({ x: pl.x + rnd(-30, 30), y: pl.y - 50, t: 1, text: pick(['✚', '✦', '♥']), col: '#c8b8ff' });
-      if (pl.hull >= s.hull * .98) {
+      // 結束: 船體修好, 而且如果是為了士氣來的, 要加滿 +20
+      if (pl.hull >= s.hull * .98 && (!j.mm || j.boost >= 19.99)) {
         j.cd = 150; j.seen = false; snd('mermaid');
-        showMsg('🪼 星海水母', `巨大的水母用發光的觸手輕輕包住你的船，船殼上的裂痕一道道合起來了。船員們看著窗外一閃一閃的光，心情變得很平靜。<br><b>船體修好了</b>，士氣 +${Math.round(j.boost)}（可以超過上限，之後會慢慢回到上限）。`);
-        j.boost = 0;
+        showMsg('🪼 星海水母', j.fix
+          ? `巨大的水母用發光的觸手輕輕包住你的船，船殼上的裂痕一道道合起來了。船員們看著窗外一閃一閃的光，心情變得很平靜。<br><b>船體修好了</b>，士氣 +${Math.round(j.boost)}（可以超過上限，之後會慢慢回到上限）。`
+          : `巨大的水母繞著你的船慢慢漂，發光的觸手在窗外一閃一閃。船員們都跑到窗邊看，心情變得很平靜。<br><b>士氣 +${Math.round(j.boost)}</b>（可以超過上限，之後會慢慢回到上限）。`);
+        j.boost = 0; j.mm = false; j.fix = false;
       }
-    } else if (!hurt) j.seen = false;
+    } else if (!hurt && !j.mm) j.seen = false;
     // 也會幫附近受傷的友軍
     for (const n of W.npcs) if (n.hp < n.hp0 && Math.hypot(n.x - j.x, n.y - j.y) < 260) n.hp = Math.min(n.hp0, n.hp + n.hp0 * .1 * dt);
   }
@@ -3174,7 +3186,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (W.event) targets.push({ x: W.event.x, y: W.event.y, col: '#ff6a6a', label: 'SOS' });
     if (W.chest) targets.push({ x: W.chest.x, y: W.chest.y, col: '#ffd860', label: '寶' });
     else if (S.treasure && S.treasure.sys !== W.i) { const gt = W.gates.find(x => x.to === nextHop(W.i, S.treasure.sys)); if (gt) targets.push({ x: gt.x, y: gt.y, col: '#ffd860', label: '寶' }); }
-    if (W.jelly && !pl.dead && pl.hull < st().hull * .7 && W.jelly.cd <= 0) targets.push({ x: W.jelly.x, y: W.jelly.y, col: '#b8a0ff', label: '🪼' });
+    if (W.jelly && !pl.dead && (pl.hull < st().hull * .7 || S.morale < JELLY_LOW) && W.jelly.cd <= 0) targets.push({ x: W.jelly.x, y: W.jelly.y, col: '#b8a0ff', label: '🪼' });
     if (W.mermaid) targets.push({ x: W.mermaid.x, y: W.mermaid.y, col: '#ff9ae0', label: '♪' });
     if (W.alien) targets.push({ x: W.alien.x, y: W.alien.y, col: '#e8a0ff', label: '?' });
     // 新任務的方向: 別的星系指往下一個跳躍門, 觀測任務在本星系指向恆星
