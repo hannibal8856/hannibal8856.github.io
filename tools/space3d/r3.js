@@ -144,7 +144,8 @@
     const tpl = new Map();
     function template(key, make) { if (!tpl.has(key)) tpl.set(key, make()); return tpl.get(key); }
     function shipTemplate(race, k) { return template('s' + race + k, () => race === 'plant' ? plantShip(k) : race === 'orca' ? orcaShip(k) : humanShip(k)); }
-    function spawn(t) { const n = t.instantiateHierarchy(null, { doNotInstantiate: true }); n.setEnabled(true); n.getChildMeshes().forEach(m => { m.isPickable = false; if (m.metadata === 'eng') n.metadata = { eng: m }; }); return n; }
+    // 船艦畫在第 1 組: 天體, 太空站, 小行星 (第 0 組) 畫完後清掉深度再畫船, 所以船永遠在最上面, 不會被行星或恆星擋住
+    function spawn(t) { const n = t.instantiateHierarchy(null, { doNotInstantiate: true }); n.setEnabled(true); n.getChildMeshes().forEach(m => { m.isPickable = false; m.renderingGroupId = 1; if (m.metadata === 'eng') n.metadata = { eng: m }; }); return n; }
 
     // ---- rocks: a few lumpy templates shared by instances ----
     const rockTpl = [];
