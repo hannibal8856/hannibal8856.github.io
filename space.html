@@ -2453,22 +2453,43 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   // 停靠動畫: 太空站放出牽引光束, 把船慢慢拉進停泊艙; 離站時反過來
   const FX = { dock: null, warp: null };
   const WARP = Array.from({ length: 110 }, () => ({ a: Math.random() * 6.283, r: Math.random(), l: .3 + Math.random() * .7 }));
+  // 停在哪裡: 預設是牽引光束把船拉進站中心 (船縮小); 3D 版的人類太空站改成飛到平台上的泊位降落 (2026-12-02 使用者要求, R3.berth 在 tools/space3d/r3.js)
+  function dockSpot(x0, y0) { return (typeof R3 !== 'undefined' && R3 && R3.berth && R3.berth()) || { x: x0 * .15, y: y0 * .15, s: .35, h: 0, beam: true }; }
   function dockFx() {
     if (inStation || FX.dock || !W || !W.station || pl.dead) return;
-    FX.dock = { t0: performance.now(), dur: 1100, x0: pl.x, y0: pl.y, a0: pl.a, out: false }; paused = true; joy = null; snd('warp');
+    const sp = dockSpot(pl.x, pl.y);
+    FX.dock = { t0: performance.now(), dur: sp.beam ? 1100 : 2000, x0: pl.x, y0: pl.y, a0: pl.a, out: false, sp }; paused = true; joy = null; snd('warp');
   }
-  function undockFx() { if (!W || !W.station) return; FX.dock = { t0: performance.now(), dur: 750, x0: pl.x, y0: pl.y, a0: pl.a, out: true }; paused = true; }
+  function undockFx() {
+    if (!W || !W.station) return;
+    const f = FX.from || { x: pl.x, y: pl.y }; FX.from = null;   // 停在平台上時, 從平台飛回原本進站的位置
+    const sp = dockSpot(f.x, f.y); FX.dock = { t0: performance.now(), dur: sp.beam ? 750 : 1500, x0: f.x, y0: f.y, a0: pl.a, out: true, sp }; paused = true;
+  }
   function stepFx() {
     const D = FX.dock; if (!D) return;
     const k = Math.min(1, (performance.now() - D.t0) / D.dur), e = k * k * (3 - 2 * k);
-    const sx = D.x0 * .15, sy = D.y0 * .15;   // 停泊艙: 站中心偏向船來的方向一點
-    if (!D.out) { pl.x = lerp(D.x0, sx, e); pl.y = lerp(D.y0, sy, e); pl.scale = 1 - .65 * e; pl.a = D.a0 + ang(Math.atan2(-D.y0, -D.x0) - D.a0) * Math.min(1, k * 2); }
-    else { pl.x = lerp(sx, D.x0, e); pl.y = lerp(sy, D.y0, e); pl.scale = .35 + .65 * e; }
+    const sp = D.sp, sx = sp.x, sy = sp.y;   // 停泊艙: 站中心偏向船來的方向一點; 或平台泊位
+    if (sp.beam) {
+      if (!D.out) { pl.x = lerp(D.x0, sx, e); pl.y = lerp(D.y0, sy, e); pl.scale = 1 - .65 * e; pl.a = D.a0 + ang(Math.atan2(-D.y0, -D.x0) - D.a0) * Math.min(1, k * 2); }
+      else { pl.x = lerp(sx, D.x0, e); pl.y = lerp(sy, D.y0, e); pl.scale = .35 + .65 * e; }
+    } else {
+      // 平台泊位: 先平飛到泊位上方 (前 65%), 再慢慢降落 (後 45%); 離站時反過來, 先升空再飛走
+      const kk = D.out ? 1 - k : k, s1 = v => v * v * (3 - 2 * v), m = s1(Math.min(1, kk / .65)), dn = s1(Math.max(0, (kk - .55) / .45));
+      pl.x = lerp(D.x0, sx, m); pl.y = lerp(D.y0, sy, m); pl.scale = lerp(1, sp.s, m); pl.dh = sp.h * dn;
+      const fa = Math.atan2(sy - D.y0, sx - D.x0);
+      pl.a = D.out ? fa + Math.PI * (1 - Math.min(1, k * 2.5)) : D.a0 + ang(fa - D.a0) * Math.min(1, k * 2.5);
+    }
     pl.vx = pl.vy = 0; pl.thrust = .4;
-    if (k >= 1) { FX.dock = null; pl.scale = 1; pl.x = D.x0; pl.y = D.y0; paused = false; if (!D.out) dock(); }
+    if (k >= 1) {
+      FX.dock = null; paused = false;
+      // 平台泊位: 停靠期間船留在平台上 (站的畫面後面看得到)
+      if (!D.out && !sp.beam) FX.from = { x: D.x0, y: D.y0 };
+      else { pl.scale = 1; pl.dh = 0; pl.x = D.x0; pl.y = D.y0; }
+      if (!D.out) dock();
+    }
   }
   function drawDockBeam() {
-    const D = FX.dock; if (!D) return;
+    const D = FX.dock; if (!D || !D.sp.beam) return;
     const t = performance.now() / 1000;
     g.save(); g.globalCompositeOperation = 'lighter';
     const a = Math.atan2(pl.y, pl.x), w = 46 * (pl.scale || 1), bx = Math.cos(a + Math.PI / 2), by = Math.sin(a + Math.PI / 2);

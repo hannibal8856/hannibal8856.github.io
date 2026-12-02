@@ -518,14 +518,15 @@
           for (let i = 0; i < 4; i++) { const p0 = base.add(tang.scale((i - 1.5) * 26)); part(MB.CreateCylinder('tank', { height: 56, diameter: 24, tessellation: 14 }, scene), i % 2 ? H2 : H1, r, p0); part(MB.CreateSphere('tc', { diameter: 24, segments: 10, slice: .5 }, scene), H1, r, p0.add(V(0, 28, 0))); part(MB.CreateTorus('tr', { diameter: 25, thickness: 2, tessellation: 18 }, scene), yel, r, p0.add(V(0, 10, 0))); part(MB.CreateTorus('tr2', { diameter: 25, thickness: 2, tessellation: 18 }, scene), yel, r, p0.add(V(0, -14, 0))); }
           block(40, 10, 10, H3, P(a, RR + 34, 0), -a); }
         // ---- landing pads inside the ring: octagonal pads, yellow circles, a parked shuttle, a gantry crane ----
+        // 2026-12-02: 東北角 (a = π/4) 的平台是玩家的泊位 (R3.berth): 沒有停接駁艇, 邊上是綠色導航燈
         for (const a of [Math.PI / 4 + Math.PI / 2, Math.PI / 4 + Math.PI, Math.PI / 4 + Math.PI * 1.5, Math.PI / 4]) {
-          const c = P(a, 165, -14);
+          const c = P(a, 165, -14), mine = a === Math.PI / 4;
           part(oct(5, 92), pad, r, c).rotation.y = Math.PI / 8;
-          part(MB.CreateTorus('pc', { diameter: 50, thickness: 1.8, tessellation: 28 }, scene), yel, r, c.add(V(0, 3, 0)));
-          for (let k = 0; k < 8; k++) { const b = k / 8 * 6.283; block(18, 1.2, 4, haz, c.add(V(Math.cos(b) * 40, 3, Math.sin(b) * 40)), -b + Math.PI / 2); }
-          const sh = new B.TransformNode('shuttle', scene); sh.parent = r; sh.position = c.add(V(0, 6, 0)); sh.rotation.y = -a;
+          part(MB.CreateTorus('pc', { diameter: 50, thickness: 1.8, tessellation: 28 }, scene), mine ? glowMat('stBerth', '#58ff9a') : yel, r, c.add(V(0, 3, 0)));
+          for (let k = 0; k < 8; k++) { const b = k / 8 * 6.283; block(18, 1.2, 4, mine ? glowMat('stBerthL', '#3ad878') : haz, c.add(V(Math.cos(b) * 40, 3, Math.sin(b) * 40)), -b + Math.PI / 2); }
+          if (!mine) { const sh = new B.TransformNode('shuttle', scene); sh.parent = r; sh.position = c.add(V(0, 6, 0)); sh.rotation.y = -a;
           along(part(MB.CreateCylinder('sb', { height: 26, diameterTop: 2, diameterBottom: 9, tessellation: 6 }, scene), H1, sh));
-          part(MB.CreateBox('sw', { width: 10, height: 1.2, depth: 22 }, scene), H1, sh, V(-4, 0, 0));
+          part(MB.CreateBox('sw', { width: 10, height: 1.2, depth: 22 }, scene), H1, sh, V(-4, 0, 0)); }
           const g0 = c.add(V(-Math.sin(a) * 44, 0, Math.cos(a) * 44));
           block(4, 36, 4, yel, g0.add(V(Math.cos(a) * 16, 18, Math.sin(a) * 16)), -a); block(4, 36, 4, yel, g0.add(V(-Math.cos(a) * 16, 18, -Math.sin(a) * 16)), -a);
           block(4, 4, 44, yel, g0.add(V(0, 36, 0)), -a + Math.PI / 2);
@@ -769,7 +770,7 @@
         const sz = SHIPS[S.cls].size * (pl.scale || 1); playerNode.scaling.setAll(sz);
         // bank into turns a little
         const md = playerNode.metadata || (playerNode.metadata = {}), turn = pl.a - (md.la ?? pl.a); md.la = pl.a;
-        at(playerNode, pl.x, pl.y, pl.a); playerNode.rotation.x = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * 8, -.5, .5);
+        at(playerNode, pl.x, pl.y, pl.a, pl.dh || 0); playerNode.rotation.x = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * 8, -.5, .5);
         setThrust(playerNode, pl.thrust); spinDish(playerNode, t);
         const vis = pl.hid ? .3 + .1 * Math.sin(t * 5) : pl.inv > 0 && Math.floor(pl.inv * 8) % 2 ? .5 : 1;
         playerNode.getChildMeshes().forEach(m => m.visibility = vis);
@@ -778,7 +779,15 @@
     }
     function blank() { scene.render(); }
     function resize() { engine.resize(); }
-    return { sync, blank, resize, sq: SQ, scene };
+    // 人類太空站的玩家泊位 (東北角平台, 見 station() 的 landing pads): 給 space.html 的停靠動畫用
+    // 平台中心在站的 (cos π/4 · 165, 高度 -14), 站本身放在 y = -40; 船縮到大約 70 長才放得進直徑 92 的平台
+    function berth() {
+      if (!W || !W.station || stType !== 'human' || !playerNode) return null;
+      const bb = playerNode.getHierarchyBoundingVectors(true), cur = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z), base = cur / (pl.scale || 1);
+      const s = Math.min(1, 70 / base), hh = (bb.max.y - bb.min.y) / (pl.scale || 1) * s / 2;
+      return { x: W.station.x + Math.cos(Math.PI / 4) * 165, y: W.station.y - Math.sin(Math.PI / 4) * 165, s, h: -40 - 14 + 2.5 + hh, beam: false };
+    }
+    return { sync, blank, resize, sq: SQ, scene, berth };
   })();
   SQ3 = R3 ? R3.sq : 1;
 
