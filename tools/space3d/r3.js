@@ -285,7 +285,38 @@
     }
     function freighter(race) {
       const r = new B.TransformNode('tplF' + race + '_' + (tplN++), scene);
-      if (race === 'plant') { const bark = mat('pBark', '#6b4a2e'), podM = mat('fPod', '#4f8a3a', { em: '#1a3010' }); along(part(MB.CreateCylinder('v', { height: 2.4, diameter: .08, tessellation: 6 }, scene), bark, r)); for (let i = 0; i < 4; i++) part(MB.CreateSphere('p', { diameter: .55, segments: 8 }, scene), podM, r, V(.9 - i * .6, 0, 0), null, V(1, .7, .8)); }
+      if (race === 'plant') {
+        // 樹人運輸船 (2026-12-02, 照樹人船和樹人站的風格): 金色樹枝編成的長骨架, 夾著三顆紫色玻璃貨艙 (裡面是發光的種子貨物), 船首玻璃泡裡一棵小樹, 船尾葉片鰭和藍色光流
+        const gold = mat('pGoldBark', '#b08a4a', { spec: '#ffe0a0', pow: 50, em: '#2a1a08' }), R = prng(4711);
+        const glassM = new B.StandardMaterial('fGlassP', scene); glassM.diffuseColor = C3('#9a8aff'); glassM.specularColor = C3('#ffffff'); glassM.specularPower = 160; glassM.alpha = .08; glassM.emissiveColor = C3('#100830'); glassM.backFaceCulling = false;
+        glassM.emissiveFresnelParameters = new B.FresnelParameters(); glassM.emissiveFresnelParameters.leftColor = C3('#000000'); glassM.emissiveFresnelParameters.rightColor = C3('#8a78e0'); glassM.emissiveFresnelParameters.power = 2.5;
+        glassM.opacityFresnelParameters = new B.FresnelParameters(); glassM.opacityFresnelParameters.leftColor = C3('#000000'); glassM.opacityFresnelParameters.rightColor = B.Color3.White(); glassM.opacityFresnelParameters.power = 2.5;
+        const seedM = glowMat('fSeed', '#ffcf6a'), seedM2 = glowMat('fSeed2', '#9fe8a0');
+        const tubes = [];
+        // spine and woven branches around the pods
+        tubes.push(MB.CreateTube('sp', { path: [V(-1.35, 0, 0), V(-.6, .05, 0), V(.2, -.03, 0), V(1, .03, 0), V(1.35, 0, 0)], radius: .05, tessellation: 6 }, scene));
+        const pods = [[-.62, .34], [.0, .38], [.62, .32]];
+        for (const [px, pr] of pods) {
+          const pod = part(MB.CreateSphere('pod', { diameter: pr * 2, segments: 16 }, scene), glassM, r, V(px, .02, 0), null, V(1.15, .85, .85)); glow.addExcludedMesh(pod);
+          for (let k = 0; k < 7; k++) part(MB.CreateSphere('seed', { diameter: .09 + R() * .07, segments: 6 }, scene), k % 3 ? seedM : seedM2, r, V(px + (R() - .5) * pr * 1.1, (R() - .6) * pr * .7, (R() - .5) * pr * .9));
+          for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + R() * .3, path = []; for (let q = 0; q <= 10; q++) { const u = q / 10, ang = a + Math.sin(u * 3.14) * .5, x = px - pr * 1.15 + u * pr * 2.3, rr = Math.sin(u * 3.14) * pr * .9 + .02; path.push(V(x, Math.sin(ang) * rr * .9, Math.cos(ang) * rr * .9)); } tubes.push(MB.CreateTube('wv', { path, radius: .018, tessellation: 5 }, scene)); }
+        }
+        part(B.Mesh.MergeMeshes(tubes, true, true), gold, r);
+        // bow: glass bubble with a little tree
+        part(MB.CreateSphere('bowG', { diameter: .5, segments: 16 }, scene), glassM, r, V(1.25, .08, 0), null, V(1.3, 1, 1));
+        part(MB.CreateCylinder('trunk', { height: .22, diameterTop: .03, diameterBottom: .06, tessellation: 6 }, scene), mat('pTrunk', '#8a6438', { spec: '#3a2a18', pow: 20, em: '#1a1006' }), r, V(1.25, 0, 0));
+        const leafM = new B.StandardMaterial('fCanopy', scene); leafM.diffuseTexture = leafClumpTex(); leafM.useAlphaFromDiffuseTexture = true; leafM.backFaceCulling = false; leafM.transparencyMode = B.Material.MATERIAL_ALPHATEST; leafM.alphaCutOff = .4; leafM.emissiveColor = C3('#4a5a14');
+        const cl = []; for (let k = 0; k < 10; k++) { const a = R() * 6.283, d = R() * .12, q = MB.CreatePlane('lc', { size: .16 + R() * .08 }, scene); q.position = V(1.25 + Math.cos(a) * d, .14 + R() * .06, Math.sin(a) * d); q.rotation = V(Math.PI / 2 + (R() - .5) * .8, R() * 6, 0); cl.push(q); }
+        // small leafy tufts growing on the branches
+        for (let k = 0; k < 8; k++) { const q = MB.CreatePlane('lc', { size: .14 }, scene); q.position = V(-1 + R() * 2, .28 + R() * .1, (R() - .5) * .5); q.rotation = V(Math.PI / 2, R() * 6, 0); cl.push(q); }
+        part(B.Mesh.MergeMeshes(cl, true, true), leafM, r);
+        // leaf fins at the stern
+        const finM = new B.StandardMaterial('fFinM', scene); finM.diffuseTexture = leafFinTex(); finM.useAlphaFromDiffuseTexture = true; finM.backFaceCulling = false; finM.emissiveColor = C3('#3a3418');
+        for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) { const A = [], Bq = []; for (let q = 0; q <= 10; q++) { const u = q / 10, w = Math.sin(u * Math.PI) * .1; const bx = -1 - i * .15 - u * .55, bz = sd * (.25 + u * .55); A.push(V(bx + w, (i ? .1 : -.05) * u, bz)); Bq.push(V(bx - w, (i ? .1 : -.05) * u, bz)); } part(MB.CreateRibbon('fin', { pathArray: [A, Bq], sideOrientation: B.Mesh.DOUBLESIDE }, scene), finM, r); }
+        // blue orbs and a light stream
+        for (let k = 0; k < 3; k++) { const a = k / 3 * 6.283; part(MB.CreateSphere('orb', { diameter: .1, segments: 6 }, scene), glowMat('pOrb', '#8fb8ff'), r, V(-1.3, Math.sin(a) * .08, Math.cos(a) * .08)); }
+        const strM = glowMat('pStream', '#4a4ad0'); strM.alpha = .35; const c = MB.CreateCylinder('str', { height: .8, diameterTop: .12, diameterBottom: .01, tessellation: 8 }, scene); along(c); part(c, strM, r, V(-1.8, 0, 0));
+      }
       else if (race === 'orca') { const sk = mat('fOrca', '#1e242e', { spec: '#8aa0c0', pow: 60 }), glass = mat('fBub', '#2a7fb0', { em: '#1f5f88', alpha: .75 }); part(MB.CreateSphere('w', { diameter: 1, segments: 12 }, scene), sk, r, null, null, V(2.2, .55, .8)); part(MB.CreateSphere('bub', { diameter: .8, segments: 12 }, scene), glass, r, V(-.1, .35, 0)); }
       else { const frame = mat('fFrame', '#7a8494'), cols = ['#c0452f', '#2f7dc0', '#d0a02a', '#3a9a5a']; part(MB.CreateBox('sp', { width: 2.4, height: .12, depth: .16 }, scene), frame, r); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) part(MB.CreateBox('ct', { width: .5, height: .3, depth: .32 }, scene), mat('fC' + i, cols[(i + (s > 0 ? 1 : 0)) % 4]), r, V(.8 - i * .55, 0, s * .2)); part(MB.CreateBox('cab', { width: .4, height: .3, depth: .5 }, scene), frame, r, V(1.3, .05, 0)); }
       part(MB.CreateSphere('eg', { diameter: .26, segments: 8 }, scene), glowMat('fEng', '#7fd8ff'), r, V(-1.3, 0, 0)).metadata = 'eng';
