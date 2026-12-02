@@ -3016,6 +3016,9 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
           const tube = MB.CreateTube('rib', { path: B.Curve3.CreateCatmullRomSpline(pts, 8).getPoints(), radius: hL * .05, tessellation: 6 }, scene); part(tube, frameM, 0, 0, 0);
         }
       }
+      // 半透明外殼: 把艙室包成一顆膠囊 (樹人紫色玻璃, 人類鋼藍色, 虎鯨深色), 畫在艙室後面
+      { const shM = M('cShell' + race, race === 'human' ? '#7a8ea8' : plant ? '#a070ff' : '#1a2230', { em: race === 'human' ? '#1a2a40' : plant ? '#3a1a6a' : '#0a1018', alpha: .22, back: true });
+        const sh = sph(1, shM, cx + Lb * .04, cy, 0); sh.scaling.set(Lb * 1.22, H * 1.5, D * 1.7); sh.renderingGroupId = 0; }
       // ---- 艙室 ----
       CL.rooms.forEach((r, idx) => {
         const x0 = X(r.x0), x1 = X(r.x1), w = x1 - x0 - th * 2, h = r.lv < 0 ? H : hL, yb = r.lv < 0 ? y0 : y0 + r.lv * hL, xc = (x0 + x1) / 2;
@@ -3163,7 +3166,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       cabin = on && own;
       box.querySelector('#v3dCab').textContent = cabin ? '🚀 外觀' : '🛏 透視船艙';
       box.querySelector('#v3dCab').hidden = !own;
-      shipNode.getChildMeshes().forEach(m => m.visibility = cabin ? .3 : 1);
+      shipNode.getChildMeshes().forEach(m => m.visibility = cabin ? .55 : 1);
       cam.useAutoRotationBehavior = !cabin; selRoom = -1;
       if (cabin) {
         buildInterior(); makeLabels();
