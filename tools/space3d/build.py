@@ -90,6 +90,14 @@ seg = s[a:b]
 seg = seg.replace('    g.save(); g.translate(n.x, n.y); g.rotate(n.a);', '    if (!R3) { g.save(); g.translate(n.x, n.y); g.rotate(n.a);', 1)
 seg = seg.replace('    g.restore();\n', '    g.restore(); }\n', 1)
 s = s[:a] + seg + s[b:]
+# ship showcase (R3V in r3.js): a button on the station screen, and tapping a ship picture in the shipyard
+rep("  var R3 = null, SQ3 = 1;", "  var R3 = null, SQ3 = 1, R3V = null;")
+rep('<span class="money2" id="stMoney"></span></h2>',
+    '<span class="money2" id="stMoney"></span><button type="button" id="view3d" style="font:inherit;font-size:13px;font-weight:800;border:0;border-radius:999px;padding:6px 12px;margin-left:8px;background:#1e7bd8;color:#fff;cursor:pointer">🔍 3D 看我的船</button></h2>')
+rep("    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k = +c.dataset.ship, x = c.getContext('2d'); x.translate(96, 60); const sz = 20 + k * 7; drawShip(x, k, sz, null, { thrust: .5, race: S.race }); });",
+    "    $('pane').querySelectorAll('canvas[data-ship]').forEach(c => { const k = +c.dataset.ship, x = c.getContext('2d'); x.translate(96, 60); const sz = 20 + k * 7; drawShip(x, k, sz, null, { thrust: .5, race: S.race }); if (R3V) { c.style.cursor = 'zoom-in'; c.title = '點一下用 3D 看'; c.onclick = () => R3V.open(S.race, k, shipName(k), SHIPS[k].en + '・船廠展示'); } });")
+rep('  function render() {\n', "  if (R3V) $('view3d').onclick = () => R3V.open(S.race, S.cls, shipName(S.cls), (S.name || '') + '艦長的船・' + SHIPS[S.cls].en);\n  else $('view3d').hidden = true;\n  function render() {\n")
+
 # off-screen arrows use screen distance, which is squashed vertically
 rep('const dx = (t.x - cx) * zoom, dy = (t.y - cy) * zoom;', 'const dx = (t.x - cx) * zoom, dy = (t.y - cy) * zoom * SQ3;')
 
