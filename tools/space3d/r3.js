@@ -678,6 +678,19 @@
     const bgM = new B.StandardMaterial('bgM', scene); bgM.disableLighting = true; bgM.backFaceCulling = false; bg.material = bgM;
     bg.parent = cam; bg.position.z = 30000; bg.isPickable = false; glow.addExcludedMesh(bg);
 
+    // ECM 天線 (2026-12-02): 有裝 ECM 的船背上多一座旋轉的碟形天線; 一般 ECM 天線尖端發藍光, 進階 ECM 發紫光
+    function addDish(n, lvl) {
+      if (!n || !lvl) return n;
+      const d = new B.TransformNode('ecm', scene); d.parent = n; d.position.set(-.15, .5, 0); d.scaling.setAll(1.6);
+      const metal = mat('ecmM', '#aab4c0', { spec: '#ffffff', pow: 40 }), tip = glowMat(lvl === 2 ? 'ecmT2' : 'ecmT1', lvl === 2 ? '#c08aff' : '#7fd8ff');
+      const mast = MB.CreateCylinder('ecmMast', { height: .3, diameter: .05, tessellation: 8 }, scene); mast.material = metal; mast.parent = d; mast.position.y = -.14;
+      const dish = MB.CreateCylinder('ecmDish', { height: .05, diameterTop: .46, diameterBottom: .08, tessellation: 20 }, scene); dish.material = metal; dish.parent = d; dish.rotation.z = .55;
+      const tp = MB.CreateSphere('ecmTip', { diameter: .09, segments: 8 }, scene); tp.material = tip; tp.parent = d; tp.position.set(.09, .1, 0);
+      for (const m of [mast, dish, tp]) { m.isPickable = false; m.renderingGroupId = 1; }
+      (n.metadata || (n.metadata = {})).dish = d; return n;
+    }
+    const spinDish = (n, t) => { const d = n.metadata && n.metadata.dish; if (d) d.rotation.y = t * 2.2; };
+
     // ---- bookkeeping: one 3D node per game object, removed when the object goes away ----
     const pools = {};
     function pool(name, list, make, upd) {
@@ -726,7 +739,8 @@
       // 星海水母
       pool('jelly', W.jelly ? [W.jelly] : [], () => jellyGroup(), (n, j) => { n.scaling.setAll(110); n.position.set(j.x, 110, -j.y); n.metadata.tick(t, j.heal); });
       // pirates (fortresses stay 2D)
-      pool('pir', W.pirates, p => p.fort ? null : spawn(template('x' + p.t, () => pirateShip(p.t))), (n, p) => {
+      pool('pir', W.pirates, p => p.fort ? null : addDish(spawn(template('x' + p.t, () => pirateShip(p.t))), p.ecm), (n, p) => {
+        spinDish(n, t);
         n.scaling.setAll(p.size); at(n, p.x, p.y, p.a + (p.spin > 0 ? Math.sin(p.spin * 14) * p.spin * .7 : 0)); n.rotation.x = p.spin > 0 ? Math.sin(p.spin * 9) * .5 : 0; setThrust(n, .6);
       });
       // NPC freighters and patrols
@@ -737,15 +751,15 @@
       // distress ship
       pool('sos', W.event && W.event.type === 'distress' ? [W.event] : [], ev => spawn(shipTemplate(ev.race, ev.k)), (n, ev) => { n.scaling.setAll(SHIPS[ev.k].size); at(n, ev.x, ev.y, .4); n.rotation.z = Math.sin(t) * .2; });
       // player
-      const key = S.race + S.cls;
-      if (key !== playerKey) { if (playerNode) playerNode.dispose(); playerNode = spawn(shipTemplate(S.race, S.cls)); playerKey = key; }
+      const s3 = st(), elv = s3.ecm2 ? 2 : s3.ecm ? 1 : 0, key = S.race + S.cls + ':' + elv;   // ECM 裝上或拆下時換一個有 / 沒有天線的模型
+      if (key !== playerKey) { if (playerNode) playerNode.dispose(); playerNode = addDish(spawn(shipTemplate(S.race, S.cls)), elv); playerKey = key; }
       if (playerNode) {
         playerNode.setEnabled(!pl.dead);
         const sz = SHIPS[S.cls].size * (pl.scale || 1); playerNode.scaling.setAll(sz);
         // bank into turns a little
         const md = playerNode.metadata || (playerNode.metadata = {}), turn = pl.a - (md.la ?? pl.a); md.la = pl.a;
         at(playerNode, pl.x, pl.y, pl.a); playerNode.rotation.x = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * 8, -.5, .5);
-        setThrust(playerNode, pl.thrust);
+        setThrust(playerNode, pl.thrust); spinDish(playerNode, t);
         const vis = pl.hid ? .3 + .1 * Math.sin(t * 5) : pl.inv > 0 && Math.floor(pl.inv * 8) % 2 ? .5 : 1;
         playerNode.getChildMeshes().forEach(m => m.visibility = vis);
       }

@@ -289,6 +289,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     missile: { name: '飛彈發射器', icon: '🚀', cat: 'w', size: 1, min: 1, cost: 2400, desc: '追蹤飛彈，傷害高、射程遠。每座裝 8 發，要在太空站補充' },
     railgun: { name: '電磁炮', icon: '⚡', cat: 'w', size: 2, min: 2, cost: 9000, desc: '射程很遠、單發傷害很大，但射得慢。巡洋艦以上才裝得下' },
     ecm: { name: 'ECM 干擾器', icon: '📡', cat: 's', size: 1, min: 1, cost: 2600, desc: '干擾海盜：砲擊變得不準，飛彈容易失去目標' },
+    // 2026-12-02: 研發才買得到. 算一台 ECM, 另外干擾海盜的搜索雷達 (你在他們雷達上忽隱忽現)
+    ecm2: { name: '進階 ECM', icon: '🛰️', cat: 's', bp: 'ecm2', size: 1, min: 2, cost: 9000, desc: '電子戰套件：除了 ECM 的干擾瞄準，還干擾海盜的搜索雷達，你在他們的雷達上忽隱忽現（380 以外時常失去你的位置）' },
     ciws: { name: 'CIWS 近迫防禦', icon: '🎯', cat: 's', size: 1, min: 1, cost: 3000, desc: '自動打掉飛來的飛彈，也會攔下一部分砲彈' },
     turbo: { name: '渦輪引擎', icon: '💨', cat: 's', size: 1, min: 0, cost: 1500, desc: '速度 +18%' },
     shieldb: { name: '護盾增強器', icon: '🔷', cat: 's', size: 1, min: 0, cost: 1800, desc: '護盾 +30%、回充 +30%' },
@@ -321,6 +323,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     { k: 'holo2', icon: '🌌', name: '高級全像甲板', cost: 40000, rep: 12, desc: '解鎖「高級全像甲板」：士氣上限 +50，士氣回升更快。' },
     { k: 'printer', icon: '🖨️', name: '3D 列印修復', cost: 35000, rep: 8, desc: '解鎖「3D 列印修復機」：在太空中用零件印出新的船殼，沒被打時慢慢修好船體。不用回太空站，但會消耗貨艙裡的零件。' },
     { k: 'gym', icon: '🏋️', name: '健身房', cost: 20000, rep: 5, desc: '解鎖「健身房」：士氣上限 +12，船體 +8%。只佔 1 格。' },
+    { k: 'ecm2', icon: '🛰️', name: '進階 ECM', cost: 45000, rep: 10, desc: '解鎖「進階 ECM」（巡洋艦以上）：干擾瞄準之外還干擾搜索，你在海盜的雷達上會忽隱忽現。小心，有些海盜也裝了這種裝置。' },
   ];
   const DEF_COST = [30000, 80000, 160000];
   const defLv = () => S.def || 0;
@@ -363,7 +366,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     return { ...b, col: RACES[race].cols[k], guns: b.guns + c('turret'), hull: Math.round(b.hull * HEAVY[k] * rm.hull * m('armor') * (1 + .5 * c('rhull')) * (1 + .08 * c('gym'))), shield: Math.round(shield), cargo: Math.round(cargo0 * (1 + .35 * c('cargo'))), dmg: b.dmg * rm.dmg * m('weapon') * (1 + .06 * wp),
       rate: b.rate * mf * (1 + .04 * wp), speed: b.speed * rm.speed * (1 + .08 * u.engine) * (1 + .18 * Math.min(3, c('turbo'))) * (1 + .35 * c('rengine')) * (1 + .05 * en), turn: b.turn * rm.turn, mine: b.mine * rm.mine * (1 + .2 * u.mining) * (1 + .5 * c('drill')) * mf,
       regen: shield * (.06 + .015 * u.shield) * (race === 'human' ? 1.5 : 1) * (1 + .3 * c('shieldb')) * (1 + .6 * c('rshield')) * mf * (1 + .1 * en),
-      cloak: k <= MODS.cloak.max && c('cloak') ? 1 : 0, missiles: c('missile'), torps: c('qtorp'), mcap: c('missile') ? c('missile') * 8 + 16 * c('bigmag') : 0, tcap: c('qtorp') ? c('qtorp') * 4 + 2 * c('bigmag') : 0, rails: c('railgun') + 2 * c('rlance'), printers: Math.min(2, c('printer')), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm'), ciws: c('ciws'), mf, crew: CREW[k],
+      cloak: k <= MODS.cloak.max && c('cloak') ? 1 : 0, missiles: c('missile'), torps: c('qtorp'), mcap: c('missile') ? c('missile') * 8 + 16 * c('bigmag') : 0, tcap: c('qtorp') ? c('qtorp') * 4 + 2 * c('bigmag') : 0, rails: c('railgun') + 2 * c('rlance'), printers: Math.min(2, c('printer')), hangars: c('hangar'), sporePods: c('spore'), waves: c('wave'), ecm: c('ecm') + c('ecm2'), ecm2: c('ecm2'), ciws: c('ciws'), mf, crew: CREW[k],
       moraleCap: Math.min(100, 55 + Math.round(8 * xo) + (mods || []).reduce((a, x) => a + (x && MODS[x] && MODS[x].morale || 0), 0)) };
   };
   const st = () => stOf(S.cls, S.race, S.up, S.mods, S.morale, offBonus());
@@ -1142,7 +1145,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       x = (Math.random() - .5) * WORLD * .85; y = (Math.random() - .5) * WORLD * .85;
       if (Math.hypot(x - (pl ? pl.x : 0), y - (pl ? pl.y : 0)) > (initial ? 1400 : 1300) && Math.hypot(x, y) > 700) break;
     }
-    W.pirates.push({ t, x, y, vx: 0, vy: 0, a: Math.random() * 6, hp: P.hull, hp0: P.hull, cd: rnd(0, 1), size: P.size, wander: Math.random() * 6, orbit: Math.random() < .5 ? 1 : -1, hit: 0 });
+    W.pirates.push(pirateEcm({ t, x, y, vx: 0, vy: 0, a: Math.random() * 6, hp: P.hull, hp0: P.hull, cd: rnd(0, 1), size: P.size, wander: Math.random() * 6, orbit: Math.random() < .5 ? 1 : -1, hit: 0 }));
   }
   // ---------- 海盜要塞 (2026-12-01): 大約要無畏艦才打得動 ----------
   const FORT_HP = 150000, FORT_REBUILD = 1800;
@@ -1312,14 +1315,23 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
 
   // ---------- 隨機事件 ----------
+  // 海盜的 ECM (2026-12-02): 砲艇以上有機會裝一般 ECM (你的砲打不準, 飛彈容易跟丟),
+  // 巡防艦以上在危險星系還可能裝進階 ECM (在你的雷達上忽隱忽現, 遠一點時自動瞄準鎖不到它)
+  function pirateEcm(q) {
+    const d = SYS[W.i].danger; q.jph = Math.random() * 6.283;
+    if (q.t >= 2 && d >= 2 && Math.random() < (q.elite ? .5 : .12)) q.ecm = 2;
+    else if (q.t >= 1 && Math.random() < .18 + .05 * d) q.ecm = 1;
+    return q;
+  }
+  const jammed = p => p.ecm === 2 && Math.sin(S.time * 1.7 + p.jph) > .1;   // 進階 ECM 正在干擾 (大約一半的時間)
   function spawnGuard(x, y, spread, t) {
     const tt = t ?? Math.max(0, Math.min(3, pirateTier())), P = PIR[tt], a = Math.random() * 6.283;
     const q = { t: tt, x: x + Math.cos(a) * spread, y: y + Math.sin(a) * spread, vx: 0, vy: 0, a: 0, hp: P.hull, hp0: P.hull, cd: rnd(.5, 1.5), size: P.size, wander: Math.random() * 6, orbit: Math.random() < .5 ? 1 : -1, hit: 0, guard: true };
-    W.pirates.push(q); return q;
+    W.pirates.push(pirateEcm(q)); return q;
   }
   function spawnElite(m) {
     const P = PIR[m.t], a = Math.random() * 6.283, d = rnd(2500, WORLD * .4);
-    W.pirates.push({ t: m.t, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, a: 0, hp: P.hull * (m.t >= 5 ? 1.5 : m.t >= 3 ? 2.5 : 4), hp0: P.hull * (m.t >= 5 ? 1.5 : m.t >= 3 ? 2.5 : 4), cd: 1, size: P.size * 1.3, wander: Math.random() * 6, orbit: 1, hit: 0, elite: m.id, name: `${m.t === 5 ? '海盜戰艦' : '大海盜'}「${m.name}」`, dmgMul: 1.5 });
+    W.pirates.push(pirateEcm({ t: m.t, x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, a: 0, hp: P.hull * (m.t >= 5 ? 1.5 : m.t >= 3 ? 2.5 : 4), hp0: P.hull * (m.t >= 5 ? 1.5 : m.t >= 3 ? 2.5 : 4), cd: 1, size: P.size * 1.3, wander: Math.random() * 6, orbit: 1, hit: 0, elite: m.id, name: `${m.t === 5 ? '海盜戰艦' : '大海盜'}「${m.name}」`, dmgMul: 1.5 }));
     toast(`☠ 雷達偵測到大海盜「${m.name}」的訊號！`);
   }
   function startEvent() {
@@ -1590,21 +1602,21 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // 自動射擊: 最近的海盜 (匿蹤時不開火)
     pl.cd -= dt;
     let target = null, td = hidden ? 0 : s.range;
-    for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < td) { td = d; target = p; } }
+    for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < td && !(jammed(p) && d > 350)) { td = d; target = p; } }
     if (target && pl.cd <= 0 && !pl.dead) {
       pl.cd = 1 / s.rate;
       for (let i = 0; i < s.guns; i++) {
         const [gx, gy] = gunPos(S.cls, i, s.size), ca = Math.cos(pl.a), sa = Math.sin(pl.a);
         const sx = pl.x + gx * ca - gy * sa, sy = pl.y + gx * sa + gy * ca;
         const lead = Math.hypot(target.x - sx, target.y - sy) / 900;
-        const aa = Math.atan2(target.y + target.vy * lead - sy, target.x + target.vx * lead - sx) + rnd(-.03, .03);
+        const aa = Math.atan2(target.y + target.vy * lead - sy, target.x + target.vx * lead - sx) + rnd(-.03, .03) * (1 + 3 * (target.ecm || 0));   // 對方有 ECM: 打不準
         W.shots.push({ x: sx, y: sy, vx: Math.cos(aa) * 900 + pl.vx, vy: Math.sin(aa) * 900 + pl.vy, life: s.range / 900 + .1, dmg: s.dmg, mine: true, w: 2 + S.cls * .6 });
       }
       snd('shot');
     }
     // 電磁炮和飛彈: 射程比較遠, 另外找目標
     let far = null, fd = hidden ? 0 : 1000;
-    for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < fd) { fd = d; far = p; } }
+    for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < fd && !(jammed(p) && d > 350)) { fd = d; far = p; } }
     if (far && !pl.dead) {
       pl.rcd = (pl.rcd || 0) - dt;
       if (s.rails && pl.rcd <= 0 && fd < 950) {
@@ -1643,7 +1655,11 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     for (let i = W.missiles.length - 1; i >= 0; i--) {
       const m = W.missiles[i]; m.life -= dt;
       let tx, ty;
-      if (m.mine) { if (!W.pirates.includes(m.tgt)) m.tgt = W.pirates.reduce((a, q) => !a || Math.hypot(q.x - m.x, q.y - m.y) < Math.hypot(a.x - m.x, a.y - m.y) ? q : a, null); if (m.tgt) { tx = m.tgt.x; ty = m.tgt.y; } }
+      if (m.mine) {
+        if (m.tgt && m.tgt.ecm && !m.ec) { m.ec = 1; if (Math.random() < .2 * m.tgt.ecm) { m.lostT = 1.5; W.floaters.push({ x: m.x, y: m.y - 20, t: .8, text: '被干擾', col: '#c8a0ff' }); } }
+        if (m.lostT > 0) m.lostT -= dt;
+        else { if (!W.pirates.includes(m.tgt)) m.tgt = W.pirates.reduce((a, q) => !a || Math.hypot(q.x - m.x, q.y - m.y) < Math.hypot(a.x - m.x, a.y - m.y) ? q : a, null); if (m.tgt) { tx = m.tgt.x; ty = m.tgt.y; } }
+      }
       else if (!m.lost && !pl.dead) { tx = pl.x; ty = pl.y; }
       if (tx !== undefined) { const da = ang(Math.atan2(ty - m.y, tx - m.x) - m.a); m.a += clamp(da, -m.turn * dt, m.turn * dt); }
       m.vx = lerp(m.vx, Math.cos(m.a) * m.sp, dt * 3); m.vy = lerp(m.vy, Math.sin(m.a) * m.sp, dt * 3);
@@ -1752,7 +1768,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       const aggro = p.boss ? 1400 : 1000;
       // 目標: 玩家或 NPC, 誰近打誰 (太空站附近有防禦, 不打)
       let T = null, Td = aggro;
-      if (!pl.dead && d < (hidden ? 300 : aggro) && !nearSafeStation()) { T = { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, size: s.size, pl: true }; Td = d * .85; }
+      const pjam = s.ecm2 && Math.sin(S.time * 1.7 + (p.jph2 ?? (p.jph2 = Math.random() * 6.283))) > .1 && d > 380;   // 你的進階 ECM 正在干擾這艘海盜的搜索
+      if (!pl.dead && d < (hidden ? 300 : aggro) && !nearSafeStation() && !pjam) { T = { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, size: s.size, pl: true }; Td = d * .85; }
       for (const n of W.npcs) { const dn = Math.hypot(n.x - p.x, n.y - p.y); if (dn < Td && (Math.hypot(n.x, n.y) > 650 || n.escort)) { Td = dn; T = n; } }
       if (p.siege && W.siege && (!T || !T.pl)) T = SIEGE_T;   // 圍城海盜: 沒在打你就打太空站
       p.T = T;
@@ -1852,7 +1869,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   }
   const nearSafeStation = () => W.station && Math.hypot(pl.x, pl.y) < 650 + (ownStation(W.i) ? 250 * defLv() : 0);   // 太空站附近有防禦, 海盜不敢開火
   // 手動發射: 飛彈一次齊射 (每座發射器 1 發), 魚雷一次 1 發; 目標 = 1300 以內最近的海盜
-  function fireTarget() { let best = null, bd = 1300; for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < bd) { bd = d; best = p; } } return best; }
+  function fireTarget() { let best = null, bd = 1300; for (const p of W.pirates) { const d = Math.hypot(p.x - pl.x, p.y - pl.y) - p.size * .5; if (d < bd && !(jammed(p) && d > 350)) { bd = d; best = p; } } return best; }
   function fireMissiles() {
     const s = st(); if (!W || pl.dead || inStation || !s.missiles) return;
     if (S.ammo <= 0) return toast('🚀 飛彈用完了，到太空站補充');
@@ -2032,6 +2049,12 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     // small jellies circling
     for (let k = 0; k < 4; k++) { const a = t * .15 + k * 1.6, d = 260 + k * 50, x = Math.cos(a) * d, y = Math.sin(a) * d, r = 20 + k * 4; const sg = g.createRadialGradient(x, y, 0, x, y, r); sg.addColorStop(0, 'rgba(170,150,255,.45)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
     g.restore();
+  }
+  // ECM 干擾圈: 一般 ECM 是往外擴的藍色細圈; 進階 ECM 是紫色, 干擾中再多一圈閃爍的虛線 (雜訊)
+  function drawEcmRing(x, y, size, lvl, jam) {
+    const t = performance.now() / 1000, col = lvl === 2 ? '190,140,255' : '120,200,255';
+    for (let k = 0; k < 2; k++) { const f = (t * .9 + k * .5) % 1; g.strokeStyle = `rgba(${col},${(1 - f) * .45})`; g.lineWidth = 2; g.beginPath(); g.arc(x, y, size * (1 + f * .9), 0, 7); g.stroke(); }
+    if (jam) { g.strokeStyle = `rgba(${col},${.35 + .3 * Math.random()})`; g.lineWidth = 3; g.setLineDash([4, 7 + Math.random() * 6]); g.beginPath(); g.arc(x, y, size * 1.35, Math.random() * 6, Math.random() * 6 + 6); g.stroke(); g.setLineDash([]); }
   }
   // ---------- 3D 世界 (Babylon.js) ----------
   // 規則和 2D 版完全一樣; 這裡只把太空中的物體畫成 3D. 雷射, 爆炸, 文字, 箭頭, 搖桿仍由原本的 2D 程式畫在上面那層透明畫布.
@@ -2713,6 +2736,19 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     const bgM = new B.StandardMaterial('bgM', scene); bgM.disableLighting = true; bgM.backFaceCulling = false; bg.material = bgM;
     bg.parent = cam; bg.position.z = 30000; bg.isPickable = false; glow.addExcludedMesh(bg);
 
+    // ECM 天線 (2026-12-02): 有裝 ECM 的船背上多一座旋轉的碟形天線; 一般 ECM 天線尖端發藍光, 進階 ECM 發紫光
+    function addDish(n, lvl) {
+      if (!n || !lvl) return n;
+      const d = new B.TransformNode('ecm', scene); d.parent = n; d.position.set(-.15, .5, 0); d.scaling.setAll(1.6);
+      const metal = mat('ecmM', '#aab4c0', { spec: '#ffffff', pow: 40 }), tip = glowMat(lvl === 2 ? 'ecmT2' : 'ecmT1', lvl === 2 ? '#c08aff' : '#7fd8ff');
+      const mast = MB.CreateCylinder('ecmMast', { height: .3, diameter: .05, tessellation: 8 }, scene); mast.material = metal; mast.parent = d; mast.position.y = -.14;
+      const dish = MB.CreateCylinder('ecmDish', { height: .05, diameterTop: .46, diameterBottom: .08, tessellation: 20 }, scene); dish.material = metal; dish.parent = d; dish.rotation.z = .55;
+      const tp = MB.CreateSphere('ecmTip', { diameter: .09, segments: 8 }, scene); tp.material = tip; tp.parent = d; tp.position.set(.09, .1, 0);
+      for (const m of [mast, dish, tp]) { m.isPickable = false; m.renderingGroupId = 1; }
+      (n.metadata || (n.metadata = {})).dish = d; return n;
+    }
+    const spinDish = (n, t) => { const d = n.metadata && n.metadata.dish; if (d) d.rotation.y = t * 2.2; };
+
     // ---- bookkeeping: one 3D node per game object, removed when the object goes away ----
     const pools = {};
     function pool(name, list, make, upd) {
@@ -2761,7 +2797,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       // 星海水母
       pool('jelly', W.jelly ? [W.jelly] : [], () => jellyGroup(), (n, j) => { n.scaling.setAll(110); n.position.set(j.x, 110, -j.y); n.metadata.tick(t, j.heal); });
       // pirates (fortresses stay 2D)
-      pool('pir', W.pirates, p => p.fort ? null : spawn(template('x' + p.t, () => pirateShip(p.t))), (n, p) => {
+      pool('pir', W.pirates, p => p.fort ? null : addDish(spawn(template('x' + p.t, () => pirateShip(p.t))), p.ecm), (n, p) => {
+        spinDish(n, t);
         n.scaling.setAll(p.size); at(n, p.x, p.y, p.a + (p.spin > 0 ? Math.sin(p.spin * 14) * p.spin * .7 : 0)); n.rotation.x = p.spin > 0 ? Math.sin(p.spin * 9) * .5 : 0; setThrust(n, .6);
       });
       // NPC freighters and patrols
@@ -2772,15 +2809,15 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       // distress ship
       pool('sos', W.event && W.event.type === 'distress' ? [W.event] : [], ev => spawn(shipTemplate(ev.race, ev.k)), (n, ev) => { n.scaling.setAll(SHIPS[ev.k].size); at(n, ev.x, ev.y, .4); n.rotation.z = Math.sin(t) * .2; });
       // player
-      const key = S.race + S.cls;
-      if (key !== playerKey) { if (playerNode) playerNode.dispose(); playerNode = spawn(shipTemplate(S.race, S.cls)); playerKey = key; }
+      const s3 = st(), elv = s3.ecm2 ? 2 : s3.ecm ? 1 : 0, key = S.race + S.cls + ':' + elv;   // ECM 裝上或拆下時換一個有 / 沒有天線的模型
+      if (key !== playerKey) { if (playerNode) playerNode.dispose(); playerNode = addDish(spawn(shipTemplate(S.race, S.cls)), elv); playerKey = key; }
       if (playerNode) {
         playerNode.setEnabled(!pl.dead);
         const sz = SHIPS[S.cls].size * (pl.scale || 1); playerNode.scaling.setAll(sz);
         // bank into turns a little
         const md = playerNode.metadata || (playerNode.metadata = {}), turn = pl.a - (md.la ?? pl.a); md.la = pl.a;
         at(playerNode, pl.x, pl.y, pl.a); playerNode.rotation.x = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * 8, -.5, .5);
-        setThrust(playerNode, pl.thrust);
+        setThrust(playerNode, pl.thrust); spinDish(playerNode, t);
         const vis = pl.hid ? .3 + .1 * Math.sin(t * 5) : pl.inv > 0 && Math.floor(pl.inv * 8) % 2 ? .5 : 1;
         playerNode.getChildMeshes().forEach(m => m.visibility = vis);
       }
@@ -2937,6 +2974,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       g.save(); g.translate(p.x, p.y); g.rotate(p.a + (p.spin > 0 ? Math.sin(p.spin * 14) * p.spin * .7 : 0));
       if (!R3) drawShip(g, 'p' + p.t, p.size, PIR[p.t].col, { thrust: .6, flash: p.hit > 0 });
       g.restore();
+      if (p.ecm) drawEcmRing(p.x, p.y, p.size, p.ecm, jammed(p));
       // 狀態: 雷達標記 (藍色瞄準圈), 震暈 (星星), 孢子 (綠色)
       if (p.mark > 0) { g.strokeStyle = 'rgba(120,210,255,.8)'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.arc(p.x, p.y, p.size + 12, 0, 7); g.stroke(); g.setLineDash([]); }
       if (p.stun > 0) { g.font = `${14 + p.size * .2}px sans-serif`; g.textAlign = 'center'; g.fillText('💫', p.x, p.y - p.size - 30); }
@@ -2972,6 +3010,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (!R3) drawShip(g, S.cls, s.size, st().col, { thrust: pl.thrust, race: S.race });
       g.restore();
     }
+    if (!pl.dead) { const s2e = st(); if (s2e.ecm) drawEcmRing(pl.x, pl.y, s2e.size, s2e.ecm2 ? 2 : 1, false); }
     // 子彈
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     for (const b of W.shots) {
@@ -3063,7 +3102,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       else if (m.type === 'survey' && W.stars) targets.push({ x: W.stars[0].x, y: W.stars[0].y, col: '#ffc94a', label: '測' });
     }
     if (W.planet) targets.push({ x: W.planet.x, y: W.planet.y, col: '#ffe08a', label: '探' });
-    for (const p of W.pirates) if (!p.boss && Math.hypot(p.x - cx, p.y - cy) < Math.min(1600, RADAR[S.cls])) targets.push({ x: p.x, y: p.y, col: '#ff6a5a', label: '', small: true });
+    for (const p of W.pirates) if (!p.boss && !(jammed(p) && Math.hypot(p.x - cx, p.y - cy) > 500) && Math.hypot(p.x - cx, p.y - cy) < Math.min(1600, RADAR[S.cls])) targets.push({ x: p.x, y: p.y, col: '#ff6a5a', label: '', small: true });
     for (const t of targets) {
       const dx = (t.x - cx) * zoom, dy = (t.y - cy) * zoom * SQ3;
       if (Math.abs(dx) < VW / 2 - 30 && Math.abs(dy) < VH / 2 - 30) continue;
@@ -3104,7 +3143,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     if (W.jelly) { const [x, y] = P(W.jelly.x, W.jelly.y); mg.fillStyle = W.jelly.cd > 0 ? '#6a5a9a' : '#c8a8ff'; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); }
     if (W.chest) { const [x, y] = P(W.chest.x, W.chest.y); mg.fillStyle = '#ffd860'; mg.fillRect(x - 4, y - 4, 8, 8); }
     if (W.alien) { const [x, y] = P(W.alien.x, W.alien.y); mg.fillStyle = '#e8a0ff'; mg.font = '900 16px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('?', x, y); }
-    for (const p of W.pirates) { if (!p.boss && !p.elite && !p.fort && Math.hypot(p.x - pl.x, p.y - pl.y) > RADAR[S.cls]) continue; const [x, y] = P(p.x, p.y); mg.fillStyle = '#ff5a5a'; mg.beginPath(); mg.arc(x, y, p.fort ? 8 : p.boss ? 7 : 3.5, 0, 7); mg.fill(); }
+    for (const p of W.pirates) { if (jammed(p) && Math.hypot(p.x - pl.x, p.y - pl.y) > 500) continue; if (!p.boss && !p.elite && !p.fort && Math.hypot(p.x - pl.x, p.y - pl.y) > RADAR[S.cls]) continue; const [x, y] = P(p.x, p.y); mg.fillStyle = '#ff5a5a'; mg.beginPath(); mg.arc(x, y, p.fort ? 8 : p.boss ? 7 : 3.5, 0, 7); mg.fill(); }
     const [x, y] = P(pl.x, pl.y); mg.save(); mg.translate(x, y); mg.rotate(pl.a); mg.fillStyle = '#fff'; mg.beginPath(); mg.moveTo(9, 0); mg.lineTo(-6, -6); mg.lineTo(-6, 6); mg.closePath(); mg.fill(); mg.restore();
   }
   function hud() {
@@ -3877,7 +3916,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     else if (b.dataset.net === 'leave') netLeave();
     else if (b.dataset.say) netSayMine(b.dataset.say);
   });
-  window.__sc = { FX, dockFx, spawnFort, startStationMissions, get SIEGE() { return W && W.siege; }, BPS, fireMissiles, fireTorpedo, ownStation, ALIENS, contact, genOffers, get tab() { return tab; }, NET, netHost, netJoin, netSayMine, netLeave, joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
+  window.__sc = { spawnGuard, FX, dockFx, spawnFort, startStationMissions, get SIEGE() { return W && W.siege; }, BPS, fireMissiles, fireTorpedo, ownStation, ALIENS, contact, genOffers, get tab() { return tab; }, NET, netHost, netJoin, netSayMine, netLeave, joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
 })();
 </script>
 </html>
