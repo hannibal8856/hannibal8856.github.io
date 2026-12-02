@@ -313,13 +313,14 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     holo2: { name: '高級全像甲板', icon: '🌌', cat: 'l', bp: 'holo2', size: 2, min: 3, cost: 14000, morale: 50, desc: '士氣上限 +50，士氣回升更快' },
     printer: { name: '3D 列印修復機', icon: '🖨️', cat: 's', bp: 'printer', size: 1, min: 1, cost: 5000, desc: '沒被打 3 秒後自動修船體，每台每秒 0.6%（最多算 2 台）。每修好 1/8 船體用掉 1 箱零件，沒有零件就停' },
     gym: { name: '健身房', icon: '🏋️', cat: 'l', bp: 'gym', size: 1, min: 1, cost: 3500, morale: 12, desc: '士氣上限 +12，船員體能好，船體 +8%' },
-    qtorp: { name: '量子魚雷發射管', icon: '☢️', cat: 'w', bp: 'qtorp', size: 2, min: 3, cost: 24000, desc: '手動發射的重型魚雷：飛得慢但威力極大，爆炸會波及附近的敵人。每座裝 4 發' },
+    qtorp: { name: '量子魚雷發射管', icon: '☢️', cat: 'w', bp: 'qtorp', size: 2, min: 1,   // 2026-12-02 使用者要求: 驅逐艦以上 (原本戰鬥巡洋艦以上)
+    cost: 24000, desc: '手動發射的重型魚雷：飛得慢但威力極大，爆炸會波及附近的敵人。每座裝 4 發' },
     bigmag: { name: '大型飛彈庫', icon: '🗄️', cat: 's', bp: 'bigmag', size: 1, min: 2, cost: 6000, desc: '飛彈上限 +16 發；有魚雷發射管時魚雷上限 +2 發' },
   };
   // 研發 (只能在自己種族的太空站): 一次付清, 存在 S.bp; 本國防衛是等級 S.def (0~3)
   const BPS = [
     { k: 'dread', icon: '🛳', name: '無畏艦藍圖', cost: 180000, rep: 25, desc: '比戰艦更大的第 6 級船：裝備槽 15 格、8 座砲塔、船員 45 人。研發後要到自己種族的船廠買（需要先有戰艦）。' },
-    { k: 'qtorp', icon: '☢️', name: '量子魚雷', cost: 70000, rep: 15, desc: '解鎖「量子魚雷發射管」（戰鬥巡洋艦以上）。魚雷只能手動發射，威力是飛彈的 10 倍以上，還會波及附近敵人。' },
+    { k: 'qtorp', icon: '☢️', name: '量子魚雷', cost: 70000, rep: 15, desc: '解鎖「量子魚雷發射管」（驅逐艦以上）。魚雷只能手動發射，威力是飛彈的 10 倍以上，還會波及附近敵人。' },
     { k: 'bigmag', icon: '🗄️', name: '大型飛彈庫', cost: 25000, rep: 8, desc: '解鎖「大型飛彈庫」：飛彈上限 +16 發，魚雷上限 +2 發。' },
     { k: 'holo2', icon: '🌌', name: '高級全像甲板', cost: 40000, rep: 12, desc: '解鎖「高級全像甲板」：士氣上限 +50，士氣回升更快。' },
     { k: 'printer', icon: '🖨️', name: '3D 列印修復', cost: 35000, rep: 8, desc: '解鎖「3D 列印修復機」：在太空中用零件印出新的船殼，沒被打時慢慢修好船體。不用回太空站，但會消耗貨艙裡的零件。' },
@@ -1110,7 +1111,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
       if (r === br || L() < .3) continue;
       for (let t = 0; t < 20; t++) { const a = L() * 6.283, [x, y] = at(r, a), pr = 110 + L() * 160; if (inB(x, y, 4900) && Math.hypot(x, y) > 1500 && farG(x, y, 700)) { planets.push({ x, y, r: pr, spr: Math.floor(L() * SYS.length), name: sy.name + ROMAN[orbits.indexOf(r)] }); break; } }
     }
-    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] }; W.jelly = jellyFor(i);
+    W = { i, rocks, npcs: [], npcT: 0, pirates: [], shots: [], missiles: [], tracers: [], fighters: [], waves: [], spores: [], parts: [], flashes: [], loot: [], gates, stars, sun: { x: sx, y: sy0 }, orbits, planets, belts: clist, station: sy.station ? { x: 0, y: 0, r: 90 } : null, spawnT: 2, bossSpawned: false, floaters: [] }; W.jelly = jellyHere(i);
     // 沒有太空站的星系: 海盜要塞 (可以攻打, 打下後 30 分鐘重建; 重建中只剩廢墟)
     if (!sy.station) { const down = S.fortDown[i]; if (down != null && S.time - down < FORT_REBUILD) W.base = { x: 0, y: 0, r: 110, hp: 1, ruin: true }; else if (i !== BOSS_SYS || S.bossDead) spawnFort(); }   // 頭目星系: 打倒赤牙後要塞才出現, 免得兩邊夾擊
     // 一開始的海盜
@@ -1999,10 +2000,29 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
   // ---------- 繪圖 ----------
   // ---------- 星海水母 (2026-12-02 使用者要求, 取代太空美人魚; 2D 和 3D 版都有) ----------
-  // 每個星系固定有一隻, 在出生點附近慢慢漂. 發現玩家的船受傷 (900 以內) 就漂過來, 260 以內慢慢修好船體並提高士氣 (最多 +20, 可以超過上限),
+  // (原本每個星系一隻, 現在整個宇宙 2 隻, 見 jellyPlan) 在星系裡的出生點附近慢慢漂. 發現玩家的船受傷 (900 以內) 就漂過來, 260 以內慢慢修好船體並提高士氣 (最多 +20, 可以超過上限),
   // 修好後休息 150 秒. 也會修附近受傷的友軍 NPC.
   // 2026-12-02 使用者要求: 進入雷達範圍時提示 "太空水母出現" (像以前的美人魚); 士氣低於 JELLY_LOW 時, 在雷達範圍內也會漂過來, 提高士氣 +20 才離開.
   const JELLY_LOW = 40;
+  // 2026-12-02 使用者要求: 水母太多了, 整個宇宙只留 2 隻, 隨機在星系間移動.
+  // 行程由存檔種子決定 (不用另外存檔): 每隻在一個星系待 3~7 分鐘 (遊戲時間 S.time), 再從跳躍門漂到相鄰的星系;
+  // 兩隻不會待在同一個星系. jellyAt(t) 回傳 t 時各隻所在的星系.
+  let JPLAN = null;
+  function jellyPlan(tMax) {
+    if (!JPLAN || JPLAN.seed !== S.seed) {
+      const R = prng((S.seed || 1) * 977 + 31), a = Math.floor(R() * SYS.length); let b = Math.floor(R() * SYS.length); if (b === a) b = (a + 1) % SYS.length;
+      JPLAN = { seed: S.seed, R, legs: [[{ sys: a, t: 0 }], [{ sys: b, t: 0 }]], next: [120 + R() * 240, 180 + R() * 240] };
+    }
+    const P = JPLAN;
+    while (Math.min(P.next[0], P.next[1]) <= tMax + 600) {
+      const k = P.next[0] <= P.next[1] ? 0 : 1, cur = P.legs[k][P.legs[k].length - 1].sys, other = P.legs[1 - k][P.legs[1 - k].length - 1].sys;
+      const nb = LINKS.filter(l => l.includes(cur)).map(l => l[0] === cur ? l[1] : l[0]).filter(j => j !== other);
+      if (nb.length) P.legs[k].push({ sys: nb[Math.floor(P.R() * nb.length)], t: P.next[k] });
+      P.next[k] += 180 + P.R() * 240;
+    }
+    return P;
+  }
+  function jellyAt(t) { const P = jellyPlan(t); return P.legs.map(L => { let i = L.length - 1; while (i > 0 && L[i].t > t) i--; return { sys: L[i].sys, prev: i > 0 ? L[i - 1].sys : null, next: L[i + 1] ? L[i + 1].sys : null }; }); }
   function jellyFor(i) {
     const R = prng((S.seed || 1) * 31 + i * 7919 + 17);
     let x = 0, y = 0;
@@ -2014,13 +2034,32 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     }
     return { x0: x, y0: y, x, y, ph: R() * 50, cd: 0, boost: 0, heal: false, seen: false };
   }
+  // 進星系時: 有水母待在這裡才放一隻 (k 是第幾隻)
+  function jellyHere(i) { const k = jellyAt(S.time).findIndex(o => o.sys === i); if (k < 0) return null; const j = jellyFor(i); j.k = k; return j; }
   function updateJelly(dt) {
-    const j = W.jelly; if (!j || !pl) return;
+    if (!pl) return;
+    const at = jellyAt(S.time);
+    // 有水母從跳躍門漂進來
+    if (!W.jelly) {
+      const k = at.findIndex(o => o.sys === W.i);
+      if (k >= 0) { const gt = W.gates.find(q => q.to === at[k].prev) || W.gates[0], j = jellyFor(W.i); j.k = k; if (gt) { j.x = gt.x; j.y = gt.y; } W.jelly = j; }
+      return;
+    }
+    const j = W.jelly;
+    // 該走了: 正在幫你修船或提高士氣時等它弄完, 之後漂到往下一個星系的跳躍門消失
+    if (at[j.k].sys !== W.i && !j.heal && !j.mm && !j.leave) { const gt = W.gates.find(q => q.to === at[j.k].sys) || W.gates[0]; j.leave = gt ? { x: gt.x, y: gt.y, to: gt.to } : { x: j.x, y: j.y, to: at[j.k].sys }; j.seen = false; }
+    if (j.leave) {
+      j.ph += dt;
+      const dx = j.leave.x - j.x, dy = j.leave.y - j.y, dd = Math.hypot(dx, dy), v = Math.min(dd, 140 * dt);
+      if (dd > 4) { j.x += dx / dd * v; j.y += dy / dd * v; }
+      if (dd < 90) { if (Math.hypot(pl.x - j.x, pl.y - j.y) < RADAR[S.cls]) toast(`🪼 太空水母穿過跳躍門，往${SYS[j.leave.to].name}漂走了`); W.jelly = null; }
+      return;
+    }
     j.ph += dt; j.cd = Math.max(0, j.cd - dt);
     const s = st(), d = Math.hypot(pl.x - j.x, pl.y - j.y);
     const hurt = !pl.dead && pl.hull < s.hull * .98, low = !pl.dead && S.morale < JELLY_LOW, rr = RADAR[S.cls];
     // 進入雷達範圍: 提示一次, 離開 1.3 倍雷達範圍後才會再提示
-    if (!pl.dead && d < rr && !j.near) { j.near = true; if (!(low && j.cd <= 0)) toast('🪼 太空水母出現！'); }   // 士氣低時會直接接著「正朝你漂過來」的提示
+    if (!pl.dead && d < rr && !j.near) { j.near = true; if (!((low || (hurt && d < 900)) && j.cd <= 0)) toast('🪼 太空水母出現！'); }   // 士氣低時會直接接著「正朝你漂過來」的提示
     else if (d > rr * 1.3) j.near = false;
     let tx = j.x0 + Math.cos(j.ph * .07) * 260, ty = j.y0 + Math.sin(j.ph * .05) * 200;
     if (j.cd <= 0 && ((hurt && d < Math.max(900, low ? rr : 0)) || (low && d < rr) || (j.mm && d < rr))) {
@@ -4044,7 +4083,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     else if (b.dataset.net === 'leave') netLeave();
     else if (b.dataset.say) netSayMine(b.dataset.say);
   });
-  window.__sc = { spawnGuard, FX, dockFx, spawnFort, startStationMissions, get SIEGE() { return W && W.siege; }, BPS, fireMissiles, fireTorpedo, ownStation, ALIENS, contact, genOffers, get tab() { return tab; }, NET, netHost, netJoin, netSayMine, netLeave, joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
+  window.__sc = { jellyAt, spawnGuard, FX, dockFx, spawnFort, startStationMissions, get SIEGE() { return W && W.siege; }, BPS, fireMissiles, fireTorpedo, ownStation, ALIENS, contact, genOffers, get tab() { return tab; }, NET, netHost, netJoin, netSayMine, netLeave, joinOfficer, assignPost, offBonus, offPower, POSTS, startEvent, explore, giveRelic, spawnElite, PLANET_SYS, RADAR, npcWant, SLOTS, openLayout, fitClick, get LY() { return LY; }, get S() { return S; }, get W() { return W; }, get pl() { return pl; }, SHIPS, PIR, SYS, LINKS, RACES, BOSS_SYS, dock, jump, update, st, stOf, cargoUsed, killPirate, start, newSave, hops, openStart, drawShip };
 })();
 </script>
 </html>
