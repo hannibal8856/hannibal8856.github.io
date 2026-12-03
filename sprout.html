@@ -1,0 +1,640 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#12202c">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<title>小芽遠征隊</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;font-family:"Noto Sans TC",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font-weight:900;font-size:14px;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap}
+.lb.ok{color:#9dff8a}
+.bar{position:absolute;left:0;top:0;width:54px;height:7px;margin-left:-27px;border-radius:4px;background:#0008;overflow:hidden;border:1px solid #fff8}
+.bar i{display:block;height:100%;background:#ff5a4a}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px));display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.chip{background:#0b1a0fd0;border:1.5px solid #6fbf5a;border-radius:12px;padding:6px 10px;font-weight:900;font-size:15px;line-height:1.3}
+.chip small{display:block;font-size:11px;font-weight:700;color:#bfe6b0}
+#hud .grow{flex:1}
+#helpBtn{pointer-events:auto;font:inherit;font-weight:900;font-size:16px;width:40px;height:40px;border-radius:50%;border:1.5px solid #6fbf5a;background:#0b1a0fd0;color:#fff}
+#btns{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:grid;grid-template-columns:auto auto;gap:12px;align-items:end}
+.bt{font:inherit;font-weight:900;border:0;border-radius:50%;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;box-shadow:0 4px 0 #0006}
+.bt span{font-size:11px;font-weight:700}
+#throwBtn{width:86px;height:86px;font-size:30px;background:#e8792a;grid-column:2}
+#whistleBtn{width:74px;height:74px;font-size:26px;background:#2a8ae8;grid-column:1;grid-row:1}
+#dismissBtn{width:56px;height:56px;font-size:20px;background:#6a7a5a;grid-column:2;justify-self:center}
+.bt:active,.bt.on{transform:translateY(3px);box-shadow:0 1px 0 #0006}
+#stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #fff6;background:#fff1;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:#fff8}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);max-width:90vw;background:#0b1a0fe8;border:1.5px solid #ffd36a;color:#ffe9a8;font-weight:900;padding:8px 14px;border-radius:12px;text-align:center;pointer-events:none;transition:opacity .3s}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05100acc;padding:16px;z-index:10}
+.dlg{width:min(460px,100%);max-height:100%;overflow:auto;background:#0f2416;border:2px solid #6fbf5a;border-radius:18px;padding:18px 18px 16px}
+.dlg h1{margin:0 0 6px;font-size:28px;font-weight:900;color:#c8ff9a}
+.dlg h2{margin:14px 0 4px;font-size:16px;color:#ffd36a}
+.dlg p,.dlg li{font-size:14px;line-height:1.6;color:#e2f2da;margin:4px 0}
+.dlg ul{padding-left:20px;margin:4px 0}
+.go{display:block;width:100%;margin-top:14px;font:inherit;font-weight:900;font-size:20px;padding:12px;border:0;border-radius:14px;background:#5ac83a;color:#08200a;box-shadow:0 4px 0 #2a6a1a}
+#err{position:fixed;left:12px;right:12px;bottom:12px;background:#400;color:#fff;padding:10px;border-radius:10px;font-size:13px;z-index:20}
+</style>
+<body>
+<canvas id="cv"></canvas>
+<div id="labels"></div>
+<div id="hud" hidden>
+  <div class="chip">🚀 零件 <span id="hParts">0</span>／3<small id="hTime">0:00</small></div>
+  <div class="chip">🌱 <span id="hFollow">0</span><small>跟著你・全部 <span id="hTotal">0</span></small></div>
+  <span class="grow"></span>
+  <button id="helpBtn" type="button" aria-label="說明">?</button>
+</div>
+<div id="btns" hidden>
+  <button class="bt" id="whistleBtn" type="button">📣<span>吹哨</span></button>
+  <button class="bt" id="throwBtn" type="button">🫳<span>丟</span></button>
+  <button class="bt" id="dismissBtn" type="button">✋<span>解散</span></button>
+</div>
+<div id="stick" hidden><i></i></div>
+<div id="toast" hidden></div>
+
+<div class="screen" id="startScr">
+  <div class="dlg">
+    <h1>🌱 小芽遠征隊</h1>
+    <p>太空人小星的火箭迷路墜落在一座後院。火箭摔掉了 3 個零件，對小小的太空人來說，每一個都比房子還大……</p>
+    <p>還好院子裡長著一種會走路的<b>小芽精靈</b>。把它們從土裡拔出來，帶著它們把零件搬回火箭！</p>
+    <h2>怎麼玩</h2>
+    <ul>
+      <li><b>走路</b>：手指按住螢幕左半邊拖曳（電腦：WASD 或方向鍵）。走過地上冒出的葉子就會把小芽拔出來。</li>
+      <li><b>🫳 丟</b>：把一隻小芽丟到前方的準星（電腦：滑鼠指著地面點左鍵，或空白鍵）。丟到東西上它就會去搬，丟到蟲身上就會去打。</li>
+      <li><b>📣 吹哨</b>：按住，把準星附近的小芽叫回來跟著你（電腦：滑鼠右鍵或 E）。</li>
+      <li><b>✋ 解散</b>：讓跟著你的小芽停下來；在東西旁邊解散，它們會自己去搬（電腦：Q）。</li>
+    </ul>
+    <h2>小提示</h2>
+    <ul>
+      <li>東西上的數字是需要幾隻小芽才搬得動，人越多走越快。</li>
+      <li>把花蜜球和打倒的蟲搬回<b>芽芽母株</b>（大花苞），會長出新的小芽。</li>
+      <li>斑點甲蟲會吃小芽！多丟幾隻上去一起打。</li>
+    </ul>
+    <button class="go" id="goBtn" type="button">出發！</button>
+  </div>
+</div>
+<div class="screen" id="winScr" hidden>
+  <div class="dlg">
+    <h1>🚀 火箭修好了！</h1>
+    <p id="winText"></p>
+    <button class="go" id="againBtn" type="button">再玩一次</button>
+  </div>
+</div>
+<div id="err" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@6.49.0/babylon.js"></script>
+<script>
+(() => {
+  // 小芽遠征隊 (2026-12-03): 類似皮克敏的玩法 (指揮一群小生物搬東西, 打蟲, 拆籬笆), 角色和畫面都是原創的.
+  // 第一版是使用者選的「小試玩版」: 一張小地圖, 3 個火箭零件, 一種小芽, 兩隻甲蟲, 一道籬笆. 3D 斜俯視用 Babylon.js.
+  const $ = id => document.getElementById(id);
+  const B = window.BABYLON;
+  if (!B) { $('err').hidden = false; $('err').textContent = '3D 引擎載入失敗，請確認網路連線後重新整理。'; return; }
+  const cv = $('cv');
+  const engine = new B.Engine(cv, true, { stencil: false, preserveDrawingBuffer: false }, true);
+  engine.setHardwareScalingLevel(1 / Math.min(2, devicePixelRatio || 1));
+  const scene = new B.Scene(engine);
+  scene.clearColor = new B.Color4(.55, .78, .95, 1);
+  const V = (x, y, z) => new B.Vector3(x, y, z), C3 = h => B.Color3.FromHexString(h), MB = B.MeshBuilder;
+  const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+  // ---------- 材質 ----------
+  const mats = {};
+  function mat(key, col, o = {}) {
+    if (mats[key]) return mats[key];
+    const m = new B.StandardMaterial(key, scene);
+    m.diffuseColor = C3(col); m.specularColor = C3(o.spec || '#222222'); m.specularPower = o.pow || 32;
+    if (o.em) m.emissiveColor = C3(o.em);
+    if (o.alpha != null) m.alpha = o.alpha;
+    if (o.tex) m.diffuseTexture = o.tex;
+    return mats[key] = m;
+  }
+  function dynTex(name, w, h, draw) { const t = new B.DynamicTexture(name, { width: w, height: h }, scene, true); draw(t.getContext(), w, h); t.update(); return t; }
+
+  // ---------- 燈光和鏡頭 ----------
+  const hemi = new B.HemisphericLight('h', V(0, 1, 0), scene); hemi.intensity = .75; hemi.groundColor = C3('#4a5a3a');
+  const sun = new B.DirectionalLight('s', V(-.4, -1, .5), scene); sun.intensity = .75;
+  const cam = new B.ArcRotateCamera('c', -Math.PI / 2, .9, 26, V(0, 0, 0), scene);
+  cam.fov = .8; cam.minZ = .5; cam.maxZ = 400;
+  function fitCam() { const asp = engine.getRenderWidth() / engine.getRenderHeight(); cam.radius = asp < 1 ? 30 : 24; }
+
+  // ---------- 地圖 ----------
+  // 座標: x 往右, z 往上 (畫面上方是北); 地圖 -40..40
+  const MAP = 40;
+  const obst = [];          // 圓形障礙 {x, z, r}
+  const boxes = [];         // 方形障礙 {x0, x1, z0, z1, wall?}
+  const grassTex = dynTex('grass', 512, 512, (x, w, h) => {
+    x.fillStyle = '#5a9a3a'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5000; i++) { const g = 120 + Math.random() * 80 | 0; x.fillStyle = `rgba(${g * .45 | 0},${g},${g * .3 | 0},.5)`; x.fillRect(Math.random() * w, Math.random() * h, 2, 5 + Math.random() * 5); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(70,110,40,.25)'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 20 + Math.random() * 40, 0, 7); x.fill(); }
+  });
+  grassTex.uScale = grassTex.vScale = 8;
+  const ground = MB.CreateGround('ground', { width: MAP * 2 + 20, height: MAP * 2 + 20 }, scene);
+  ground.material = mat('grass', '#ffffff', { tex: grassTex });
+  // 外圍樹籬
+  const hedgeM = mat('hedge', '#2f6a24');
+  for (const [x, z, w, d] of [[0, MAP + 2, MAP * 2 + 8, 4], [0, -MAP - 2, MAP * 2 + 8, 4], [MAP + 2, 0, 4, MAP * 2 + 8], [-MAP - 2, 0, 4, MAP * 2 + 8]]) {
+    const m = MB.CreateBox('hedge', { width: w, height: 3.5, depth: d }, scene); m.position.set(x, 1.75, z); m.material = hedgeM;
+    for (let k = 0; k < 30; k++) { const s = MB.CreateSphere('hb', { diameter: rnd(2.5, 4), segments: 6 }, scene); s.material = hedgeM; s.position.set(x + (w > d ? rnd(-w / 2, w / 2) : rnd(-1, 1)), rnd(2.8, 3.6), z + (d > w ? rnd(-d / 2, d / 2) : rnd(-1, 1))); }
+  }
+  // 石頭
+  const rockM = mat('rock', '#8a8a82');
+  for (const [x, z, r] of [[-8, 16, 2.2], [12, 10, 1.8], [-24, -4, 2.6], [24, 6, 2], [6, -24, 2.4], [-30, 22, 3], [30, 28, 2.4], [-4, -30, 2], [32, -30, 2.2]]) {
+    const m = MB.CreateSphere('rock', { diameter: r * 2, segments: 8 }, scene); m.scaling.y = .55; m.position.set(x, r * .3, z); m.material = rockM; m.rotation.y = Math.random() * 6;
+    obst.push({ x, z, r: r * .95 });
+  }
+  // 小池塘 (擋路)
+  { const p = MB.CreateDisc('pond', { radius: 5, tessellation: 32 }, scene); p.rotation.x = Math.PI / 2; p.position.set(22, .04, 22); p.material = mat('pond', '#3a8ad8', { spec: '#ffffff', pow: 64, alpha: .9 });
+    const rim = MB.CreateTorus('rim', { diameter: 10.2, thickness: .5, tessellation: 32 }, scene); rim.position.set(22, .1, 22); rim.material = rockM; obst.push({ x: 22, z: 22, r: 5.2 }); }
+  // 裝飾的花
+  { const stemM = mat('stem', '#3a7a2a'), cols = ['#ff6a8a', '#ffd34a', '#ffffff', '#b88aff', '#ff9a3a'];
+    const stem0 = MB.CreateCylinder('st', { height: 1.6, diameter: .12, tessellation: 5 }, scene); stem0.material = stemM; stem0.position.y = -50;
+    const heads = cols.map((c, i) => { const h = MB.CreateSphere('fh', { diameter: .7, segments: 6 }, scene); h.scaling.y = .45; h.bakeCurrentTransformIntoVertices(); h.material = mat('fl' + i, c); h.position.y = -50; return h; });
+    for (let i = 0; i < 70; i++) { const x = rnd(-MAP + 2, MAP - 2), z = rnd(-MAP + 2, MAP - 2); if (Math.hypot(x, z) < 9) continue; const s = stem0.createInstance('s'); s.position.set(x, .8, z); const h = heads[i % heads.length].createInstance('h'); h.position.set(x, 1.6, z); }
+  }
+  // 花圃角落 (三面磚牆, 開口朝向火箭, 用籬笆擋住)
+  const brickM = mat('brick', '#b4644a');
+  const FEN = { x0: 13, x1: 25, z0: -25, z1: -13 };
+  for (const [x0, x1, z0, z1] of [[FEN.x0, FEN.x1, FEN.z0 - .6, FEN.z0], [FEN.x1, FEN.x1 + .6, FEN.z0 - .6, FEN.z1], [FEN.x0, FEN.x1, FEN.z1, FEN.z1 + .6]]) {
+    const m = MB.CreateBox('wall', { width: x1 - x0, height: 2.2, depth: z1 - z0 }, scene); m.position.set((x0 + x1) / 2, 1.1, (z0 + z1) / 2); m.material = brickM; boxes.push({ x0, x1, z0, z1 });
+  }
+
+  // ---------- 火箭 (墜落) 和芽芽母株 ----------
+  const SHIP = { x: -3, z: 2 }, BASE = { x: 5, z: 3 };
+  const ship = new B.TransformNode('ship', scene); ship.position.set(SHIP.x, 0, SHIP.z);
+  { const body = MB.CreateCylinder('sb', { height: 5, diameter: 2.2, tessellation: 20 }, scene); body.material = mat('shipW', '#f2f2f2', { spec: '#ffffff', pow: 64 }); body.parent = ship; body.position.y = 2.5;
+    const nose = MB.CreateCylinder('sn', { height: 2, diameterTop: 0, diameterBottom: 2.2, tessellation: 20 }, scene); nose.material = mat('shipR', '#e84a3a'); nose.parent = ship; nose.position.y = 6;
+    const win = MB.CreateSphere('sw', { diameter: .9, segments: 10 }, scene); win.material = mat('shipG', '#7ad0ff', { em: '#1a4a6a', spec: '#ffffff', pow: 90 }); win.parent = ship; win.position.set(0, 3.8, -1);
+    for (let k = 0; k < 3; k++) { const f = MB.CreateBox('fin', { width: .2, height: 1.6, depth: 1.2 }, scene); f.material = mats.shipR; f.parent = ship; const a = k / 3 * 6.283; f.position.set(Math.cos(a) * 1.2, .8, Math.sin(a) * 1.2); f.rotation.y = -a; }
+    ship.rotation.z = .22; ship.rotation.x = -.1; obst.push({ x: SHIP.x, z: SHIP.z, r: 1.6 }); }
+  const base = new B.TransformNode('base', scene); base.position.set(BASE.x, 0, BASE.z);
+  let baseBulb;
+  { const st = MB.CreateCylinder('bs', { height: 3, diameterTop: .5, diameterBottom: .9, tessellation: 10 }, scene); st.material = mat('stem', '#3a7a2a'); st.parent = base; st.position.y = 1.5;
+    baseBulb = MB.CreateSphere('bb', { diameter: 2.6, segments: 16 }, scene); baseBulb.scaling.y = 1.15; baseBulb.material = mat('bulb', '#ff8ab0', { em: '#4a1a2a' }); baseBulb.parent = base; baseBulb.position.y = 4;
+    for (let k = 0; k < 6; k++) { const pt = MB.CreateSphere('bp', { diameter: 1.6, segments: 8 }, scene); pt.scaling.set(1, .25, .55); pt.material = mat('petal', '#ffc0d8'); pt.parent = base; const a = k / 6 * 6.283; pt.position.set(Math.cos(a) * 1.2, 2.9, Math.sin(a) * 1.2); pt.rotation.y = -a; pt.rotation.z = -.4; }
+    for (let k = 0; k < 5; k++) { const lf = MB.CreateSphere('bl', { diameter: 2, segments: 8 }, scene); lf.scaling.set(1, .12, .45); lf.material = mat('leafG', '#4ab83a'); lf.parent = base; const a = k / 5 * 6.283 + .3; lf.position.set(Math.cos(a) * 1, .3, Math.sin(a) * 1); lf.rotation.y = -a; }
+    obst.push({ x: BASE.x, z: BASE.z, r: 1.1 }); }
+
+  // ---------- 籬笆 (丟小芽上去打掉) ----------
+  const fence = { x0: FEN.x0 - .4, x1: FEN.x0 + .2, z0: FEN.z0, z1: FEN.z1, hp: 60, hp0: 60, alive: true, node: new B.TransformNode('fence', scene) };
+  { const wood = mat('wood', '#a8783a');
+    for (let k = 0; k < 9; k++) { const p = MB.CreateBox('pk', { width: .3, height: 2.4, depth: 1.1 }, scene); p.material = wood; p.parent = fence.node; p.position.set(FEN.x0 - .1, 1.2, FEN.z0 + .7 + k * 1.33); }
+    for (const y of [.7, 1.7]) { const r = MB.CreateBox('rl', { width: .2, height: .25, depth: FEN.z1 - FEN.z0 }, scene); r.material = wood; r.parent = fence.node; r.position.set(FEN.x0 - .3, y, (FEN.z0 + FEN.z1) / 2); }
+    boxes.push(fence.box = { x0: fence.x0, x1: fence.x1, z0: fence.z0, z1: fence.z1, fence: true }); }
+
+  // ---------- 碰撞 ----------
+  function collide(o, r) {
+    for (const c of obst) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), m = c.r + r; if (d < m && d > 1e-4) { o.x = c.x + dx / d * m; o.z = c.z + dz / d * m; } }
+    for (const b of boxes) {
+      if (b.fence && !fence.alive) continue;
+      const cx = clamp(o.x, b.x0, b.x1), cz = clamp(o.z, b.z0, b.z1), dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz);
+      if (d < r) { if (d > 1e-4) { o.x = cx + dx / d * r; o.z = cz + dz / d * r; } else { const l = o.x - b.x0, rr = b.x1 - o.x, u = b.z1 - o.z, dn = o.z - b.z0, mn = Math.min(l, rr, u, dn); if (mn === l) o.x = b.x0 - r; else if (mn === rr) o.x = b.x1 + r; else if (mn === u) o.z = b.z1 + r; else o.z = b.z0 - r; } }
+    }
+    o.x = clamp(o.x, -MAP + r, MAP - r); o.z = clamp(o.z, -MAP + r, MAP - r);
+  }
+  // 從 a 到 b 的直線有沒有被方形障礙擋住 (只看籬笆和磚牆)
+  function blockedBox(a, b) {
+    for (const bx of boxes) { if (bx.fence && !fence.alive) continue; for (let t = 0; t <= 1; t += .05) { const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (x > bx.x0 - .3 && x < bx.x1 + .3 && z > bx.z0 - .3 && z < bx.z1 + .3) return true; } }
+    return false;
+  }
+
+  // ---------- 太空人 ----------
+  const P = { x: 0, z: 7, a: Math.PI / 2, vx: 0, vz: 0, stun: 0, node: new B.TransformNode('player', scene) };
+  { const suit = mat('suit', '#f4f4f0', { spec: '#ffffff' }), orange = mat('orange', '#ff8a2a');
+    const body = MB.CreateCapsule('pb', { radius: .45, height: 1.4 }, scene); body.material = suit; body.parent = P.node; body.position.y = .75;
+    const helm = MB.CreateSphere('ph', { diameter: 1.15, segments: 16 }, scene); helm.material = mat('helm', '#cfe8ff', { spec: '#ffffff', pow: 96, alpha: .55 }); helm.parent = P.node; helm.position.y = 1.75;
+    const face = MB.CreateSphere('pf', { diameter: .8, segments: 12 }, scene); face.material = mat('face', '#ffd8b8'); face.parent = P.node; face.position.y = 1.72;
+    const visor = MB.CreateSphere('pv', { diameter: .5, segments: 10 }, scene); visor.scaling.set(.5, .4, 1); visor.material = mat('eye', '#1a1a1a'); visor.parent = P.node; visor.position.set(.36, 1.78, 0);
+    const pack = MB.CreateBox('pp', { width: .45, height: .8, depth: .7 }, scene); pack.material = orange; pack.parent = P.node; pack.position.set(-.45, .95, 0);
+    const ant = MB.CreateCylinder('pa', { height: .7, diameter: .05 }, scene); ant.material = mats.eye; ant.parent = P.node; ant.position.set(0, 2.55, 0);
+    P.light = MB.CreateSphere('pl', { diameter: .22, segments: 8 }, scene); P.light.material = mat('plight', '#ff3a3a', { em: '#ff2a2a' }); P.light.parent = P.node; P.light.position.set(0, 2.92, 0);
+    for (const s of [-1, 1]) { const leg = MB.CreateCylinder('pg', { height: .45, diameter: .3 }, scene); leg.material = orange; leg.parent = P.node; leg.position.set(0, .15, s * .22); (P.legs || (P.legs = [])).push(leg); }
+  }
+  // 影子 (簡單的圓)
+  const shadowM = mat('shadow', '#000000', { alpha: .28 }); shadowM.disableLighting = true;
+  // 注意: instance 不會繼承來源的縮放和旋轉, 所以模板要先把變形烘進頂點 (bakeCurrentTransformIntoVertices)
+  const shadow0 = MB.CreateDisc('sh', { radius: .5, tessellation: 16 }, scene); shadow0.rotation.x = Math.PI / 2; shadow0.bakeCurrentTransformIntoVertices(); shadow0.material = shadowM; shadow0.position.y = -50;
+  const pShadow = shadow0.createInstance('ps'); pShadow.scaling.setAll(1.6);
+
+  // 準星和哨音圈
+  const cursor = MB.CreateTorus('cur', { diameter: 1.2, thickness: .12, tessellation: 24 }, scene); cursor.material = mat('cur', '#ffffff', { em: '#ffffff' }); cursor.material.disableLighting = true;
+  const whistleRing = MB.CreateTorus('wr', { diameter: 2, thickness: .1, tessellation: 40 }, scene); whistleRing.material = mat('wr', '#ffd34a', { em: '#ffd34a', alpha: .8 }); whistleRing.material.disableLighting = true; whistleRing.isVisible = false;
+  const aimLine = MB.CreateDashedLines('aim', { points: [V(0, .1, 0), V(1, .1, 0)], dashSize: 2, gapSize: 2, dashNb: 30, updatable: true }, scene); aimLine.color = C3('#ffffff'); aimLine.alpha = .5;
+
+  // ---------- 小芽精靈 ----------
+  // 狀態: buried (只露出葉子) / idle / follow / thrown / carry / attack (黏在蟲上) / wall (打籬笆) / goto (走去做事)
+  const sprBody = MB.CreateSphere('sb0', { diameter: .55, segments: 10 }, scene); sprBody.scaling.set(1, 1.25, 1); sprBody.material = mat('spr', '#bfe86a', { em: '#2a3a10' });
+  const sprEye = MB.CreateSphere('se0', { diameter: .11, segments: 6 }, scene); sprEye.material = mats.eye;
+  const sprStem = MB.CreateCylinder('ss0', { height: .45, diameter: .05, tessellation: 4 }, scene); sprStem.material = mats.stem;
+  const sprLeaf = MB.CreateSphere('sl0', { diameter: .5, segments: 6 }, scene); sprLeaf.scaling.set(1, .12, .5); sprLeaf.material = mat('sleaf', '#3ab83a', { em: '#0a3a0a' });
+  for (const m of [sprBody, sprEye, sprStem, sprLeaf]) { m.bakeCurrentTransformIntoVertices(); m.position.y = -50; }
+  const S = [];
+  function newSprout(x, z, st = 'buried') {
+    const n = new B.TransformNode('spr', scene), s = { x, z, y: 0, vy: 0, st, n, t: 0, ph: Math.random() * 6, a: Math.random() * 6, tgt: null, slot: 0, sh: shadow0.createInstance('ss') };
+    const b = sprBody.createInstance('b'); b.parent = n; b.position.y = .38;
+    for (const k of [-1, 1]) { const e = sprEye.createInstance('e'); e.parent = n; e.position.set(.24, .48, k * .1); }
+    const st2 = sprStem.createInstance('t'); st2.parent = n; st2.position.y = .9;
+    s.leaf = sprLeaf.createInstance('l'); s.leaf.parent = n; s.leaf.position.set(.12, 1.12, 0); s.leaf.rotation.z = .3;
+    s.sh.scaling.setAll(.6);
+    S.push(s); return s;
+  }
+  function killSprout(s, why) {
+    s.st = 'dead'; s.n.dispose(); s.sh.dispose(); S.splice(S.indexOf(s), 1);
+    // 小靈魂飄上去
+    const g = MB.CreateSphere('ghost', { diameter: .4, segments: 6 }, scene); g.material = mat('ghost', '#ffffff', { em: '#ffffff', alpha: .7 }); g.position.set(s.x, 1, s.z);
+    fx.push({ m: g, t: 0, d: 1.4, f: (m, k) => { m.position.y = 1 + k * 3; m.visibility = 1 - k; } });
+  }
+
+  // ---------- 可以搬的東西 ----------
+  // w: 需要幾隻才搬得動, val: 搬到母株長出幾隻, dest: 'base' 或 'ship'
+  const items = [];
+  function addItem(o) {
+    o.carriers = []; o.r = o.r || .6 + o.w * .12;
+    const el = document.createElement('div'); el.className = 'lb'; $('labels').appendChild(el); o.el = el;
+    o.sh = shadow0.createInstance('is'); o.sh.scaling.setAll(o.r * 2);
+    items.push(o); return o;
+  }
+  function pellet(x, z, w, val) {
+    const m = MB.CreateCylinder('pel', { height: .35 + w * .05, diameter: .9 + w * .35, tessellation: 20 }, scene); m.material = mat('pel' + w, w > 1 ? '#ff6a4a' : '#ffd34a', { em: w > 1 ? '#5a1a0a' : '#5a4a0a' });
+    const t = dynTex('pt' + w + x, 128, 128, (c, ww) => { c.fillStyle = w > 1 ? '#ff6a4a' : '#ffd34a'; c.fillRect(0, 0, ww, ww); c.fillStyle = '#fff'; c.font = '900 84px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(w), 64, 70); });
+    const top = MB.CreateDisc('pt', { radius: (.9 + w * .35) / 2 - .02, tessellation: 20 }, scene); top.rotation.x = Math.PI / 2; top.parent = m; top.position.y = (.35 + w * .05) / 2 + .01; top.material = mat('ptm' + w + x, '#ffffff', { tex: t }); t.uScale = -1;
+    return addItem({ kind: 'pellet', name: '花蜜球', x, z, w, val, mesh: m, h: (.35 + w * .05) / 2, dest: 'base', r: (.9 + w * .35) / 2 });
+  }
+  function part(x, z, w, name, build) { const m = build(); return addItem({ kind: 'part', name, x, z, w, val: 0, mesh: m, h: .6, dest: 'ship' }); }
+  const PARTS = [
+    { x: -20, z: 12, w: 3, name: '推進器', build: () => { const n = MB.CreateCylinder('p1', { height: 1.6, diameterTop: .8, diameterBottom: 1.4, tessellation: 16 }, scene); n.rotation.z = Math.PI / 2; n.material = mat('metal', '#9aa6b4', { spec: '#ffffff', pow: 64 }); const g = MB.CreateDisc('p1g', { radius: .55, tessellation: 16 }, scene); g.material = mat('fire', '#5ad0ff', { em: '#5ad0ff' }); g.parent = n; g.position.y = -.81; g.rotation.x = Math.PI / 2; return n; } },
+    { x: 18, z: -21, w: 5, name: '導航晶片', build: () => { const n = MB.CreateBox('p2', { width: 2, height: .4, depth: 1.6 }, scene); n.material = mat('chip', '#1a5a3a', { spec: '#88ffaa' }); for (let k = 0; k < 6; k++) { const p = MB.CreateBox('pin', { width: .15, height: .1, depth: .35 }, scene); p.material = mat('gold', '#ffd34a', { em: '#5a4a0a' }); p.parent = n; p.position.set(-.75 + k * .3, -.1, .95); } const c = MB.CreateBox('core', { width: .8, height: .2, depth: .7 }, scene); c.material = mat('chipT', '#2a2a2a'); c.parent = n; c.position.y = .25; return n; } },
+    { x: -22, z: -22, w: 8, name: '能源核心', build: () => { const n = MB.CreateSphere('p3', { diameter: 2.2, segments: 16 }, scene); n.material = mat('core', '#b88aff', { em: '#5a2a9a', spec: '#ffffff', pow: 80, alpha: .9 }); const r = MB.CreateTorus('p3r', { diameter: 2.6, thickness: .18, tessellation: 32 }, scene); r.material = mats.metal; r.parent = n; r.rotation.x = .5; return n; } },
+  ];
+  // ---------- 敵人: 斑點甲蟲 ----------
+  const enemies = [];
+  function beetle(x, z, sleep) {
+    const n = new B.TransformNode('bug', scene), e = { x, z, a: Math.random() * 6, hp: 110, hp0: 110, r: 1.5, st: sleep ? 'sleep' : 'roam', n, t: 0, bite: 0, shake: 4, wx: x, wz: z, home: { x, z } };
+    const spotTex = dynTex('spot' + x, 256, 256, (c, w) => { c.fillStyle = '#d83a2a'; c.fillRect(0, 0, w, w); c.fillStyle = '#1a1010'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(Math.random() * w, Math.random() * w, 14 + Math.random() * 16, 0, 7); c.fill(); } });
+    const body = MB.CreateSphere('bb', { diameter: 2.6, segments: 16 }, scene); body.scaling.set(1.2, .65, 1); body.material = mat('bug' + x, '#ffffff', { tex: spotTex, spec: '#ffffff', pow: 60 }); body.parent = n; body.position.y = .95;
+    const head = MB.CreateSphere('bh', { diameter: 1.2, segments: 12 }, scene); head.material = mat('bugH', '#2a1a1a'); head.parent = n; head.position.set(1.55, .75, 0);
+    e.jaw = []; for (const s of [-1, 1]) { const j = MB.CreateBox('bj', { width: .6, height: .12, depth: .12 }, scene); j.material = mats.bugH; j.parent = n; j.position.set(2.1, .6, s * .25); e.jaw.push(j); }
+    for (const s of [-1, 1]) { const ey = MB.CreateSphere('be', { diameter: .3, segments: 6 }, scene); ey.material = mat('bugE', '#ffffff', { em: '#888888' }); ey.parent = n; ey.position.set(1.95, 1, s * .35); }
+    e.legs = []; for (let k = 0; k < 6; k++) { const s = k % 2 ? 1 : -1, l = MB.CreateCylinder('bl', { height: 1.1, diameter: .12, tessellation: 4 }, scene); l.material = mats.bugH; l.parent = n; l.position.set(-.7 + Math.floor(k / 2) * .7, .45, s * 1.05); l.rotation.x = s * .9; e.legs.push(l); }
+    e.zzz = document.createElement('div'); e.zzz.className = 'lb'; e.zzz.textContent = '💤'; $('labels').appendChild(e.zzz);
+    e.bar = document.createElement('div'); e.bar.className = 'bar'; e.bar.innerHTML = '<i></i>'; $('labels').appendChild(e.bar);
+    e.sh = shadow0.createInstance('es'); e.sh.scaling.setAll(3.4);
+    enemies.push(e); return e;
+  }
+
+  // ---------- 效果 ----------
+  const fx = [];
+  let toastT = 0;
+  function toast(t, d = 2.6) { const el = $('toast'); el.textContent = t; el.hidden = false; el.style.opacity = 1; toastT = d; }
+  let AC = null;
+  function snd(kind) {
+    try {
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      const now = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination);
+      const set = (type, f0, f1, dur, vol) => { o.type = type; o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + dur); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(.001, now + dur); o.start(now); o.stop(now + dur + .02); };
+      if (kind === 'pluck') set('sine', 500, 1100, .12, .12);
+      else if (kind === 'throw') set('triangle', 700, 300, .18, .08);
+      else if (kind === 'whistle') set('square', 1500, 1700, .15, .03);
+      else if (kind === 'hey') set('sine', 900, 1300, .08, .05);
+      else if (kind === 'done') set('sine', 660, 1320, .35, .12);
+      else if (kind === 'eat') set('sawtooth', 220, 80, .3, .1);
+      else if (kind === 'hit') set('square', 200, 120, .06, .04);
+      else if (kind === 'break') set('sawtooth', 300, 60, .5, .12);
+    } catch (e) {}
+  }
+
+  // ---------- 遊戲狀態 ----------
+  let parts = 0, time = 0, running = false, whistling = 0, aim = { x: 0, z: 10 }, mouseAim = false, mouseT = 0, aimTarget = null;
+  function reset() {
+    for (const s of [...S]) { s.n.dispose(); s.sh.dispose(); } S.length = 0;
+    for (const o of items) { o.mesh.dispose(); o.el.remove(); o.sh.dispose(); } items.length = 0;
+    for (const e of enemies) { e.n.dispose(); e.zzz.remove(); e.bar.remove(); e.sh.dispose(); } enemies.length = 0;
+    fence.alive = true; fence.hp = fence.hp0; fence.node.setEnabled(true); fence.node.getChildMeshes().forEach(m => { m.rotation.z = 0; });
+    parts = 0; time = 0; P.x = 0; P.z = 7; P.a = Math.PI / 2;
+    ship.getChildMeshes().filter(m => m.metadata === 'part').forEach(m => m.dispose());
+    // 一開始埋在火箭旁邊的 6 隻小芽
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; newSprout(Math.cos(a) * 3, 11 + Math.sin(a) * 2); }
+    // 野外也有一些
+    for (const [x, z] of [[-14, 20], [-13, 21.5], [-15.5, 21], [14, 16], [15, 17.5]]) newSprout(x, z);
+    for (const [x, z, w, v] of [[-6, 12, 1, 2], [9, 14, 1, 2], [-12, 4, 1, 2], [14, 2, 1, 2], [-4, 22, 1, 2], [28, -2, 5, 5], [-30, 6, 5, 5], [3, -14, 1, 2], [-8, -12, 1, 2]]) pellet(x, z, w, v);
+    for (const p of PARTS) part(p.x, p.z, p.w, p.name, p.build);
+    beetle(-17, -15, true); beetle(8, -26, false);
+    updHud();
+  }
+  function updHud() {
+    $('hParts').textContent = parts; $('hTotal').textContent = S.filter(s => s.st !== 'buried').length; $('hFollow').textContent = S.filter(s => s.st === 'follow').length;
+    $('hTime').textContent = Math.floor(time / 60) + ':' + String(Math.floor(time % 60)).padStart(2, '0');
+  }
+
+  // ---------- 輸入 ----------
+  const keys = {};
+  let joy = null, joyV = { x: 0, z: 0 };
+  addEventListener('keydown', e => { keys[e.code] = true; if (!running) return; if (e.code === 'Space' || e.code === 'KeyJ') { throwOne(); e.preventDefault(); } if (e.code === 'KeyQ' || e.code === 'KeyL') dismiss(); });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  cv.addEventListener('pointerdown', e => {
+    if (!running) return;
+    if (e.pointerType === 'mouse') { if (e.button === 0) throwOne(); if (e.button === 2) keys.Mouse2 = true; return; }
+    if (e.clientX < innerWidth * .62 && !joy) { joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY }; const st = $('stick'); st.hidden = false; st.style.left = e.clientX + 'px'; st.style.top = e.clientY + 'px'; st.firstElementChild.style.transform = ''; }
+  });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 2) keys.Mouse2 = false; if (joy && e.pointerId === joy.id) { joy = null; joyV = { x: 0, z: 0 }; $('stick').hidden = true; } });
+  addEventListener('pointercancel', e => { if (joy && e.pointerId === joy.id) { joy = null; joyV = { x: 0, z: 0 }; $('stick').hidden = true; } });
+  addEventListener('pointermove', e => {
+    if (joy && e.pointerId === joy.id) { let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0; const d = Math.hypot(dx, dy), m = 50; if (d > m) { dx *= m / d; dy *= m / d; } joyV = { x: dx / m, z: -dy / m }; $('stick').firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; }
+    if (e.pointerType === 'mouse' && running) { const h = scene.pick(e.clientX, e.clientY, m => m === ground); if (h && h.hit) { aim = { x: h.pickedPoint.x, z: h.pickedPoint.z }; mouseAim = true; mouseT = 3; } }
+  });
+  const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); on(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { b.classList.remove('on'); off && off(); }); };
+  hold('throwBtn', () => throwOne());
+  hold('whistleBtn', () => { keys.Btn = true; }, () => { keys.Btn = false; });
+  hold('dismissBtn', () => dismiss());
+
+  // ---------- 動作 ----------
+  function throwOne() {
+    const fol = S.filter(s => s.st === 'follow');
+    if (!fol.length) { toast('沒有小芽跟著你，先按住 📣 吹哨叫它們'); return; }
+    fol.sort((a, b) => dist(a, P) - dist(b, P));
+    const s = fol[0], d = Math.hypot(aim.x - P.x, aim.z - P.z);
+    s.st = 'thrown'; s.t = 0; s.dur = .45 + d * .025; s.fx = P.x; s.fz = P.z; s.tx = aim.x; s.tz = aim.z; s.x = P.x; s.z = P.z;
+    snd('throw');
+  }
+  function dismiss() {
+    const fol = S.filter(s => s.st === 'follow'); if (!fol.length) return;
+    // 解散: 往旁邊散開一點, 附近有東西就自己去搬或去打
+    for (const s of fol) { s.st = 'idle'; s.t = 0; s.x += rnd(-.8, .8); s.z += rnd(-.8, .8); s.look = 0; }
+    snd('hey');
+  }
+  function landSprout(s) {
+    // 落地: 打蟲 > 打籬笆 > 搬東西 > 閒著
+    for (const e of enemies) if (e.st !== 'dead' && Math.hypot(s.x - e.x, s.z - e.z) < e.r + .6) { latch(s, e); return; }
+    if (fence.alive && s.x > fence.x0 - 1.2 && s.x < fence.x1 + .6 && s.z > fence.z0 && s.z < fence.z1) { s.st = 'wall'; s.x = fence.x0 - .55; return; }
+    const it = nearItem(s, 1.2); if (it) { joinCarry(s, it); return; }
+    s.st = 'idle'; s.t = 0;
+  }
+  function latch(s, e) { s.st = 'attack'; s.tgt = e; s.off = Math.atan2(s.z - e.z, s.x - e.x) - e.a; if (e.st === 'sleep') wake(e); snd('hit'); }
+  function wake(e) { if (e.st === 'sleep') { e.st = 'roam'; e.t = 0; } }
+  function nearItem(s, extra) { let best = null, bd = 1e9; for (const o of items) { if (o.gone) continue; const d = Math.hypot(s.x - o.x, s.z - o.z) - o.r; if (d < extra && o.carriers.length < o.w * 2 && d < bd) { bd = d; best = o; } } return best; }
+  function joinCarry(s, o) { s.st = 'carry'; s.tgt = o; if (!o.carriers.includes(s)) o.carriers.push(s); }
+  function leaveCarry(s) { const o = s.tgt; if (o && o.carriers) { const i = o.carriers.indexOf(s); if (i >= 0) o.carriers.splice(i, 1); } s.tgt = null; }
+
+  // ---------- 更新 ----------
+  function update(dt) {
+    time += dt;
+    // 太空人移動
+    let mx = joyV.x, mz = joyV.z;
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (keys.KeyW || keys.ArrowUp) mz += 1; if (keys.KeyS || keys.ArrowDown) mz -= 1;
+    const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+    if (P.stun > 0) { P.stun -= dt; mx = P.vx; mz = P.vz; P.vx *= .9; P.vz *= .9; }
+    const sp = 5.2; P.x += mx * sp * dt; P.z += mz * sp * dt; collide(P, .5);
+    if (Math.hypot(mx, mz) > .15 && P.stun <= 0) { const ta = Math.atan2(mz, mx); P.a += Math.atan2(Math.sin(ta - P.a), Math.cos(ta - P.a)) * Math.min(1, dt * 12); }
+    P.walk = (P.walk || 0) + Math.hypot(mx, mz) * dt * 12;
+    // 準星: 手機在前方 5.5, 自動吸到附近的目標; 電腦跟著滑鼠
+    mouseT -= dt;
+    if (!mouseAim || mouseT < 0) { mouseAim = false; aim = { x: P.x + Math.cos(P.a) * 5.5, z: P.z + Math.sin(P.a) * 5.5 }; }
+    aimTarget = null; let bd = 2.6;
+    for (const e of enemies) if (e.st !== 'dead') { const d = Math.hypot(aim.x - e.x, aim.z - e.z) - e.r * .6; if (d < bd) { bd = d; aimTarget = e; } }
+    for (const o of items) if (!o.gone) { const d = Math.hypot(aim.x - o.x, aim.z - o.z) - o.r; if (d < bd) { bd = d; aimTarget = o; } }
+    if (fence.alive) { const d = Math.hypot(aim.x - fence.x0, aim.z - clamp(aim.z, fence.z0 + 1, fence.z1 - 1)); if (d < bd) { bd = d; aimTarget = fence; } }
+    if (aimTarget && !mouseAim) { if (aimTarget === fence) aim = { x: fence.x0 - .3, z: clamp(aim.z, fence.z0 + 1, fence.z1 - 1) }; else aim = { x: aimTarget.x, z: aimTarget.z }; }
+    { const d = Math.hypot(aim.x - P.x, aim.z - P.z); if (d > 9) { aim.x = P.x + (aim.x - P.x) / d * 9; aim.z = P.z + (aim.z - P.z) / d * 9; } }
+    // 吹哨: 按住時圈圈變大, 圈內的小芽都回來
+    const wOn = keys.KeyE || keys.ShiftLeft || keys.Mouse2 || keys.Btn;
+    if (wOn) { whistling = Math.min(4.5, (whistling || .8) + dt * 9); if (Math.floor(time * 7) !== Math.floor((time - dt) * 7)) snd('whistle'); } else whistling = 0;
+    if (whistling) for (const s of S) if (s.st !== 'follow' && s.st !== 'buried' && s.st !== 'thrown' && Math.hypot(s.x - aim.x, s.z - aim.z) < whistling) { if (s.st === 'carry') leaveCarry(s); if (s.st === 'attack') s.tgt = null; s.st = 'follow'; s.hop = .25; snd('hey'); }
+    // 走過埋著的小芽就拔起來
+    for (const s of S) if (s.st === 'buried' && Math.hypot(s.x - P.x, s.z - P.z) < 1.1) { s.st = 'follow'; s.y = 0; s.vy = 6; snd('pluck'); }
+    // 小芽
+    const fol = S.filter(s => s.st === 'follow'), bx = P.x - Math.cos(P.a) * 1.8, bz = P.z - Math.sin(P.a) * 1.8;
+    fol.forEach((s, k) => { s.slot = k; });
+    for (const s of S) {
+      s.ph += dt * 10;
+      if (s.vy || s.y > 0) { s.vy -= 22 * dt; s.y += s.vy * dt; if (s.y <= 0) { s.y = 0; s.vy = 0; } }
+      if (s.st === 'follow') {
+        const ang = s.slot * 2.4, r = .55 * Math.sqrt(s.slot + 1), tx = bx + Math.cos(ang) * r, tz = bz + Math.sin(ang) * r;
+        moveTo(s, tx, tz, 6.5, dt);
+      } else if (s.st === 'thrown') {
+        s.t += dt; const k = Math.min(1, s.t / s.dur);
+        s.x = s.fx + (s.tx - s.fx) * k; s.z = s.fz + (s.tz - s.fz) * k; s.y = 1.2 * (1 - k) + Math.sin(k * Math.PI) * 3;
+        s.spin = (s.spin || 0) + dt * 14;
+        if (k >= 1) { s.y = 0; s.spin = 0; collide(s, .25); landSprout(s); }
+      } else if (s.st === 'idle') {
+        s.t += dt;
+        if (s.t > .3) {   // 自己找事做: 附近的東西就去搬, 附近醒著的蟲就去打
+          const it = nearItem(s, 2.8); if (it) { joinCarry(s, it); continue; }
+          const e = enemies.find(e => e.st !== 'dead' && e.st !== 'sleep' && Math.hypot(s.x - e.x, s.z - e.z) < e.r + 1.5); if (e) { s.st = 'goto'; s.tgt = e; continue; }
+          if (fence.alive && s.x > fence.x0 - 2.2 && s.x < fence.x1 + .5 && s.z > fence.z0 && s.z < fence.z1) { s.st = 'wall'; continue; }
+          s.t = -rnd(.5, 1.5);
+        }
+      } else if (s.st === 'goto') {
+        const e = s.tgt; if (!e || e.st === 'dead') { s.st = 'idle'; s.t = 0; continue; }
+        moveTo(s, e.x, e.z, 5, dt); if (Math.hypot(s.x - e.x, s.z - e.z) < e.r + .3) latch(s, e);
+      } else if (s.st === 'carry') {
+        const o = s.tgt; if (!o || o.gone) { s.st = 'idle'; s.t = 0; continue; }
+        const i = o.carriers.indexOf(s), n = o.carriers.length, a = i / n * 6.283 + o.spin, tx = o.x + Math.cos(a) * (o.r + .25), tz = o.z + Math.sin(a) * (o.r + .25);
+        moveTo(s, tx, tz, 5, dt, true);
+      } else if (s.st === 'attack') {
+        const e = s.tgt; if (!e || e.st === 'dead') { s.st = 'idle'; s.t = 0; s.y = 0; continue; }
+        const a = e.a + s.off; s.x = e.x + Math.cos(a) * e.r * .75; s.z = e.z + Math.sin(a) * e.r * .55; s.y = 1.2 + Math.sin(s.ph) * .1;
+        e.hp -= 3.2 * dt; e.hitT = .1;
+      } else if (s.st === 'wall') {
+        if (!fence.alive) { s.st = 'idle'; s.t = 0; continue; }
+        s.x = fence.x0 - .55 + Math.sin(s.ph * 1.5) * .1; s.z = clamp(s.z, fence.z0 + .4, fence.z1 - .4);
+        fence.hp -= 2.4 * dt; fence.hitT = .1;
+      }
+    }
+    // 小芽之間互相推開 (不要疊在一起)
+    for (let i = 0; i < S.length; i++) { const a = S[i]; if (a.st === 'buried' || a.st === 'thrown' || a.st === 'attack') continue; for (let j = i + 1; j < S.length; j++) { const b = S[j]; if (b.st === 'buried' || b.st === 'thrown' || b.st === 'attack') continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < .42 && d > 1e-4) { const p = (.42 - d) / 2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p; } } }
+    for (const s of S) if (s.st !== 'thrown' && s.st !== 'attack' && s.st !== 'buried') collide(s, .25);
+    // 搬東西
+    for (const o of items) {
+      if (o.gone) continue;
+      o.spin = o.spin || 0;
+      const n = o.carriers.filter(s => Math.hypot(s.x - o.x, s.z - o.z) < o.r + .7).length;
+      o.moving = n >= o.w;
+      if (o.moving) {
+        const dest = o.dest === 'ship' ? SHIP : BASE, dx = dest.x - o.x, dz = dest.z - o.z, d = Math.hypot(dx, dz);
+        const v = (1.3 + 2 * Math.min(1, (n - o.w) / Math.max(1, o.w))) * dt;
+        const ox = o.x, oz = o.z; o.x += dx / d * v; o.z += dz / d * v; collide(o, o.r * .7);
+        // 正面撞到石頭或火箭會卡住: 往旁邊繞
+        if (Math.hypot(o.x - ox, o.z - oz) < v * .4) { o.side = o.side || (Math.random() < .5 ? 1 : -1); o.x += -dz / d * v * o.side; o.z += dx / d * v * o.side; collide(o, o.r * .7); }
+        if (d < 2.2 + o.r) deliver(o);   // 火箭和母株本身會擋住東西, 大東西要早一點算送到
+      }
+    }
+    // 籬笆
+    if (fence.alive && fence.hp <= 0) {
+      fence.alive = false; snd('break'); toast('籬笆倒了！可以把裡面的零件搬出來');
+      fence.node.getChildMeshes().forEach((m, k) => fx.push({ m, t: 0, d: .8, f: (mm, kk) => { mm.rotation.z = kk * 1.5; mm.position.y = Math.max(.15, mm.position.y - kk * .05); } }));
+      for (const s of S) if (s.st === 'wall') { s.st = 'idle'; s.t = 0; }
+    }
+    // 甲蟲
+    for (const e of enemies) updateBug(e, dt);
+    // 母株送出種子 / 其他效果
+    for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.d); f.f(f.m, k); if (k >= 1) { if (f.end) f.end(); else if (f.m && f.kill !== false && f.m.name === 'ghost') f.m.dispose(); fx.splice(i, 1); } }
+    // 全部的小芽都沒了: 母株長出 3 隻 (避免卡關)
+    if (!S.length && !fx.some(f => f.seed)) { spawnSeeds(3); toast('芽芽母株擠出了最後的 3 顆種子'); }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
+  }
+  function moveTo(s, tx, tz, sp, dt, slow) {
+    const dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz);
+    if (d > .05) { const v = Math.min(d, sp * dt * (d < 1 && !slow ? Math.max(.3, d) : 1)); s.x += dx / d * v; s.z += dz / d * v; s.a = Math.atan2(dz, dx); s.moving = d > .3; } else s.moving = false;
+  }
+  function deliver(o) {
+    o.gone = true;
+    for (const s of o.carriers) { s.st = 'idle'; s.t = -.6; s.tgt = null; }
+    o.carriers = []; o.el.remove(); o.sh.dispose();
+    snd('done');
+    if (o.dest === 'base') {
+      // 被花苞吸進去, 然後吐出種子
+      const m = o.mesh; fx.push({ m, t: 0, d: .6, f: (mm, k) => { mm.position.set(o.x + (BASE.x - o.x) * k, o.h + k * 3.5, o.z + (BASE.z - o.z) * k); mm.scaling.setAll(1 - k * .9); }, end: () => { m.dispose(); spawnSeeds(o.val); } });
+      toast(`${o.name}搬回母株了，長出 ${o.val} 隻小芽！`);
+    } else {
+      parts++; const m = o.mesh;
+      fx.push({ m, t: 0, d: .8, f: (mm, k) => { mm.position.set(o.x + (SHIP.x - o.x) * k, o.h + Math.sin(k * Math.PI) * 3 + k * 2, o.z + (SHIP.z - o.z) * k); mm.scaling.setAll(1 - k * .6); }, end: () => { m.setEnabled(false); } });
+      toast(`🚀 取回${o.name}！（${parts}／3）`, 3.5);
+      if (parts >= 3) setTimeout(win, 1200);
+    }
+    updHud();
+  }
+  function spawnSeeds(n) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * 6.283, r = rnd(2.2, 3.6), tx = BASE.x + Math.cos(a) * r, tz = BASE.z + Math.sin(a) * r;
+      const seed = MB.CreateSphere('seed', { diameter: .3, segments: 6 }, scene); seed.material = mat('seedM', '#c8a060');
+      fx.push({ seed: true, m: seed, t: -k * .15, d: .7, f: (mm, kk) => { kk = Math.max(0, kk); mm.position.set(BASE.x + (tx - BASE.x) * kk, 4.5 + Math.sin(kk * Math.PI) * 2 - kk * 4.5, BASE.z + (tz - BASE.z) * kk); }, end: () => { seed.dispose(); newSprout(tx, tz); snd('pluck'); updHud(); } });
+    }
+    baseBulb.scaling.set(1.15, 1.35, 1.15); setTimeout(() => baseBulb.scaling.set(1, 1.15, 1), 250);
+  }
+  function updateBug(e, dt) {
+    if (e.st === 'dead') return;
+    e.t += dt; e.bite = Math.max(0, e.bite - dt); e.hitT = Math.max(0, (e.hitT || 0) - dt);
+    const latched = S.filter(s => s.st === 'attack' && s.tgt === e);
+    if (e.hp <= 0) { bugDie(e); return; }
+    if (e.st === 'sleep') { if (Math.hypot(P.x - e.x, P.z - e.z) < 2.5 || latched.length) wake(e); return; }
+    // 找最近的小芽或太空人
+    let tg = null, td = 8;
+    for (const s of S) { if (s.st === 'buried' || s.st === 'thrown' || s.st === 'attack') continue; const d = Math.hypot(s.x - e.x, s.z - e.z); if (d < td) { td = d; tg = s; } }
+    const pd = Math.hypot(P.x - e.x, P.z - e.z); if (pd < td) { td = pd; tg = P; }
+    let tx, tz, sp = 2.3;
+    if (tg && Math.hypot(tg.x - e.home.x, tg.z - e.home.z) < 16) { tx = tg.x; tz = tg.z; }
+    else { if (Math.hypot(e.wx - e.x, e.wz - e.z) < 1 || e.t > 6) { e.wx = e.home.x + rnd(-6, 6); e.wz = e.home.z + rnd(-6, 6); e.t = 0; } tx = e.wx; tz = e.wz; sp = 1.2; tg = null; }
+    const ta = Math.atan2(tz - e.z, tx - e.x); e.a += Math.atan2(Math.sin(ta - e.a), Math.cos(ta - e.a)) * Math.min(1, dt * 3);
+    const dd = Math.hypot(tx - e.x, tz - e.z);
+    if (dd > (tg ? 1.9 : .5) && e.bite < 1.2) { e.x += Math.cos(e.a) * sp * dt; e.z += Math.sin(e.a) * sp * dt; collide(e, e.r * .8); e.walking = true; } else e.walking = false;
+    // 咬: 前方 2.4 以內的小芽, 一次吃 1~2 隻; 咬到太空人會被撞開
+    if (tg && e.bite <= 0 && dd < 2.6) {
+      e.bite = 2.2; e.chomp = .35;
+      const fx2 = e.x + Math.cos(e.a) * 1.9, fz2 = e.z + Math.sin(e.a) * 1.9;
+      let eaten = 0;
+      for (const s of [...S]) { if (eaten >= 2) break; if (s.st === 'buried' || s.st === 'attack' || s.st === 'thrown') continue; if (Math.hypot(s.x - fx2, s.z - fz2) < 1.3) { if (s.st === 'carry') leaveCarry(s); killSprout(s); eaten++; } }
+      if (eaten) { snd('eat'); toast(eaten > 1 ? `甲蟲吃掉了 ${eaten} 隻小芽！` : '甲蟲吃掉了 1 隻小芽！', 1.6); updHud(); }
+      if (Math.hypot(P.x - fx2, P.z - fz2) < 1.4) { P.stun = .5; P.vx = Math.cos(e.a) * 2.5; P.vz = Math.sin(e.a) * 2.5; snd('hit'); toast('被甲蟲撞開了！', 1.2); }
+    }
+    // 黏太多隻: 甩掉
+    e.shake -= dt;
+    if (latched.length >= 4 && e.shake <= 0) {
+      e.shake = rnd(4, 6); e.shakeT = .5;
+      for (const s of latched) { const a = Math.random() * 6.283; s.st = 'thrown'; s.t = 0; s.dur = .5; s.fx = s.x; s.fz = s.z; s.tx = e.x + Math.cos(a) * rnd(2.5, 3.5); s.tz = e.z + Math.sin(a) * rnd(2.5, 3.5); }
+      latched.length = 0;
+    }
+  }
+  function bugDie(e) {
+    e.st = 'dead'; snd('break'); toast('打倒斑點甲蟲了！把牠搬回母株');
+    for (const s of S) if (s.tgt === e) { s.st = 'idle'; s.t = 0; s.y = 0; s.tgt = null; }
+    e.zzz.remove(); e.bar.remove();
+    // 翻過來, 變成可以搬的東西
+    fx.push({ m: e.n, t: 0, d: .6, f: (m, k) => { m.rotation.x = k * Math.PI; m.position.y = Math.sin(k * Math.PI) * 1.2 + k * 1.6; } });
+    e.legs.forEach(l => l.rotation.x *= -1);
+    const o = addItem({ kind: 'bug', name: '斑點甲蟲', x: e.x, z: e.z, w: 6, val: 8, mesh: e.n, h: 0, dest: 'base', r: 1.4 });
+    o.bug = e; o.flip = true;
+    enemies.splice(enemies.indexOf(e), 1); e.sh.dispose();
+  }
+  function win() {
+    running = false;
+    const m = Math.floor(time / 60), s = Math.floor(time % 60);
+    $('winText').innerHTML = `小星帶著 3 個零件回到火箭，花了 <b>${m} 分 ${s} 秒</b>，最後還有 <b>${S.length}</b> 隻小芽陪著。<br>小芽們圍著火箭揮手，火箭噴出一道光飛回星空。<br>（這是試玩版，之後可以加更多區域、更多顏色的小芽和天數限制）`;
+    $('winScr').hidden = false; $('btns').hidden = true;
+    fx.push({ m: ship, t: 0, d: 3, f: (mm, k) => { mm.rotation.z = .22 * (1 - Math.min(1, k * 3)); mm.rotation.x = -.1 * (1 - Math.min(1, k * 3)); mm.position.y = Math.max(0, k - .3) ** 2 * 60; } });
+  }
+
+  // ---------- 畫面 ----------
+  const lblPos = (x, y, z) => { const p = B.Vector3.Project(V(x, y, z), B.Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight())), k = engine.getHardwareScalingLevel(); return [p.x * k, p.y * k, p.z]; };
+  function draw(dt) {
+    const t = performance.now() / 1000;
+    // 鏡頭跟著太空人
+    cam.target.x += (P.x - cam.target.x) * Math.min(1, dt * 5); cam.target.z += (P.z + 1.5 - cam.target.z) * Math.min(1, dt * 5);
+    P.node.position.set(P.x, 0, P.z); P.node.rotation.y = -P.a; pShadow.position.set(P.x, .03, P.z);
+    P.legs.forEach((l, i) => l.position.x = Math.sin(P.walk + i * Math.PI) * .15);
+    P.light.material.emissiveColor = (keys.KeyE || keys.ShiftLeft || keys.Mouse2 || keys.Btn) ? C3('#ffd34a') : C3('#ff2a2a');
+    cursor.position.set(aim.x, .12, aim.z); cursor.scaling.setAll(aimTarget ? 1.4 + .1 * Math.sin(t * 8) : 1); cursor.material.emissiveColor = aimTarget ? C3('#ffd34a') : C3('#ffffff');
+    if (whistling) { whistleRing.isVisible = true; whistleRing.position.set(aim.x, .2, aim.z); whistleRing.scaling.setAll(whistling); } else whistleRing.isVisible = false;
+    MB.CreateDashedLines(null, { points: [V(P.x, .1, P.z), V(aim.x, .1, aim.z)], instance: aimLine });
+    for (const s of S) {
+      const buried = s.st === 'buried';
+      s.n.position.set(s.x, buried ? -.95 + Math.sin(t * 2 + s.ph) * .03 : s.y + (s.moving ? Math.abs(Math.sin(s.ph)) * .12 : 0), s.z);
+      s.n.rotation.y = -s.a; s.n.rotation.z = s.spin || 0;
+      s.leaf.rotation.x = Math.sin(s.ph * .5) * .3;
+      s.sh.position.set(s.x, .02, s.z); s.sh.isVisible = !buried;
+      if (s.st === 'attack' && s.tgt) s.n.rotation.y = -(Math.atan2(s.tgt.z - s.z, s.tgt.x - s.x));
+    }
+    for (const o of items) {
+      if (o.gone) continue;
+      o.mesh.position.set(o.x, o.flip ? 1.6 : o.h + (o.moving ? .35 + Math.sin(t * 9) * .05 : 0), o.z);
+      if (o.moving) o.spin += dt * .3;
+      o.sh.position.set(o.x, .02, o.z);
+      const n = o.carriers.length, [lx, ly, lz] = lblPos(o.x, (o.flip ? 2.6 : o.h + 1.2), o.z), near = n > 0 || Math.hypot(P.x - o.x, P.z - o.z) < 9 || aimTarget === o;
+      o.el.style.display = near && lz < 1 ? '' : 'none'; o.el.style.transform = `translate(${lx}px,${ly}px) translate(-50%,-100%)`;
+      o.el.textContent = (o.kind === 'part' ? '🚀 ' : '') + `${n}／${o.w}`; o.el.classList.toggle('ok', n >= o.w);
+    }
+    for (const e of enemies) {
+      e.n.position.set(e.x, 0, e.z); e.n.rotation.y = -e.a;
+      e.legs.forEach((l, i) => l.rotation.z = e.walking ? Math.sin(t * 14 + i) * .4 : 0);
+      e.chomp = Math.max(0, (e.chomp || 0) - dt); e.jaw.forEach((j, i) => j.rotation.y = (i ? 1 : -1) * (e.chomp > 0 ? .1 : .5));
+      e.shakeT = Math.max(0, (e.shakeT || 0) - dt); e.n.rotation.x = e.shakeT > 0 ? Math.sin(t * 50) * .15 : 0;
+      e.n.getChildMeshes()[0].material.emissiveColor = e.hitT > 0 ? C3('#5a2a2a') : C3('#000000');
+      e.sh.position.set(e.x, .02, e.z);
+      const [lx, ly, lz] = lblPos(e.x, 2.6, e.z);
+      e.zzz.style.display = e.st === 'sleep' ? '' : 'none'; e.zzz.style.transform = `translate(${lx + 20}px,${ly + Math.sin(t * 2) * 4}px) translate(-50%,-100%)`;
+      e.bar.style.display = e.st !== 'sleep' && e.hp < e.hp0 ? '' : 'none'; e.bar.style.transform = `translate(${lx}px,${ly - 6}px)`; e.bar.firstElementChild.style.width = (e.hp / e.hp0 * 100) + '%';
+    }
+    fence.node.getChildMeshes().forEach(m => m.material.emissiveColor = fence.alive && fence.hitT > 0 ? C3('#3a2a10') : C3('#000000')); fence.hitT = Math.max(0, (fence.hitT || 0) - dt);
+    if (fence.alive) { if (!fence.el) { fence.el = document.createElement('div'); fence.el.className = 'bar'; fence.el.innerHTML = '<i></i>'; $('labels').appendChild(fence.el); } const [lx, ly] = lblPos(fence.x0, 3, (fence.z0 + fence.z1) / 2); fence.el.style.display = fence.hp < fence.hp0 ? '' : 'none'; fence.el.style.transform = `translate(${lx}px,${ly}px)`; fence.el.firstElementChild.style.width = (fence.hp / fence.hp0 * 100) + '%'; } else if (fence.el) fence.el.style.display = 'none';
+    baseBulb.position.y = 4 + Math.sin(t * 1.5) * .12;
+    updHud();
+  }
+
+  let last = performance.now();
+  engine.runRenderLoop(() => {
+    const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (running) update(dt);
+    draw(dt);
+    scene.render();
+  });
+  addEventListener('resize', () => { engine.resize(); fitCam(); });
+  fitCam();
+
+  function start() { reset(); running = true; $('startScr').hidden = true; $('winScr').hidden = true; $('hud').hidden = false; $('btns').hidden = false; ship.position.y = 0; ship.rotation.z = .22; ship.rotation.x = -.1; toast('走過地上的葉子，把小芽拔出來！', 3.5); }
+  $('goBtn').onclick = start; $('againBtn').onclick = start;
+  $('helpBtn').onclick = () => { running = false; $('startScr').hidden = false; $('goBtn').textContent = '繼續'; $('goBtn').onclick = () => { $('startScr').hidden = true; running = true; }; };
+  reset();
+  // 測試用
+  window.__sp = { get S() { return S; }, get items() { return items; }, get enemies() { return enemies; }, P, update, throwOne, dismiss, keys, get parts() { return parts; }, get fence() { return fence; }, setAim: (x, z) => { aim = { x, z }; mouseAim = true; mouseT = 99; }, start };
+})();
+</script>
+</body>
