@@ -52,13 +52,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
 .dlg p,.dlg li{font-size:14px;line-height:1.6;color:#e2f2da;margin:4px 0}
 .dlg ul{padding-left:20px;margin:4px 0}
 .go{display:block;width:100%;margin-top:14px;font:inherit;font-weight:900;font-size:20px;padding:12px;border:0;border-radius:14px;background:#5ac83a;color:#08200a;box-shadow:0 4px 0 #2a6a1a}
+#walkHint{position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 30px);max-width:calc(100vw - 210px);background:#0b1a0fd0;border:1.5px solid #6fbf5a;border-radius:12px;padding:6px 9px;font-size:12px;font-weight:700;line-height:1.5;pointer-events:none}
+#walkHint b{color:#ffd36a}
+#walkHint .ok{color:#9dff8a;text-decoration:line-through}
+#osm{position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 8px);font-size:10px;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+.lb.lm{font-size:12px;font-weight:700;color:#fff8d8;background:#0008;padding:1px 6px;border-radius:8px;text-shadow:none}
+.go.alt{background:#2a8ae8;color:#fff;box-shadow:0 4px 0 #14508a}
+.go.gray{background:#6a7a5a;color:#fff;box-shadow:0 4px 0 #3a4a2a}
+#walkMsg{font-size:16px;font-weight:700;text-align:center;line-height:1.6}
 #err{position:fixed;left:12px;right:12px;bottom:12px;background:#400;color:#fff;padding:10px;border-radius:10px;font-size:13px;z-index:20}
 </style>
 <body>
 <canvas id="cv"></canvas>
 <div id="labels"></div>
 <div id="hud" hidden>
-  <div class="chip">🚀 零件 <span id="hParts">0</span>／3<small id="hTime">0:00</small></div>
+  <div class="chip">🚀 零件 <span id="hParts">0</span>／3<small><span id="hTime">0:00</span><span id="hGps"></span></small></div>
   <div class="chip">🌱 <span id="hFollow">0</span><small>跟著你・全部 <span id="hTotal">0</span></small></div>
   <span class="grow"></span>
   <button id="helpBtn" type="button" aria-label="說明">?</button>
@@ -70,6 +78,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
 </div>
 <div id="stick" hidden><i></i></div>
 <div id="toast" hidden></div>
+<div id="walkHint" hidden></div>
+<div id="osm" hidden>地圖資料 © OpenStreetMap 貢獻者</div>
 
 <div class="screen" id="startScr">
   <div class="dlg">
@@ -89,7 +99,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
       <li>把花蜜球和打倒的蟲搬回<b>芽芽母株</b>（大花苞），會長出新的小芽。</li>
       <li>斑點甲蟲會吃小芽！多丟幾隻上去一起打。</li>
     </ul>
-    <button class="go" id="goBtn" type="button">出發！</button>
+    <h2>🚶 真實走路模式</h2>
+    <ul>
+      <li>拿著手機<b>實際走路</b>，畫面裡的小星就跟著你走（用手機定位）。</li>
+      <li>地圖是你附近真實的街道、建築和地標。火箭零件和花蜜球會掉在地標旁邊，地標附近也會長出小芽。</li>
+      <li>點畫面上的地面可以把準星移過去。</li>
+      <li>需要允許定位和網路。<b>走路時請注意路況和車輛，過馬路不要看手機。</b></li>
+    </ul>
+    <button class="go" id="goBtn" type="button">出發！（後院模式）</button>
+    <button class="go alt" id="walkBtn" type="button">🚶 真實走路模式</button>
+  </div>
+</div>
+<div class="screen" id="walkScr" hidden>
+  <div class="dlg">
+    <h1>🚶 真實走路模式</h1>
+    <p id="walkMsg">正在找你的位置…</p>
+    <div id="walkFail" hidden>
+      <button class="go alt" id="walkRetry" type="button">再試一次</button>
+      <button class="go gray" id="walkYard" type="button">改玩後院模式</button>
+    </div>
   </div>
 </div>
 <div class="screen" id="winScr" hidden>
@@ -135,11 +163,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
   const sun = new B.DirectionalLight('s', V(-.4, -1, .5), scene); sun.intensity = .75;
   const cam = new B.ArcRotateCamera('c', -Math.PI / 2, .9, 26, V(0, 0, 0), scene);
   cam.fov = .8; cam.minZ = .5; cam.maxZ = 400;
-  function fitCam() { const asp = engine.getRenderWidth() / engine.getRenderHeight(); cam.radius = asp < 1 ? 30 : 24; }
+  function fitCam() { const asp = engine.getRenderWidth() / engine.getRenderHeight(), w = mode === 'walk'; cam.radius = (asp < 1 ? 30 : 24) * (w ? 1.3 : 1); cam.beta = w ? .7 : .9; }   // 走路模式看遠一點, 比較俯視, 建築才不會擋住小星
 
   // ---------- 地圖 ----------
   // 座標: x 往右, z 往上 (畫面上方是北); 地圖 -40..40
-  const MAP = 40;
+  let MAP = 40;
   const obst = [];          // 圓形障礙 {x, z, r}
   const boxes = [];         // 方形障礙 {x0, x1, z0, z1, wall?}
   const grassTex = dynTex('grass', 512, 512, (x, w, h) => {
@@ -150,6 +178,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
   grassTex.uScale = grassTex.vScale = 8;
   const ground = MB.CreateGround('ground', { width: MAP * 2 + 20, height: MAP * 2 + 20 }, scene);
   ground.material = mat('grass', '#ffffff', { tex: grassTex });
+  const yardStart = scene.meshes.length;
   // 外圍樹籬
   const hedgeM = mat('hedge', '#2f6a24');
   for (const [x, z, w, d] of [[0, MAP + 2, MAP * 2 + 8, 4], [0, -MAP - 2, MAP * 2 + 8, 4], [MAP + 2, 0, 4, MAP * 2 + 8], [-MAP - 2, 0, 4, MAP * 2 + 8]]) {
@@ -178,6 +207,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
     const m = MB.CreateBox('wall', { width: x1 - x0, height: 2.2, depth: z1 - z0 }, scene); m.position.set((x0 + x1) / 2, 1.1, (z0 + z1) / 2); m.material = brickM; boxes.push({ x0, x1, z0, z1 });
   }
 
+  // 後院模式才有的東西 (樹籬, 石頭, 池塘, 花, 磚牆) 收進 yard, 真實走路模式時整個關掉
+  const yard = new B.TransformNode('yard', scene);
+  scene.meshes.slice(yardStart).forEach(m => { if (!m.parent) m.parent = yard; });
+  const yardObst = obst.splice(0);
+
   // ---------- 火箭 (墜落) 和芽芽母株 ----------
   const SHIP = { x: -3, z: 2 }, BASE = { x: 5, z: 3 };
   const ship = new B.TransformNode('ship', scene); ship.position.set(SHIP.x, 0, SHIP.z);
@@ -200,6 +234,233 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
     for (let k = 0; k < 9; k++) { const p = MB.CreateBox('pk', { width: .3, height: 2.4, depth: 1.1 }, scene); p.material = wood; p.parent = fence.node; p.position.set(FEN.x0 - .1, 1.2, FEN.z0 + .7 + k * 1.33); }
     for (const y of [.7, 1.7]) { const r = MB.CreateBox('rl', { width: .2, height: .25, depth: FEN.z1 - FEN.z0 }, scene); r.material = wood; r.parent = fence.node; r.position.set(FEN.x0 - .3, y, (FEN.z0 + FEN.z1) / 2); }
     boxes.push(fence.box = { x0: fence.x0, x1: fence.x1, z0: fence.z0, z1: fence.z1, fence: true }); }
+  const yardBoxes = boxes.slice(), coreObst = obst.slice();
+
+  // ---------- 真實走路模式 (2026-12-06 使用者要求) ----------
+  // 拿著手機實際走路, 小星跟著 GPS 位置走; 地圖用玩家附近 OpenStreetMap 的道路, 建築, 公園和有名字的地標 (Overpass API 即時抓).
+  // 使用者選的: 另外加一個模式 (後院模式保留), 地標當背景, 零件和花蜜球放在地標旁, 地標附近會長出小芽.
+  // 比例: 1 單位 = 2 公尺 (K = 每公尺幾單位); 地圖半徑 85 單位 = 170 公尺. 建築不擋路 (GPS 會飄, 人也可能走進騎樓).
+  // 畫面上要留「地圖資料 © OpenStreetMap 貢獻者」(ODbL 授權要求).
+  const K = .5, MAPY = 40, MAPW = 85;
+  let mode = 'yard', geo = null, gpsT = null, gpsAcc = 0, gpsWatch = null, wakeLock = null, walkBuilt = false, farT = 0, hintT = 0;
+  const LM = [], spots = [];
+  const walkRoot = new B.TransformNode('walk', scene); walkRoot.setEnabled(false);
+  const cityTex = dynTex('city', 512, 512, (x, w, h) => {
+    x.fillStyle = '#b8c8a8'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3000; i++) { const g = 160 + Math.random() * 50 | 0; x.fillStyle = `rgba(${g * .8 | 0},${g},${g * .7 | 0},.35)`; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+  });
+  cityTex.uScale = cityTex.vScale = 30;
+  const ground2 = MB.CreateGround('ground2', { width: MAPW * 2 + 60, height: MAPW * 2 + 60 }, scene);
+  ground2.material = mat('city', '#ffffff', { tex: cityTex }); ground2.parent = walkRoot;
+  function toLocal(lat, lon) { return { x: (lon - geo.lon0) * geo.cos * 111320 * K, z: (lat - geo.lat0) * 110574 * K + 7 }; }
+  function setMode(m) {
+    mode = m; MAP = m === 'walk' ? MAPW : MAPY;
+    yard.setEnabled(m === 'yard'); ground.setEnabled(m === 'yard'); walkRoot.setEnabled(m === 'walk'); fence.node.setEnabled(m === 'yard');
+    obst.length = 0; if (m === 'yard') obst.push(...yardObst); obst.push(...coreObst);
+    boxes.length = 0; if (m === 'yard') boxes.push(...yardBoxes);
+    $('osm').hidden = m !== 'walk'; $('walkHint').hidden = m !== 'walk'; fitCam();
+  }
+  // 抓 OpenStreetMap 資料 (兩個 Overpass 伺服器輪流試)
+  async function fetchOSM(lat, lon) {
+    const r = Math.round(MAPW / K + 30), A = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
+    const q = `[out:json][timeout:25];(way["building"]${A};way["highway"]${A};way["leisure"~"^(park|garden|playground|pitch|nature_reserve)$"]${A};way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green)$"]${A};way["natural"~"^(water|wood|scrub)$"]${A};node["name"]${A};);out geom qt 4000;`;
+    for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+      try {
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 30000);
+        const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+        clearTimeout(tm);
+        if (res.ok) return await res.json();
+      } catch (e) {}
+    }
+    return null;
+  }
+  // 多邊形三角化 (耳切法; 點是 {x, z}, 不含重複的最後一點)
+  function triangulate(pts) {
+    const n = pts.length; if (n < 3) return [];
+    let ar = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; ar += a.x * b.z - b.x * a.z; }
+    const idx = [...Array(n).keys()]; if (ar < 0) idx.reverse();
+    const inT = (p, a, b, c) => { const d1 = (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x), d2 = (c.x - b.x) * (p.z - b.z) - (c.z - b.z) * (p.x - b.x), d3 = (a.x - c.x) * (p.z - c.z) - (a.z - c.z) * (p.x - c.x); return d1 >= 0 && d2 >= 0 && d3 >= 0; };
+    const out = []; let guard = 0;
+    while (idx.length > 3 && guard++ < 4000) {
+      let found = false;
+      for (let i = 0; i < idx.length; i++) {
+        const i0 = idx[(i + idx.length - 1) % idx.length], i1 = idx[i], i2 = idx[(i + 1) % idx.length], A = pts[i0], Bp = pts[i1], Cp = pts[i2];
+        if ((Bp.x - A.x) * (Cp.z - A.z) - (Bp.z - A.z) * (Cp.x - A.x) <= 1e-9) continue;
+        let bad = false; for (const j of idx) { if (j === i0 || j === i1 || j === i2) continue; if (inT(pts[j], A, Bp, Cp)) { bad = true; break; } }
+        if (bad) continue;
+        out.push(i0, i1, i2); idx.splice(i, 1); found = true; break;
+      }
+      if (!found) break;
+    }
+    if (idx.length === 3) out.push(...idx);
+    return out;
+  }
+  function ring(el) { const g = el.geometry.map(q => toLocal(q.lat, q.lon)); if (g.length > 1 && Math.hypot(g[0].x - g[g.length - 1].x, g[0].z - g[g.length - 1].z) < 1e-6) g.pop(); return g; }
+  const inMap = (q, m = 10) => Math.abs(q.x) < MAPW + m && Math.abs(q.z) < MAPW + m;
+  function inPoly(q, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a.z > q.z) !== (b.z > q.z) && q.x < (b.x - a.x) * (q.z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; }
+  // 把一堆三角形 (位置, 法線, 顏色) 合成一個 mesh
+  function geoBuf() { return { P: [], N: [], C: [], I: [] }; }
+  function vtx(g, x, y, z, nx, ny, nz, c) { g.P.push(x, y, z); g.N.push(nx, ny, nz); g.C.push(c.r, c.g, c.b, 1); return g.P.length / 3 - 1; }
+  function bufMesh(name, g) {
+    if (!g.I.length) return null;
+    const m = new B.Mesh(name, scene), vd = new B.VertexData(); vd.positions = g.P; vd.normals = g.N; vd.colors = g.C; vd.indices = g.I; vd.applyToMesh(m);
+    const mt = new B.StandardMaterial(name + 'M', scene); mt.diffuseColor = C3('#ffffff'); mt.specularColor = C3('#111111'); mt.backFaceCulling = false; m.material = mt;
+    m.parent = walkRoot; m.isPickable = false; return m;
+  }
+  function flatPoly(g, pts, y, c) { const t = triangulate(pts), b = pts.map(q => vtx(g, q.x, y, q.z, 0, 1, 0, c)); for (const i of t) g.I.push(b[i]); }
+  const ICON = t => t.amenity === 'school' || t.amenity === 'university' || t.amenity === 'kindergarten' ? '🏫' : t.amenity === 'place_of_worship' ? '🛕' : t.shop === 'convenience' ? '🏪' : t.shop ? '🛍️' : t.amenity === 'restaurant' || t.amenity === 'fast_food' ? '🍴' : t.amenity === 'cafe' ? '☕' : t.amenity === 'hospital' || t.amenity === 'clinic' || t.amenity === 'doctors' ? '🏥' : t.amenity === 'pharmacy' ? '💊' : t.amenity === 'bank' || t.amenity === 'atm' ? '🏦' : t.amenity === 'post_office' ? '📮' : t.amenity === 'library' ? '📚' : t.railway || t.public_transport || t.highway === 'bus_stop' ? '🚏' : t.leisure === 'park' || t.leisure === 'garden' ? '🌳' : t.leisure === 'playground' ? '🛝' : t.leisure === 'pitch' || t.leisure === 'sports_centre' ? '⚽' : t.tourism ? '📍' : t.historic ? '🏛️' : t.amenity === 'police' ? '👮' : t.amenity === 'fire_station' ? '🚒' : t.amenity ? '📍' : null;
+  function buildWalk(data) {
+    const els = (data && data.elements) || [];
+    const road = geoBuf(), area = geoBuf(), bld = geoBuf();
+    const RW = { motorway: 14, trunk: 12, primary: 11, secondary: 9, tertiary: 8, residential: 6, unclassified: 6, living_street: 5, service: 4, pedestrian: 5, footway: 2.4, path: 2, cycleway: 2.4, steps: 2, track: 3 };
+    const foot = { footway: 1, path: 1, cycleway: 1, steps: 1, pedestrian: 1, track: 1 };
+    const AC = { park: '#86c860', garden: '#8ed06a', grass: '#8ccc66', meadow: '#94cc6a', village_green: '#8ccc66', recreation_ground: '#8ccc66', playground: '#d8c87a', pitch: '#62b46c', forest: '#4f9a3e', wood: '#4f9a3e', nature_reserve: '#5aa648', scrub: '#6aa84e', water: '#5aa8e8' };
+    const PAL = ['#f2e6d0', '#e8d2c4', '#d4dee8', '#f0dcbc', '#dde6d0', '#e6dcf0', '#f4f0e6'].map(C3);
+    const greens = [];
+    for (const el of els) {
+      if (el.type !== 'way' || !el.geometry || !el.tags) continue;
+      const t = el.tags;
+      if (t.highway && RW[t.highway]) {
+        const pts = el.geometry.map(q => toLocal(q.lat, q.lon)); if (!pts.some(q => inMap(q))) continue;
+        const w = RW[t.highway] * K / 2, y = foot[t.highway] ? .03 : .045, c = C3(foot[t.highway] ? '#e6dac0' : '#8a9098');
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const a = pts[i], b = pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1e-4) continue;
+          const ux = dx / d, uz = dz / d, nx = -uz * w, nz = ux * w, ex = ux * w * .9, ez = uz * w * .9;
+          const v0 = vtx(road, a.x - ex + nx, y, a.z - ez + nz, 0, 1, 0, c), v1 = vtx(road, a.x - ex - nx, y, a.z - ez - nz, 0, 1, 0, c), v2 = vtx(road, b.x + ex - nx, y, b.z + ez - nz, 0, 1, 0, c), v3 = vtx(road, b.x + ex + nx, y, b.z + ez + nz, 0, 1, 0, c);
+          road.I.push(v0, v1, v2, v0, v2, v3);
+        }
+        continue;
+      }
+      const ak = t.leisure && AC[t.leisure] ? t.leisure : t.landuse && AC[t.landuse] ? t.landuse : t.natural && AC[t.natural] ? t.natural : null;
+      if (ak && !t.building) {
+        const pts = ring(el); if (pts.length < 3 || !pts.some(q => inMap(q))) continue;
+        flatPoly(area, pts, ak === 'water' ? .02 : .012, C3(AC[ak]));
+        if (ak !== 'water' && ak !== 'pitch' && ak !== 'playground') greens.push(pts);
+      }
+      if (t.building) {
+        const pts = ring(el); if (pts.length < 3) continue;
+        const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length, cz = pts.reduce((a, q) => a + q.z, 0) / pts.length; if (!inMap({ x: cx, z: cz }, 4)) continue;
+        let ar = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; ar += a.x * b.z - b.x * a.z; }
+        if (ar < 0) pts.reverse();
+        const lv = parseFloat(t['building:levels']) || 3, h = clamp(lv * .3, 1, 3), col = PAL[el.id % PAL.length], wc = col.scale(.82);
+        flatPoly(bld, pts, h, col);
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, nx = dz / d, nz = -dx / d;
+          const v0 = vtx(bld, a.x, 0, a.z, nx, 0, nz, wc), v1 = vtx(bld, b.x, 0, b.z, nx, 0, nz, wc), v2 = vtx(bld, b.x, h, b.z, nx, 0, nz, wc), v3 = vtx(bld, a.x, h, a.z, nx, 0, nz, wc);
+          bld.I.push(v0, v1, v2, v0, v2, v3);
+        }
+      }
+    }
+    bufMesh('roads', road); bufMesh('areas', area); { const m = bufMesh('blds', bld); if (m) m.material.alpha = .78; }   // 建築半透明: GPS 飄進建築裡時還看得到小星
+    // 公園和樹林裡種樹
+    const trunk = MB.CreateCylinder('tt', { height: 1.6, diameter: .35, tessellation: 6 }, scene), crown = MB.CreateSphere('tc', { diameter: 2.6, segments: 6 }, scene);
+    trunk.material = mat('trunk', '#7a5a3a'); crown.material = mat('crown', '#3f8f35'); trunk.position.y = crown.position.y = -50; trunk.parent = crown.parent = walkRoot;
+    let nTree = 0;
+    for (const pts of greens) {
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of pts) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+      const want = Math.min(30, Math.floor((x1 - x0) * (z1 - z0) / 60));
+      for (let k = 0, got = 0; k < want * 4 && got < want && nTree < 300; k++) {
+        const q = { x: rnd(x0, x1), z: rnd(z0, z1) }; if (!inMap(q, 0) || !inPoly(q, pts) || Math.hypot(q.x, q.z - 7) < 8) continue;
+        const a = trunk.createInstance('t'); a.parent = walkRoot; a.position.set(q.x, .8, q.z);
+        const b = crown.createInstance('c'); b.parent = walkRoot; const sc = rnd(.8, 1.3); b.scaling.setAll(sc); b.position.set(q.x, 1.6 + sc * 1.1, q.z);
+        got++; nTree++;
+      }
+    }
+    // 有名字的地標: 點, 和有名字的公園, 學校, 廟 (取中心)
+    const seen = [];
+    const addLM = (x, z, name, t) => {
+      const icon = ICON(t); if (!icon || !inMap({ x, z }, -4)) return;
+      if (seen.some(o => o.name === name && Math.hypot(o.x - x, o.z - z) < 30)) return;
+      const o = { x, z, name: name.length > 12 ? name.slice(0, 12) + '…' : name, icon, green: icon === '🌳' }; seen.push(o); LM.push(o);
+    };
+    for (const el of els) {
+      const t = el.tags; if (!t || !t.name) continue;
+      if (el.type === 'node') { const q = toLocal(el.lat, el.lon); addLM(q.x, q.z, t.name, t); }
+      else if (el.type === 'way' && el.geometry && (t.leisure || t.amenity || t.tourism || t.historic || t.shop)) { const pts = ring(el); if (!pts.length) continue; addLM(pts.reduce((a, q) => a + q.x, 0) / pts.length, pts.reduce((a, q) => a + q.z, 0) / pts.length, t.name, t); }
+    }
+    // 地標上插一根小牌子, 名字用 DOM 標籤 (只顯示離太空人近的)
+    const pole = MB.CreateCylinder('lp', { height: 2.2, diameter: .12, tessellation: 5 }, scene), flag = MB.CreateSphere('lf', { diameter: .6, segments: 8 }, scene);
+    pole.material = mat('lpole', '#5a4a3a'); flag.material = mat('lflag', '#ffd34a', { em: '#5a4a0a' }); pole.position.y = flag.position.y = -50; pole.parent = flag.parent = walkRoot;
+    for (const o of LM) {
+      const a = pole.createInstance('p'); a.parent = walkRoot; a.position.set(o.x, 1.1, o.z);
+      const b = flag.createInstance('f'); b.parent = walkRoot; b.position.set(o.x, 2.3, o.z);
+      o.el = document.createElement('div'); o.el.className = 'lb lm'; o.el.textContent = `${o.icon} ${o.name}`; o.el.style.display = 'none'; $('labels').appendChild(o.el);
+    }
+    walkBuilt = true;
+  }
+  // 走路模式的關卡: 零件依距離放在地標旁 (近, 中, 遠), 花蜜球放在其他地標旁, 地標附近長出小芽
+  function walkPopulate() {
+    const start = { x: 0, z: 7 }, used = [];
+    const far = (q, m) => used.every(u => Math.hypot(u.x - q.x, u.z - q.z) > m);
+    function pick(min, max, m = 22) {
+      const c = LM.filter(o => { const d = Math.hypot(o.x - start.x, o.z - start.z); return d >= min && d <= max && far(o, m); });
+      if (c.length) { const o = c[Math.floor(Math.random() * c.length)]; used.push(o); return o; }
+      // 附近沒有地標: 找一個離其他東西遠的空地
+      let best = null, bs = -1;
+      for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, d = rnd(min, max), q = { x: start.x + Math.cos(a) * d, z: start.z + Math.sin(a) * d, name: null }; if (!inMap(q, -6)) continue; const sc = Math.min(...used.map(u => Math.hypot(u.x - q.x, u.z - q.z)), 999); if (sc > bs) { bs = sc; best = q; } }
+      best = best || { x: start.x + min, z: start.z, name: null }; used.push(best); return best;
+    }
+    const beside = (o, r) => { const a = Math.atan2(start.z - o.z, start.x - o.x) + rnd(-.8, .8); return { x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r }; };
+    used.push({ x: 0, z: 4 });
+    const lm1 = pick(18, 36), lm2 = pick(30, 56), lm3 = pick(45, 76);
+    [lm1, lm2, lm3].forEach((o, i) => { const q = beside(o, 3), pp = PARTS[i]; const it = part(q.x, q.z, pp.w, pp.name, pp.build); it.near = o.name; });
+    { const q = beside(lm3, 6.5); beetle(q.x, q.z, true); }
+    { const q = beside(lm2, 9); beetle(q.x, q.z, false); }
+    // 花蜜球: 其他地標旁, 不夠就隨機放
+    const rest = LM.filter(o => !used.includes(o) && Math.hypot(o.x - start.x, o.z - start.z) < 72).sort(() => Math.random() - .5);
+    for (let k = 0; k < 10; k++) { const o = rest[k] || pick(10, 60, 10), q = beside(o, 2.2); const big = k < 2; pellet(q.x, q.z, big ? 5 : 1, big ? 5 : 2); }
+    for (const [x, z] of [[-5, 13], [6, 13], [0, -3]]) pellet(x, z, 1, 2);
+    // 小芽生長點: 優先公園, 再來其他地標
+    spots.length = 0;
+    const sp = [...LM.filter(o => o.green), ...rest.slice(10), ...rest.slice(0, 10)].filter(o => Math.hypot(o.x - start.x, o.z - start.z) > 10).slice(0, 10);
+    while (sp.length < 6) sp.push(pick(12, 60, 12));
+    for (const o of sp) { const sq = { x: o.x, z: o.z, name: o.name, t: -999 }; spots.push(sq); growSpot(sq, 3, false); }
+  }
+  function growSpot(sq, n, say) {
+    for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, r = rnd(1.4, 2.6), x = clamp(sq.x + Math.cos(a) * r, -MAP + 1, MAP - 1), z = clamp(sq.z + Math.sin(a) * r, -MAP + 1, MAP - 1); newSprout(x, z); }
+    sq.t = time;
+    if (say && Math.hypot(P.x - sq.x, P.z - sq.z) < 40) toast(`🌱 ${sq.name || '附近'}旁邊長出新的小芽了`);
+  }
+  const DIRS = ['東', '東北', '北', '西北', '西', '西南', '南', '東南'];
+  function walkHint() {
+    const ps = items.filter(o => o.kind === 'part');
+    $('walkHint').innerHTML = PARTS.map(pp => {
+      const o = ps.find(q => q.name === pp.name);
+      if (!o || o.gone) return `<div class="ok">${pp.name}</div>`;
+      const d = Math.hypot(o.x - P.x, o.z - P.z), dir = DIRS[Math.round(Math.atan2(o.z - P.z, o.x - P.x) / (Math.PI / 4) + 8) % 8];
+      return `<div><b>${pp.name}</b> ${o.near ? o.near + '旁・' : ''}${dir} ${Math.round(d / K / 5) * 5} m</div>`;
+    }).join('');
+  }
+  // GPS
+  function onFix(pos) {
+    const c = pos.coords, q = toLocal(c.latitude, c.longitude); gpsAcc = c.accuracy;
+    if (!gpsT) { gpsT = { x: q.x, z: q.z }; return; }
+    if (c.accuracy > 60) return;   // 太不準的定位 (室內) 就不理
+    const d = Math.hypot(q.x - gpsT.x, q.z - gpsT.z), a = d > 40 ? 1 : c.accuracy < 15 ? .7 : .4;
+    gpsT.x += (q.x - gpsT.x) * a; gpsT.z += (q.z - gpsT.z) * a;
+  }
+  function keepAwake() { try { if (navigator.wakeLock && mode === 'walk' && !document.hidden) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {} }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
+  function walkFail(msg) { $('walkMsg').textContent = msg; $('walkFail').hidden = false; }
+  function startWalk() {
+    $('startScr').hidden = true; $('walkScr').hidden = false; $('walkFail').hidden = true; $('walkMsg').textContent = '正在找你的位置…';
+    if (!navigator.geolocation) { walkFail('這個瀏覽器不支援定位，沒辦法玩真實走路模式。'); return; }
+    navigator.geolocation.getCurrentPosition(async pos => {
+      if (!walkBuilt) {
+        geo = { lat0: pos.coords.latitude, lon0: pos.coords.longitude, cos: Math.cos(pos.coords.latitude * Math.PI / 180) };
+        $('walkMsg').textContent = '正在下載附近的地圖…';
+        const data = await fetchOSM(geo.lat0, geo.lon0);
+        buildWalk(data);
+        if (!data) toast('附近的地圖下載不到，先用空白地圖玩', 4);
+      }
+      gpsT = null; onFix(pos);
+      if (gpsWatch == null) gpsWatch = navigator.geolocation.watchPosition(onFix, () => {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+      $('walkScr').hidden = true; setMode('walk'); keepAwake(); start();
+    }, err => walkFail(err.code === 1 ? '沒有定位權限。請在瀏覽器或手機設定裡允許這個網頁使用位置，再按「再試一次」。' : '抓不到你的位置（室內可能收不到）。到戶外再按「再試一次」。'),
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 });
+  }
+  $('walkBtn').onclick = startWalk; $('walkRetry').onclick = startWalk;
+  $('walkYard').onclick = () => { $('walkScr').hidden = true; setMode('yard'); start(); };
 
   // ---------- 碰撞 ----------
   function collide(o, r) {
@@ -328,11 +589,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
     for (const s of [...S]) { s.n.dispose(); s.sh.dispose(); } S.length = 0;
     for (const o of items) { o.mesh.dispose(); o.el.remove(); o.sh.dispose(); } items.length = 0;
     for (const e of enemies) { e.n.dispose(); e.zzz.remove(); e.bar.remove(); e.sh.dispose(); } enemies.length = 0;
-    fence.alive = true; fence.hp = fence.hp0; fence.node.setEnabled(true); fence.node.getChildMeshes().forEach(m => { m.rotation.z = 0; });
-    parts = 0; time = 0; P.x = 0; P.z = 7; P.a = Math.PI / 2;
+    fence.alive = mode === 'yard'; fence.hp = fence.hp0; fence.node.setEnabled(mode === 'yard'); fence.node.getChildMeshes().forEach(m => { m.rotation.z = 0; });
+    parts = 0; time = 0; P.x = 0; P.z = 7; P.a = Math.PI / 2; P.stun = 0;
+    if (mode === 'walk' && gpsT) { P.x = clamp(gpsT.x, -MAP + .5, MAP - .5); P.z = clamp(gpsT.z, -MAP + .5, MAP - .5); }
     ship.getChildMeshes().filter(m => m.metadata === 'part').forEach(m => m.dispose());
     // 一開始埋在火箭旁邊的 6 隻小芽
     for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; newSprout(Math.cos(a) * 3, 11 + Math.sin(a) * 2); }
+    if (mode === 'walk') { walkPopulate(); updHud(); return; }
     // 野外也有一些
     for (const [x, z] of [[-14, 20], [-13, 21.5], [-15.5, 21], [14, 16], [15, 17.5]]) newSprout(x, z);
     for (const [x, z, w, v] of [[-6, 12, 1, 2], [9, 14, 1, 2], [-12, 4, 1, 2], [14, 2, 1, 2], [-4, 22, 1, 2], [28, -2, 5, 5], [-30, 6, 5, 5], [3, -14, 1, 2], [-8, -12, 1, 2]]) pellet(x, z, w, v);
@@ -343,6 +606,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
   function updHud() {
     $('hParts').textContent = parts; $('hTotal').textContent = S.filter(s => s.st !== 'buried').length; $('hFollow').textContent = S.filter(s => s.st === 'follow').length;
     $('hTime').textContent = Math.floor(time / 60) + ':' + String(Math.floor(time % 60)).padStart(2, '0');
+    $('hGps').textContent = mode === 'walk' ? (gpsAcc ? `・GPS ±${Math.round(gpsAcc)} m` : '・GPS …') : '';
   }
 
   // ---------- 輸入 ----------
@@ -353,6 +617,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
   cv.addEventListener('pointerdown', e => {
     if (!running) return;
     if (e.pointerType === 'mouse') { if (e.button === 0) throwOne(); if (e.button === 2) keys.Mouse2 = true; return; }
+    if (mode === 'walk') { const h = scene.pick(e.clientX, e.clientY, m => m === ground2); if (h && h.hit) { aim = { x: h.pickedPoint.x, z: h.pickedPoint.z }; mouseAim = true; mouseT = 4; } return; }
     if (e.clientX < innerWidth * .62 && !joy) { joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY }; const st = $('stick'); st.hidden = false; st.style.left = e.clientX + 'px'; st.style.top = e.clientY + 'px'; st.firstElementChild.style.transform = ''; }
   });
   cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -360,7 +625,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
   addEventListener('pointercancel', e => { if (joy && e.pointerId === joy.id) { joy = null; joyV = { x: 0, z: 0 }; $('stick').hidden = true; } });
   addEventListener('pointermove', e => {
     if (joy && e.pointerId === joy.id) { let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0; const d = Math.hypot(dx, dy), m = 50; if (d > m) { dx *= m / d; dy *= m / d; } joyV = { x: dx / m, z: -dy / m }; $('stick').firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; }
-    if (e.pointerType === 'mouse' && running) { const h = scene.pick(e.clientX, e.clientY, m => m === ground); if (h && h.hit) { aim = { x: h.pickedPoint.x, z: h.pickedPoint.z }; mouseAim = true; mouseT = 3; } }
+    if (e.pointerType === 'mouse' && running) { const h = scene.pick(e.clientX, e.clientY, m => m === ground || m === ground2); if (h && h.hit) { aim = { x: h.pickedPoint.x, z: h.pickedPoint.z }; mouseAim = true; mouseT = 3; } }
   });
   const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); on(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { b.classList.remove('on'); off && off(); }); };
   hold('throwBtn', () => throwOne());
@@ -403,9 +668,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (keys.KeyW || keys.ArrowUp) mz += 1; if (keys.KeyS || keys.ArrowDown) mz -= 1;
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     if (P.stun > 0) { P.stun -= dt; mx = P.vx; mz = P.vz; P.vx *= .9; P.vz *= .9; }
+    if (mode === 'walk') {
+      // 走路模式: 小星走向 GPS 位置 (鍵盤可以模擬走路, 電腦上測試用)
+      if (gpsT) { gpsT.x += mx * 5.2 * dt; gpsT.z += mz * 5.2 * dt; }
+      const T = gpsT || P, dx = T.x - P.x, dz = T.z - P.z, d = Math.hypot(dx, dz);
+      let w = 0;
+      if (d > .4) { const v = Math.min(d, Math.max(2.5, d * 1.5) * dt); P.x += dx / d * v; P.z += dz / d * v; w = Math.min(1, v / dt / 5.2); const ta = Math.atan2(dz, dx); P.a += Math.atan2(Math.sin(ta - P.a), Math.cos(ta - P.a)) * Math.min(1, dt * 8); }
+      collide(P, .5); P.walk = (P.walk || 0) + w * dt * 12;
+      farT -= dt; if (gpsT && (Math.abs(gpsT.x) > MAP + 4 || Math.abs(gpsT.z) > MAP + 4) && farT <= 0) { farT = 8; toast('走出地圖範圍了，往回走一點'); }
+      hintT -= dt; if (hintT <= 0) { hintT = .5; walkHint(); }
+      // 地標旁的小芽拔光後, 過 60 秒再長出來
+      for (const sq of spots) if (time - sq.t > 60 && !S.some(s => s.st === 'buried' && Math.hypot(s.x - sq.x, s.z - sq.z) < 4)) growSpot(sq, 2, true);
+    } else {
     const sp = 5.2; P.x += mx * sp * dt; P.z += mz * sp * dt; collide(P, .5);
     if (Math.hypot(mx, mz) > .15 && P.stun <= 0) { const ta = Math.atan2(mz, mx); P.a += Math.atan2(Math.sin(ta - P.a), Math.cos(ta - P.a)) * Math.min(1, dt * 12); }
     P.walk = (P.walk || 0) + Math.hypot(mx, mz) * dt * 12;
+    }
     // 準星: 手機在前方 5.5, 自動吸到附近的目標; 電腦跟著滑鼠
     mouseT -= dt;
     if (!mouseAim || mouseT < 0) { mouseAim = false; aim = { x: P.x + Math.cos(P.a) * 5.5, z: P.z + Math.sin(P.a) * 5.5 }; }
@@ -530,7 +808,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
     // 找最近的小芽或太空人
     let tg = null, td = 8;
     for (const s of S) { if (s.st === 'buried' || s.st === 'thrown' || s.st === 'attack') continue; const d = Math.hypot(s.x - e.x, s.z - e.z); if (d < td) { td = d; tg = s; } }
-    const pd = Math.hypot(P.x - e.x, P.z - e.z); if (pd < td) { td = pd; tg = P; }
+    const pd = Math.hypot(P.x - e.x, P.z - e.z); if (pd < td && mode !== 'walk') { td = pd; tg = P; }   // 走路模式不追人: 真人走路逃不掉
     let tx, tz, sp = 2.3;
     if (tg && Math.hypot(tg.x - e.home.x, tg.z - e.home.z) < 16) { tx = tg.x; tz = tg.z; }
     else { if (Math.hypot(e.wx - e.x, e.wz - e.z) < 1 || e.t > 6) { e.wx = e.home.x + rnd(-6, 6); e.wz = e.home.z + rnd(-6, 6); e.t = 0; } tx = e.wx; tz = e.wz; sp = 1.2; tg = null; }
@@ -544,7 +822,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
       let eaten = 0;
       for (const s of [...S]) { if (eaten >= 2) break; if (s.st === 'buried' || s.st === 'attack' || s.st === 'thrown') continue; if (Math.hypot(s.x - fx2, s.z - fz2) < 1.3) { if (s.st === 'carry') leaveCarry(s); killSprout(s); eaten++; } }
       if (eaten) { snd('eat'); toast(eaten > 1 ? `甲蟲吃掉了 ${eaten} 隻小芽！` : '甲蟲吃掉了 1 隻小芽！', 1.6); updHud(); }
-      if (Math.hypot(P.x - fx2, P.z - fz2) < 1.4) { P.stun = .5; P.vx = Math.cos(e.a) * 2.5; P.vz = Math.sin(e.a) * 2.5; snd('hit'); toast('被甲蟲撞開了！', 1.2); }
+      if (mode !== 'walk' && Math.hypot(P.x - fx2, P.z - fz2) < 1.4) { P.stun = .5; P.vx = Math.cos(e.a) * 2.5; P.vz = Math.sin(e.a) * 2.5; snd('hit'); toast('被甲蟲撞開了！', 1.2); }
     }
     // 黏太多隻: 甩掉
     e.shake -= dt;
@@ -598,7 +876,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
       o.mesh.position.set(o.x, o.flip ? 1.6 : o.h + (o.moving ? .35 + Math.sin(t * 9) * .05 : 0), o.z);
       if (o.moving) o.spin += dt * .3;
       o.sh.position.set(o.x, .02, o.z);
-      const n = o.carriers.length, [lx, ly, lz] = lblPos(o.x, (o.flip ? 2.6 : o.h + 1.2), o.z), near = n > 0 || Math.hypot(P.x - o.x, P.z - o.z) < 9 || aimTarget === o;
+      const n = o.carriers.length, [lx, ly, lz] = lblPos(o.x, (o.flip ? 2.6 : o.h + 1.2), o.z), near = n > 0 || Math.hypot(P.x - o.x, P.z - o.z) < 9 || aimTarget === o || (mode === 'walk' && o.kind === 'part' && Math.hypot(P.x - o.x, P.z - o.z) < 30);
       o.el.style.display = near && lz < 1 ? '' : 'none'; o.el.style.transform = `translate(${lx}px,${ly}px) translate(-50%,-100%)`;
       o.el.textContent = (o.kind === 'part' ? '🚀 ' : '') + `${n}／${o.w}`; o.el.classList.toggle('ok', n >= o.w);
     }
@@ -616,6 +894,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
     fence.node.getChildMeshes().forEach(m => m.material.emissiveColor = fence.alive && fence.hitT > 0 ? C3('#3a2a10') : C3('#000000')); fence.hitT = Math.max(0, (fence.hitT || 0) - dt);
     if (fence.alive) { if (!fence.el) { fence.el = document.createElement('div'); fence.el.className = 'bar'; fence.el.innerHTML = '<i></i>'; $('labels').appendChild(fence.el); } const [lx, ly] = lblPos(fence.x0, 3, (fence.z0 + fence.z1) / 2); fence.el.style.display = fence.hp < fence.hp0 ? '' : 'none'; fence.el.style.transform = `translate(${lx}px,${ly}px)`; fence.el.firstElementChild.style.width = (fence.hp / fence.hp0 * 100) + '%'; } else if (fence.el) fence.el.style.display = 'none';
     baseBulb.position.y = 4 + Math.sin(t * 1.5) * .12;
+    if (mode === 'walk') {
+      // 地標名字: 最近的 12 個 (45 單位內)
+      const near = LM.map(o => [o, Math.hypot(o.x - P.x, o.z - P.z)]).filter(a => a[1] < 45).sort((a, b) => a[1] - b[1]).slice(0, 12).map(a => a[0]);
+      for (const o of LM) {
+        if (!near.includes(o)) { if (o.el.style.display !== 'none') o.el.style.display = 'none'; continue; }
+        const [lx, ly, lz] = lblPos(o.x, 2.8, o.z); o.el.style.display = lz < 1 ? '' : 'none'; o.el.style.transform = `translate(${lx}px,${ly}px) translate(-50%,-100%)`;
+      }
+    }
     updHud();
   }
 
@@ -629,12 +915,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d1a10;color:#fff;fon
   addEventListener('resize', () => { engine.resize(); fitCam(); });
   fitCam();
 
-  function start() { reset(); running = true; $('startScr').hidden = true; $('winScr').hidden = true; $('hud').hidden = false; $('btns').hidden = false; ship.position.y = 0; ship.rotation.z = .22; ship.rotation.x = -.1; toast('走過地上的葉子，把小芽拔出來！', 3.5); }
-  $('goBtn').onclick = start; $('againBtn').onclick = start;
-  $('helpBtn').onclick = () => { running = false; $('startScr').hidden = false; $('goBtn').textContent = '繼續'; $('goBtn').onclick = () => { $('startScr').hidden = true; running = true; }; };
-  reset();
+  function start() { reset(); running = true; $('startScr').hidden = true; $('winScr').hidden = true; $('hud').hidden = false; $('btns').hidden = false; ship.position.y = 0; ship.rotation.z = .22; ship.rotation.x = -.1; hintT = 0; toast(mode === 'walk' ? '拿著手機走路，小星就會跟著走。先走到火箭旁的葉子把小芽拔出來！' : '走過地上的葉子，把小芽拔出來！', 3.5); }
+  $('goBtn').onclick = () => { setMode('yard'); start(); }; $('againBtn').onclick = start;
+  $('helpBtn').onclick = () => { running = false; $('startScr').hidden = false; $('walkBtn').hidden = true; $('goBtn').textContent = '繼續'; $('goBtn').onclick = () => { $('startScr').hidden = true; running = true; }; };
+  setMode('yard'); reset();
   // 測試用
-  window.__sp = { get S() { return S; }, get items() { return items; }, get enemies() { return enemies; }, P, update, throwOne, dismiss, keys, get parts() { return parts; }, get fence() { return fence; }, setAim: (x, z) => { aim = { x, z }; mouseAim = true; mouseT = 99; }, start };
+  window.__sp = { get S() { return S; }, get items() { return items; }, get enemies() { return enemies; }, P, update, throwOne, dismiss, keys, get parts() { return parts; }, get fence() { return fence; }, setAim: (x, z) => { aim = { x, z }; mouseAim = true; mouseT = 99; }, start, get mode() { return mode; }, get gpsT() { return gpsT; }, LM, spots, get MAP() { return MAP; } };
 })();
 </script>
 </body>
