@@ -47,6 +47,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .status { width: 100%; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: 15px; font-weight: 700; min-height: 40px; }
 .status .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; border: 2px solid #fff6; }
 .status .dot.r { background: var(--red); } .status .dot.b { background: var(--blk); }
+.why { width: 100%; background: rgba(47,174,107,.16); border: 1px solid rgba(47,174,107,.5); border-radius: 12px; padding: 7px 10px; font-size: 14px; line-height: 1.6; }
+.why b { color: #9fe8be; }
 .status .sub { margin-left: auto; color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .thinking::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: dots 1s steps(4) infinite; }
 @keyframes dots { 0% { content: ''; } 25% { content: '．'; } 50% { content: '．．'; } 75% { content: '．．．'; } }
@@ -124,7 +126,7 @@ details ul { margin: 6px 0 0; padding-left: 1.2em; }
 .lvGrid button .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #15201d; border: 2px solid #55655e; font-size: 13px; }
 .lvGrid button.done .n { background: var(--hint); border-color: var(--hint); color: #fff; }
 .lvGrid button.next { border-color: var(--gold); }
-body.lesson .ctrl, body.lesson .mobileMoves, body.lesson .side, body.lesson .status, body.lesson .caps { display: none; }
+body.lesson .ctrl, body.lesson .mobileMoves, body.lesson .side, body.lesson .status, body.lesson .caps, body.lesson .why { display: none; }
 .lessonBar { width: 100%; display: grid; gap: 6px; }
 /* 關卡模式: 說明在上、回饋和按鈕在下, 棋盤縮小到整個畫面放得下, 不用捲動 */
 body.lesson .boardBox { width: min(100%, calc((100dvh - 300px) * .852)); }
@@ -145,6 +147,7 @@ body.lesson .lessonCard .lt { font-size: 14px; line-height: 1.6; }
     <div class="lt" id="lcText"></div>
   </div>
   <div class="status" id="status"><span class="dot r" id="sDot"></span><span id="sText">輪到紅方</span><span class="sub" id="sSub"></span></div>
+  <div class="why" id="hintWhy" hidden></div>
   <div class="main">
     <div class="boardBox">
       <div class="caps" id="capTop" aria-label="上方吃到的子"></div>
@@ -789,6 +792,7 @@ function ENGINE(X) {
     $('hintBtn').disabled = !!G.over || G.busy || (G.mode === 'ai' && s !== G.human);
     $('drawBtn').disabled = !!G.over;
     $('undoSub').textContent = G.mode === 'ai' ? '退回你的上一步' : '退回一步';
+    $('hintWhy').hidden = !G.hintMv || !G.why; if (G.hintMv && G.why) $('hintWhy').innerHTML = G.why;
   }
 
   // ---------- 記譜 ----------
@@ -991,10 +995,67 @@ function ENGINE(X) {
     renderAll(); save();
     nextTurn();
   });
+  // ---------- 提示的原因 (2026-12-09 使用者要求: 按提示時同時解釋為什麼這樣走) ----------
+  // 用另一個引擎 XE (不動到對局用的 X) 看這一步做了什麼: 將死, 吃子, 將軍, 躲開攻擊, 保護被攻擊的子, 捉子 (下一步可以吃),
+  // 開局庫, 棄子; 都沒有的話依棋子說一般的道理. 最後附上電腦估的局勢. 「危險」= 被對方攻擊, 而且沒有保護或攻擊它的子比較便宜.
+  let XE = null;
+  const XV = [0, 99, 2, 2, 4, 9, 4.5, 1];
+  const pcName = p => (p > 0 ? RN : BN)[Math.abs(p) - 1];
+  function xqAttackers(a, sq, by) {
+    const t = a.slice(); if (!t[sq] || (t[sq] > 0) === (by > 0)) t[sq] = by > 0 ? -7 : 7;   // 看「保護」時把自己的子換成對方的兵, 才產生得出吃它的走法
+    XE.setPos(t, by); return XE.gen(true).filter(m => (m & 127) === sq).map(m => m >> 7);
+  }
+  function xqDanger(a, s) {
+    const res = [];
+    for (let sq = 0; sq < 90; sq++) {
+      const p = a[sq]; if (!p || (p > 0) !== (s > 0) || Math.abs(p) === 1) continue;
+      const atk = xqAttackers(a, sq, -s); if (!atk.length) continue;
+      const cheap = atk.reduce((x, q) => XV[Math.abs(a[q])] < XV[Math.abs(a[x])] ? q : x);
+      if (!xqAttackers(a, sq, s).length || XV[Math.abs(a[cheap])] < XV[Math.abs(p)]) res.push({ sq, p, by: a[cheap] });
+    }
+    return res;
+  }
+  function explainXQ(m, r) {
+    if (!m) return '';
+    if (!XE) XE = ENGINE({});
+    const a0 = Array.from(X.board), s = X.side, f = m >> 7, t = m & 127, p = a0[f], cap = a0[t], ty = Math.abs(p), nm = pcName(p);
+    const a1 = a0.slice(); a1[t] = p; a1[f] = 0;
+    const out = [], sc = r && typeof r.score === 'number' && !r.book ? r.score : null;
+    if (sc != null && sc > 29800) { const n = Math.ceil((30000 - sc) / 2); out.push(n <= 1 ? '這步直接<b>將死</b>對方！' : `電腦算到：照這樣走，<b>${n} 步之內可以將死</b>對方。`); }
+    const d0 = xqDanger(a0, s), e0 = xqDanger(a0, -s), d1 = xqDanger(a1, s), e1 = xqDanger(a1, -s);
+    XE.setPos(a1, -s); const chk = XE.inCheck(-s);
+    const movedRisk = d1.find(d => d.sq === t);
+    if (cap) {
+      if (movedRisk && XV[ty] > XV[Math.abs(cap)]) out.push(`吃掉對方的${pcName(cap)}。對方可以吃回你的${nm}，但電腦往後算過，這樣走還是划算。`);
+      else out.push(`吃掉對方的<b>${pcName(cap)}</b>${xqAttackers(a1, t, -s).length ? '' : '，而且對方吃不回來'}。`);
+    }
+    if (chk && !(sc != null && sc > 29800)) out.push('<b>將軍</b>，對方一定要先應將。');
+    const fled = d0.find(d => d.sq === f);
+    if (fled && !movedRisk) out.push(`你的${nm}正被對方的${pcName(fled.by)}攻擊，先<b>躲開</b>。`);
+    const saved = d0.filter(d => d.sq !== f && !d1.some(x => x.sq === d.sq));
+    if (saved.length) out.push(`<b>保護</b>你的${saved.map(d => d.p ? pcName(d.p) : '').join('、')}（原本被對方的${pcName(saved[0].by)}攻擊）。`);
+    const newT = e1.filter(d => !e0.some(x => x.sq === d.sq) && d.sq !== t).sort((x, y) => XV[Math.abs(y.p)] - XV[Math.abs(x.p)]);
+    if (newT.length >= 2) out.push(`一步同時攻擊對方的${pcName(newT[0].p)}和${pcName(newT[1].p)}，對方只能救一個。`);
+    else if (newT.length) out.push(`下一步可以吃對方的<b>${pcName(newT[0].p)}</b>（捉${pcName(newT[0].p)}）。`);
+    if (movedRisk && !cap && !(sc != null && sc > 29800)) out.push(`這步${nm}會被對方的${pcName(movedRisk.by)}攻擊，但電腦往後算過，這樣走還是比較好（可能是棄子換攻勢）。`);
+    if (r && r.book) out.push('這是名局裡高手最常下、勝率也高的開局走法。');
+    if (!out.length || (r && r.book && out.length === 1)) {
+      const tr = t / 9 | 0, tc = t % 9, crossed = s > 0 ? tr <= 4 : tr >= 5;
+      out.push(ty === 5 ? '把車開到開闊的線上。車是最強的子，越靈活越有用。'
+        : ty === 4 ? '把馬跳出來。馬在後面沒事做，跳到前面才能攻擊和保護其他子。'
+        : ty === 6 ? (tc === 4 ? '炮放到中路，瞄準對方中間的兵和將。' : '調整炮的位置，準備攻擊或擋住對方的路線。')
+        : ty === 7 ? (crossed ? '兵過了河可以橫著走，往前推進增加攻擊力。' : '挺兵，讓自己的馬有路可以跳出來。')
+        : ty === 2 || ty === 3 ? '補好仕相，讓帥比較安全。'
+        : '帥換個位置，避開對方的攻擊線。');
+    }
+    if (sc != null && Math.abs(sc) <= 29800) out.push('照電腦估算，走完後' + (sc > 300 ? '你大幅領先。' : sc > 80 ? '你稍微領先。' : sc >= -80 ? '雙方大約平手。' : sc >= -300 ? '你稍微落後。' : '你落後不少。'));
+    else if (sc != null && sc < -29800) out.push('局面很難救了，這步是撐最久的走法。');
+    return out.join('');
+  }
   $('hintBtn').addEventListener('click', () => {
     if (G.over || G.busy) return;
     G.busy = true; renderStatus('電腦幫你想');
-    ask(LEVEL.hint, r => { G.busy = false; G.hintMv = r.move; renderStatus(); renderMarks(); if (r.move) toast('建議：' + notation(r.move)); });
+    ask(LEVEL.hint, r => { G.busy = false; G.hintMv = r.move; G.why = r.move ? `建議：<b>${notation(r.move)}</b>　${explainXQ(r.move, r)}` : ''; renderStatus(); renderMarks(); });
   });
   $('flipBtn').addEventListener('click', () => { G.flip = !G.flip; renderAll(); });
   $('drawBtn').addEventListener('click', () => {
@@ -1169,7 +1230,7 @@ function ENGINE(X) {
     let m = 0;
     if (G.moves.length === 0 && LS.l.ans) m = sqOf(LS.l.ans[0]) << 7 | sqOf(LS.l.ans[1]);
     else if (g.kind === 'mate') m = mateIn(LS.n);
-    if (m) { G.hintMv = m; lfb('提示：照綠色箭頭走。', ''); renderMarks(); }
+    if (m) { G.hintMv = m; const why = explainXQ(m, g.kind === 'mate' && LS.n ? { score: 30000 - (2 * LS.n - 1) } : null); lfb('提示：照綠色箭頭走。' + (why ? '<br>' + why : ''), ''); renderMarks(); }
   });
 
   makeWorker();

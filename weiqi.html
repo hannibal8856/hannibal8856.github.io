@@ -825,8 +825,64 @@ const LESSONS = [
         if (C.status(nb, goal) > 0 || C.solve(nb, WHITE, goal, d - 1, new Map())) { hp = p; break outer; }
       }
     }
-    if (hp >= 0) { LS.marks = [{ p: hp, kind: 'hint' }]; renderLesson(); fb('提示：試試看綠色圈圈那一點。', 'info'); }
+    if (hp >= 0) { LS.marks = [{ p: hp, kind: 'hint' }]; renderLesson(); const why = explainGo(b, hp, BLACK, null); fb('提示：試試看綠色圈圈那一點。' + (why ? '<br>' + why : ''), 'info'); }
   });
+
+  // ---------- 提示的原因 (2026-12-09 使用者要求: 按提示時同時解釋為什麼這樣下) ----------
+  // 用簡單的規則看這一步做了什麼: 提子, 救被叫吃的子, 叫吃, 緊氣, 連接, 切斷, 做眼, 破眼, 搶對方的好點, 佔角;
+  // 都沒有的話用電腦模擬的地盤歸屬 (ownership) 說是搶空地, 消減對方地盤或鞏固自己的地. r 是電腦的思考結果 (教學關沒有).
+  function explainGo(b, p, c, r) {
+    if (p < 0) return '';
+    const o = 3 - c, out = [];
+    const chains = col => { const seen = new Set(), res = []; for (const d of b.dirs) { const q = p + d; if (b.a[q] !== col || seen.has(q)) continue; const ch = b.chain(q); ch.stones.forEach(x => seen.add(x)); res.push(ch); } return res; };
+    const mine = chains(c), theirs = chains(o);
+    const nb = b.clone(); nb.play(p, c);
+    const capN = nb.lastCaptured.length, myLibs = nb.chain(p).libs.size;
+    if (capN) out.push(`提掉對方 ${capN} 顆子。`);
+    const inAtari = mine.filter(ch => ch.libs.size === 1).reduce((n, ch) => n + ch.stones.length, 0);
+    if (inAtari && (myLibs >= 2 || capN)) out.push(`你的 ${inAtari} 顆子被叫吃（只剩一口氣），這步讓它變成 ${myLibs} 口氣，先救回來。`);
+    // 眼位: p 所在的一小塊空地 (7 點以內) 是不是被同一種顏色圍住
+    const enclosed = col => { const seen = new Set([p]), st = [p]; while (st.length) { const q = st.pop(); for (const d of b.dirs) { const r2 = q + d, v = b.a[r2]; if (v === 3 || seen.has(r2)) continue; if (v === 0) { seen.add(r2); st.push(r2); if (seen.size > 7) return 0; } else if (v !== col) return 0; } } return seen.size; };
+    const vitalO = !capN && enclosed(o) >= 3, vitalC = enclosed(c) >= 3;
+    let atari = 0, tight = 0;
+    for (const ch of theirs) { if (nb.a[ch.stones[0]] !== o) continue; const n = nb.chain(ch.stones[0]).libs.size; if (n === 1) atari += ch.stones.length; else if (n === 2 && ch.libs.size > 2) tight += ch.stones.length; }
+    if (atari) out.push(`叫吃：對方 ${atari} 顆子只剩一口氣，下一步就能提掉。`);
+    else if (tight && !vitalO) out.push(`緊氣：對方 ${tight} 顆子只剩兩口氣，被你逼得很緊。`);
+    if (vitalO) out.push('點在對方眼位的正中間（點眼），對方的空間就分不成兩個眼，活不了。');
+    if (vitalC) out.push('下在自己眼位的要點，把空間分成兩個眼，這塊棋就活了。');
+    if (mine.length >= 2) out.push('把你分開的棋連在一起，就不容易被切斷吃掉。');
+    if (theirs.length >= 2 && !capN) out.push('切斷對方的棋，分開的棋比較弱，好攻擊。');
+    let eye = false, breakEye = false;
+    for (const d of b.dirs) { const q = p + d; if (b.a[q] !== 0) continue; if (!b.isEye(q, c) && nb.isEye(q, c)) eye = true; if (b.isEye(q, o) && !nb.isEye(q, o)) breakEye = true; }
+    if (b.isEye(p, o)) breakEye = true;
+    if (vitalO) breakEye = false;
+    if (eye && !vitalC) out.push('做出一個眼。一塊棋有兩個眼就是活棋，對方吃不掉。');
+    if (breakEye) out.push('破壞對方的眼，讓對方不容易做活。');
+    // 對方下這裡會怎樣 (要點: 雙方都想下的地方)
+    if (!capN && !inAtari && b.legal(p, o)) {
+      const ob = b.clone(); ob.play(p, o);
+      const lost = ob.lastCaptured.length;
+      if (lost) out.push(`這裡也是對方的好點：對方下這裡可以提掉你 ${lost} 顆子。`);
+      else { let n = 0; for (const ch of mine) if (ob.a[ch.stones[0]] === c && ob.chain(ch.stones[0]).libs.size === 1) n += ch.stones.length; if (n) out.push(`這裡也是對方的好點：對方下這裡會叫吃你 ${n} 顆子。`); }
+    }
+    if (!out.length) {
+      const [x, y] = b.xy(p), N = b.N, ex = Math.min(x, N - 1 - x), ey = Math.min(y, N - 1 - y), stones = b.points().filter(q => b.a[q] === 1 || b.a[q] === 2).length;
+      if (stones < 6 && ex === N >> 1 && ey === N >> 1) out.push('下在正中間（天元），往四邊都方便發展。');
+      else if (stones < 8 && ex >= 2 && ex <= 3 && ey >= 2 && ey <= 3) out.push('先佔角。角上有兩邊靠著棋盤邊，最容易圍出地盤（金角銀邊草肚皮）。');
+      else if (r && r.ownership) {
+        // 看這一點附近 (兩格內) 的地盤歸屬, 正數是你的
+        let v = 0, n = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { if (Math.abs(dx) + Math.abs(dy) > 2) continue; const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; v += r.ownership[b.p(xx, yy)] * (c === BLACK ? 1 : -1); n++; }
+        v /= n || 1;
+        if (v < -.35) out.push('伸進對方的勢力範圍，消減對方的地盤。');
+        else if (v > .45) out.push('補強自己的地盤，不讓對方有機會打進來。');
+        else out.push('這附近還沒有人圍住，先搶這塊空地（搶大場）。');
+      }
+    }
+    if (myLibs === 1 && !capN) out.push('不過這顆子自己也只剩一口氣，有點冒險，電腦算過還是值得。');
+    if (r && r.winrate != null && r.iters) out.push(`電腦估計下這步之後，你的勝率大約 ${Math.round(r.winrate * 100)}%。`);
+    return out.join('');
+  }
 
   // ---------- 對局 ----------
   let G = null, G_LESSON = false, worker = null, reqId = 0, pending = null;
@@ -925,7 +981,7 @@ const LESSONS = [
   $('gHintBtn').addEventListener('click', () => {
     if (!G || G.busy || G.toMove !== G.human) return;
     G.busy = true; renderGame(); gfb('幫你想一下', 'info', true);
-    ask('think', { N: 9, a: G.b.a, ko: G.b.ko, toMove: G.toMove, komi: G.komi, last: G.last }, { playouts: 6000, ms: 2000 }, r => { G.busy = false; G.hint = r.move; renderGame(); gfb(r.move >= 0 ? '試試看綠色圈圈那一點。' : '電腦覺得可以虛手了。'); });
+    ask('think', { N: 9, a: G.b.a, ko: G.b.ko, toMove: G.toMove, komi: G.komi, last: G.last }, { playouts: 6000, ms: 2000, own: true }, r => { G.busy = false; G.hint = r.move; renderGame(); gfb(r.move >= 0 ? '試試看綠色圈圈那一點。<br>' + explainGo(G.b, r.move, G.toMove, r) : '電腦覺得可以虛手了：能下的地方都下完了，再下只會填自己的地。'); });
   });
   $('resignBtn').addEventListener('click', () => { if (!G || G.over) return; if (!confirm('確定要認輸嗎？')) return; stopAi(); endGame(3 - G.human, '你認輸了'); });
   function endGame(winner, why) {
