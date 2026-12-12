@@ -139,6 +139,7 @@ body.lesson .lessonCard .lt { font-size: 14px; line-height: 1.6; }
   <div class="top">
     <h1>楚河<span>漢界</span></h1>
     <div class="grow"></div>
+    <button class="tb" id="fsBtn" type="button" aria-label="全螢幕">⛶ 全螢幕</button>
     <button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button>
     <button class="tb" id="newBtn" type="button">新局</button>
   </div>
@@ -843,6 +844,22 @@ function ENGINE(X) {
   }
   const SND = { move: () => knock(.9, 1300), cap: () => { knock(1.2, 900); setTimeout(() => knock(.8, 1100), 70); }, check: () => tones([[660, .14], [880, .22]]), win: () => tones([[523, .16], [659, .16], [784, .16], [1047, .4]]), lose: () => tones([[440, .25], [349, .25], [262, .5]]) };
   $('muteBtn').textContent = muted ? '🔇' : '🔊';
+  // 全螢幕 (2026-12-12 使用者要求). iPhone 的 Safari 不支援網頁全螢幕, 改提示「加入主畫面」(從主畫面開就是全螢幕);
+  // 已經從主畫面開 (standalone) 就不顯示按鈕.
+  {
+    const d = document, de = d.documentElement, fsEl = () => d.fullscreenElement || d.webkitFullscreenElement;
+    const can = !!(de.requestFullscreen || de.webkitRequestFullscreen), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+    const upd = () => { $('fsBtn').textContent = fsEl() ? '⛶ 離開全螢幕' : '⛶ 全螢幕'; };
+    if (standalone) $('fsBtn').hidden = true;
+    $('fsBtn').addEventListener('click', () => {
+      if (!can) { toast('iPhone 請用分享 → 加入主畫面'); return; }
+      try {
+        if (fsEl()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+        else { const r = (de.requestFullscreen || de.webkitRequestFullscreen).call(de); if (r && r.catch) r.catch(() => toast('這個瀏覽器不能切換全螢幕')); }
+      } catch (e) { toast('這個瀏覽器不能切換全螢幕'); }
+    });
+    d.addEventListener('fullscreenchange', upd); d.addEventListener('webkitfullscreenchange', upd);
+  }
   $('muteBtn').addEventListener('click', () => { muted = !muted; store.set('xq-mute', muted ? '1' : '0'); $('muteBtn').textContent = muted ? '🔇' : '🔊'; });
 
   function stamp(text) { const d = document.createElement('div'); d.className = 'stamp'; d.textContent = text; document.body.appendChild(d); setTimeout(() => d.remove(), 1400); }
