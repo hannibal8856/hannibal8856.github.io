@@ -647,7 +647,8 @@ function ENGINE(X) {
 
   // ---------- 狀態 ----------
   const G = { mode: 'ai', human: 1, level: 'normal', face: false, flip: false, moves: [], keys: [], over: null, sel: -1, targets: [], busy: false, hintMv: 0, ids: null, pcEls: {}, nextId: 1, review: false };
-  const cfg = { mode: store.get('xq-mode') || 'ai', human: +(store.get('xq-side') || 1), level: store.get('xq-level') || 'normal', face: store.get('xq-face') === '1' };
+  // 對手每次打開都先選電腦 (2026-12-13 使用者要求: 預設單人模式; 不再沿用上次選的雙人). 紅黑方, 難度, 面對面還是記住上次的選擇.
+  const cfg = { mode: 'ai', human: +(store.get('xq-side') || 1), level: store.get('xq-level') || 'normal', face: store.get('xq-face') === '1' };
 
   // ---------- 棋盤繪製 ----------
   const svg = $('bd'), NS = 'http://www.w3.org/2000/svg';
