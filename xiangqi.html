@@ -185,8 +185,8 @@ body.lesson .lessonCard .lt { font-size: 14px; line-height: 1.6; }
       <button type="button" data-v="-1">黑方<small>後走</small></button>
     </div></div>
     <div class="opt" id="rowLevel"><small>電腦難度</small><div class="seg" id="optLevel">
-      <button type="button" data-v="easy">容易<small>常失誤</small></button>
-      <button type="button" data-v="normal">正常<small>會抓漏洞</small></button>
+      <button type="button" data-v="easy">容易<small>每 3 步放水</small></button>
+      <button type="button" data-v="normal">正常<small>每 5 步放水</small></button>
       <button type="button" data-v="hard">困難<small>想 3 秒</small></button>
       <button type="button" data-v="king">霸王<small>想 8 秒</small></button>
     </div><small style="font-weight:500;letter-spacing:0">正常以上的開局會照名局走：從 1956 年起約十萬局比賽棋譜整理出來的開局庫。霸王只挑高手最常下、勝率高的走法。</small></div>
@@ -642,6 +642,7 @@ function ENGINE(X) {
     king: { level: 'king', time: 8000, maxDepth: 40, enh: true, book: 'best' },
     hint: { level: 'hint', time: 1500, maxDepth: 40, enh: true, book: 'best' },
   };
+  const GIVE = { easy: 3, normal: 5 };   // 每幾步放水一步
   const LV_NAME = { easy: '容易', normal: '正常', hard: '困難', king: '霸王' };
   X.book = window.XQ_BOOK || null;
 
@@ -966,6 +967,13 @@ function ENGINE(X) {
     if (G.mode !== 'ai' || X.side === G.human) { renderStatus(); return; }
     G.busy = true; renderStatus(G.level === 'king' ? '霸王思考中' : '電腦思考中');
     const t0 = Date.now();
+    // 放水 (2026-12-14 使用者要求, 給兒童玩): 容易每 3 步、正常每 5 步, 電腦隨便走一步合法的棋.
+    // 用這一局電腦已經走了幾步來算 (悔棋退回後也對得上).
+    const every = GIVE[G.level], nAi = G.moves.filter(x => x.side !== G.human).length;
+    if (every && nAi % every === every - 1) {
+      const lg = X.legal();
+      if (lg.length) { const m = lg[Math.floor(Math.random() * lg.length)]; setTimeout(() => { G.busy = false; if (!G.over) play(m); }, 600); return; }
+    }
     ask(LEVEL[G.level], r => {
       const wait = Math.max(0, 450 - (Date.now() - t0));
       setTimeout(() => { G.busy = false; if (r.move && !G.over) play(r.move); else renderStatus(); }, wait);
