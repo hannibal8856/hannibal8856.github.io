@@ -1,0 +1,962 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#1c1430">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;opacity:.55;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>絲路寶石商</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&display=swap">
+<style>
+/* Layout: a night bazaar table — patrons on top, three rows of trade cards, the gem bank, then every merchant's stall; actions in a fixed bar at the bottom. One deliberate dark velvet theme. */
+:root {
+  color-scheme: dark;
+  --bg: #1c1430; --bg2: #2a1f45; --panel: #2f2450; --panel2: #3a2d60; --ink: #f3ecff; --muted: #b6a8d6; --line: #4d3f78;
+  --acc: #f2c14e; --good: #6fdc8c; --bad: #ff7a7a;
+  --w: #f4f1ea; --b: #2f74e0; --g: #1f9d55; --r: #d8393f; --k: #2b2b33; --y: #e8b923;
+  --head: "Noto Serif TC", "Songti TC", serif;
+  --ui: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); font-family: var(--ui); font-size: 15px; min-height: 100vh; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(120% 60% at 50% 0%, #3b2a63, var(--bg) 70%); background-attachment: fixed; }
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-block: 10px 150px; }
+h1, h2, h3 { margin: 0; font-family: var(--head); font-weight: 900; text-wrap: balance; }
+button { font: inherit; cursor: pointer; color: inherit; }
+button:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.top h1 { font-size: 1.5rem; color: var(--acc); letter-spacing: .06em; }
+.top h1 small { font-size: .74rem; color: var(--muted); margin-left: 6px; font-family: var(--ui); font-weight: 400; letter-spacing: 0; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pill { border: 1.5px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: .84rem; position: relative; }
+.btn { border: 0; background: var(--acc); color: #2a1a00; border-radius: 12px; padding: 10px 16px; font-weight: 800; }
+.btn.alt { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.big { padding: 13px 22px; font-size: 1.05rem; }
+.muted { color: var(--muted); } .small { font-size: .82rem; }
+.err { color: var(--bad); font-weight: 700; }
+.status { font-size: .86rem; color: var(--muted); }
+.status b { color: var(--acc); }
+
+/* patrons */
+.patrons { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.pt { flex: 0 0 auto; width: 70px; height: 70px; border-radius: 10px; background: linear-gradient(160deg, #5b3f8a, #3a2760); box-shadow: inset 0 0 0 1.5px #8c6cc6; padding: 5px; display: flex; gap: 4px; position: relative; }
+.pt .pv { font-family: var(--head); font-size: 1.25rem; color: #fff; line-height: 1; }
+.pt .em { position: absolute; right: 4px; top: 3px; font-size: 1.05rem; }
+.pt .req { display: flex; flex-direction: column; gap: 2px; justify-content: flex-end; }
+.sq { width: 17px; height: 19px; border-radius: 4px; font-size: .72rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 1px #0006; }
+
+/* cards */
+.tier { display: grid; grid-template-columns: 50px repeat(4, minmax(0, 1fr)); gap: 5px; }
+.deck { border-radius: 10px; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .74rem; color: #fff; font-weight: 700; min-height: 98px; }
+.deck.l1 { background: repeating-linear-gradient(45deg, #2f6a3f 0 6px, #285c36 6px 12px); }
+.deck.l2 { background: repeating-linear-gradient(45deg, #8a6a1f 0 6px, #7a5d1a 6px 12px); }
+.deck.l3 { background: repeating-linear-gradient(45deg, #2b4f8a 0 6px, #244477 6px 12px); }
+.deck .dn { font-size: 1.05rem; } .deck.empty { background: #0002; box-shadow: inset 0 0 0 1.5px dashed var(--line); color: var(--muted); }
+.cd { position: relative; border-radius: 10px; min-height: 98px; padding: 5px; border: 0; text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+  background: linear-gradient(170deg, #fdf8ee, #e9e0cc); color: #2a1f10; box-shadow: 0 2px 6px #0005; }
+.cd .hd { display: flex; justify-content: space-between; align-items: flex-start; border-radius: 6px; padding: 2px 4px; margin: -2px -2px 0; }
+.cd .p { font-family: var(--head); font-size: 1.3rem; line-height: 1; color: #fff; text-shadow: 0 1px 2px #000a; min-width: 10px; }
+.cd.cw .p { color: #3a2f20; text-shadow: none; }
+.cd.cw .hd { box-shadow: inset 0 -1px 0 #0002; }
+.cd .gm { width: 20px; height: 20px; }
+.cd .art { position: absolute; right: 4px; bottom: 3px; font-size: 1.5rem; opacity: .5; }
+.cd .cost { display: flex; flex-direction: column; gap: 2px; }
+.cd.slot { background: #0002; box-shadow: inset 0 0 0 1.5px var(--line); }
+.cd.can { box-shadow: 0 0 0 2.5px var(--good), 0 2px 6px #0005; }
+.cd.hl { animation: pop .6s ease; }
+@keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: none; } }
+.dotc { width: 18px; height: 18px; border-radius: 50%; font-size: .72rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 1px #0007; }
+.cd.back { background: repeating-linear-gradient(45deg, #4a3a74 0 6px, #3f3166 6px 12px); color: #fff; justify-content: center; align-items: center; font-size: .8rem; }
+
+/* bank */
+.bank { display: flex; justify-content: space-between; gap: 4px; background: #0003; border-radius: 14px; padding: 8px; }
+.tk { width: 48px; height: 48px; border-radius: 50%; border: 0; position: relative; display: grid; place-items: center; font-weight: 900; font-size: 1.1rem; box-shadow: inset 0 -4px 0 #0004, 0 2px 4px #0006; }
+.tk .n { position: absolute; bottom: -6px; right: -4px; background: #111a; color: #fff; border-radius: 999px; font-size: .72rem; padding: 1px 6px; }
+.tk.sel { outline: 3px solid var(--acc); outline-offset: 2px; }
+.tk .sc { position: absolute; top: -6px; left: -4px; background: var(--acc); color: #2a1a00; border-radius: 999px; font-size: .72rem; padding: 1px 6px; }
+.c-w { background: var(--w); color: #333; } .c-b { background: var(--b); color: #fff; } .c-g { background: var(--g); color: #fff; }
+.c-r { background: var(--r); color: #fff; } .c-k { background: var(--k); color: #fff; } .c-y { background: var(--y); color: #3a2a00; }
+
+/* players */
+.pls { display: flex; flex-direction: column; gap: 6px; }
+.pl { background: var(--panel); border-radius: 12px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.pl.cur { box-shadow: inset 0 0 0 2.5px var(--acc); }
+.pl .nm { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 800; }
+.pl .vp { font-family: var(--head); color: var(--acc); font-size: 1.15rem; }
+.pl .gr { display: grid; grid-template-columns: 26px repeat(6, minmax(0, 1fr)); gap: 3px; }
+.pl .lab { display: flex; flex-direction: column; gap: 2px; font-size: .68rem; color: var(--muted); }
+.pl .lab span { height: 20px; display: grid; place-items: center; } .pl .lab span + span { height: 22px; }
+.pl .cell { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .74rem; }
+.pl .bn { width: 26px; height: 20px; border-radius: 5px; display: grid; place-items: center; font-weight: 800; font-size: .8rem; box-shadow: 0 0 0 1px #0007; }
+.pl .tn { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .78rem; box-shadow: 0 0 0 1px #0007; }
+.pl .tn.z, .pl .bn.z { opacity: .25; }
+.pl .meta { font-size: .76rem; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+.resrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.tag { font-size: .7rem; border-radius: 999px; padding: 1px 7px; background: var(--panel2); color: var(--muted); font-weight: 600; }
+
+/* log */
+.log { background: #0003; border-radius: 12px; padding: 7px 10px; font-size: .8rem; color: var(--muted); max-height: 128px; overflow: auto; line-height: 1.55; }
+.log b { color: var(--ink); }
+
+/* bottom bar */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #150e25f2; border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding: 9px max(12px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)); }
+.bar .in { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.bar .msg { font-size: .9rem; } .bar .msg b { color: var(--acc); }
+.bar .msg .dotc { display: inline-grid; vertical-align: middle; width: 24px; height: 24px; }
+
+/* sheets */
+.modal { position: fixed; inset: 0; background: #0009; z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--bg2); border-radius: 18px 18px 0 0; width: 100%; max-width: 640px; max-height: 88vh; overflow: auto; padding: 16px max(16px, env(safe-area-inset-left, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -6px 24px #0008; }
+.sheet p { margin: 0; line-height: 1.6; }
+.sheet .bigcard { width: 120px; min-height: 150px; }
+.sheet .bigcard .p { font-size: 1.8rem; } .sheet .bigcard .gm { width: 28px; height: 28px; } .sheet .bigcard .dotc { width: 24px; height: 24px; font-size: .85rem; } .sheet .bigcard .art { font-size: 2.4rem; }
+.rules h3 { color: var(--acc); font-size: 1.02rem; margin-top: 6px; }
+.rules ul, .rules ol { margin: 4px 0; padding-left: 20px; line-height: 1.65; }
+.rank { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.rank td, .rank th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+.rank th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+
+/* setup / lobby */
+.setup { background: var(--panel); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.seg { display: flex; gap: 0; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1.5px var(--line); width: fit-content; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 8px 14px; }
+.seg button.on { background: var(--acc); color: #2a1a00; font-weight: 800; }
+.netin { font: inherit; font-size: 1.05rem; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: #0003; color: var(--ink); width: 100%; max-width: 260px; }
+.seat { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seat .netin { max-width: 150px; padding: 6px 10px; font-size: .95rem; }
+.code { font-family: var(--head); font-size: 2.4rem; letter-spacing: .25em; color: var(--acc); }
+.plist { display: flex; flex-direction: column; gap: 4px; }
+.plist > div { display: flex; justify-content: space-between; background: #0002; border-radius: 8px; padding: 6px 10px; }
+.cover { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+
+/* chat */
+.chat { position: fixed; inset: 0; z-index: 70; background: #0008; display: flex; align-items: flex-end; justify-content: center; }
+.chat .cin { background: var(--bg2); width: 100%; max-width: 640px; border-radius: 18px 18px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; max-height: 75vh; }
+.chd { display: flex; justify-content: space-between; align-items: center; }
+.msgs { overflow: auto; min-height: 120px; max-height: 40vh; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.msgs .sys { color: var(--muted); font-size: .8rem; text-align: center; }
+.emos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.emos button { border: 0; background: var(--panel); border-radius: 8px; font-size: 1.3rem; padding: 4px; }
+#chatF { display: flex; gap: 6px; } #chatF input { flex: 1; max-width: none; }
+.badge { position: absolute; top: -6px; right: -6px; background: var(--bad); color: #fff; border-radius: 999px; font-size: .7rem; padding: 1px 6px; }
+.bubble { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 80; background: var(--panel2); border-radius: 999px; padding: 6px 16px 6px 8px; display: flex; gap: 8px; align-items: center; box-shadow: 0 4px 16px #000a; animation: pop .4s ease; }
+.bubble .e { font-size: 2rem; }
+#toast { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: 90; background: #000d; color: #fff; border-radius: 12px; padding: 10px 16px; font-weight: 700; max-width: 86vw; text-align: center; pointer-events: none; }
+</style>
+<body>
+<div class="wrap" id="app"></div>
+<div class="bar" id="bar" hidden><div class="in" id="barIn"></div></div>
+<div id="toast" hidden></div>
+<script>
+(() => {
+'use strict';
+// ---------- data ----------
+// 五色寶石 + 黃金. 卡片數值是自己設計的 (不是照抄官方卡表), 平衡方式參考原作: 一級便宜多半 0 分, 二級 1~3 分, 三級 3~5 分.
+const COLS = ['w', 'b', 'g', 'r', 'k'];
+const ALL = ['w', 'b', 'g', 'r', 'k', 'y'];
+const GNAME = { w: '鑽石', b: '藍寶石', g: '翡翠', r: '紅寶石', k: '黑曜石', y: '黃金' };
+const GCH = { w: '白', b: '藍', g: '綠', r: '紅', k: '黑', y: '金' };
+const ART = [['⛏️', '🪨', '🏔️', '⛰️'], ['⚒️', '🏺', '💍', '🪔'], ['🐫', '🏯', '⛵', '🕌']];
+const PATRON_EMO = ['👑', '🧕', '🧔', '👳', '🤴', '👸', '🧙', '🦚', '🐘', '🪷'];
+const PATRON_NAMES = ['蘇丹', '女王', '大公', '總督', '王子', '公主', '國師', '孔雀夫人', '象王', '蓮花公主'];
+// cost templates: [points, [[offset, n], ...]] — offset 0 = the card's own colour, 1..4 = the next colours round the wheel
+const TPL = [
+  [ // level 1: 8 per colour
+    [0, [[1, 1], [2, 1], [3, 1], [4, 1]]], [0, [[1, 2], [2, 1], [3, 1], [4, 1]]], [0, [[1, 2], [3, 2], [4, 1]]], [0, [[2, 3]]],
+    [0, [[1, 2], [4, 1]]], [0, [[2, 2], [4, 2]]], [0, [[0, 1], [1, 3], [3, 1]]], [1, [[3, 4]]],
+  ],
+  [ // level 2: 6 per colour
+    [1, [[1, 3], [2, 2], [4, 2]]], [1, [[0, 2], [2, 3], [3, 3]]], [2, [[1, 1], [3, 4], [4, 2]]], [2, [[2, 5]]],
+    [2, [[0, 3], [4, 5]]], [3, [[0, 6]]],
+  ],
+  [ // level 3: 4 per colour
+    [3, [[1, 3], [2, 3], [3, 5], [4, 3]]], [4, [[4, 7]]], [4, [[0, 3], [3, 6], [4, 3]]], [5, [[0, 3], [4, 7]]],
+  ],
+];
+function buildCards() {
+  const out = [[], [], []]; let id = 0;
+  TPL.forEach((list, lv) => COLS.forEach((c, ci) => list.forEach(([p, parts]) => {
+    const cost = {}; COLS.forEach(x => cost[x] = 0);
+    parts.forEach(([o, n]) => cost[COLS[(ci + o) % 5]] += n);
+    out[lv].push({ id: id++, lv, c, p, cost, art: ART[lv][id % 4] });
+  })));
+  return out;
+}
+function buildPatrons() {
+  const out = [];
+  for (let i = 0; i < 5; i++) { const req = {}; COLS.forEach(x => req[x] = 0); req[COLS[i]] = 4; req[COLS[(i + 1) % 5]] = 4; out.push({ id: i, req }); }
+  for (let i = 0; i < 5; i++) { const req = {}; COLS.forEach(x => req[x] = 0); req[COLS[i]] = 3; req[COLS[(i + 2) % 5]] = 3; req[COLS[(i + 3) % 5]] = 3; out.push({ id: 5 + i, req }); }
+  return out;
+}
+const WIN = 15, MAXTOK = 10, MAXRES = 3;
+const BOTNAMES = ['阿里', '瑪雅', '老胡', '珊卓', '小米'];
+const SEATCOL = ['#f2c14e', '#6fdc8c', '#7ab8ff', '#ff8fa3'];
+
+// ---------- helpers ----------
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rint = n => Math.floor(Math.random() * n);
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+let toastT = null;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 1800); }
+
+// ---------- state ----------
+let S = null;           // the game (host or local); on a client it is the last view from the host
+let UI = { sel: [] };   // local selection of gems
+let SPEED = 1;
+const P = i => S.players[i];
+function bonus(p) { const b = {}; COLS.forEach(c => b[c] = 0); p.cards.forEach(cd => b[cd.c]++); return b; }
+function vp(p) { return p.cards.reduce((a, c) => a + c.p, 0) + p.patrons.length * 3; }
+function tokN(p) { return sum(p.tok); }
+function pay(p, card) {   // gems this player would spend on the card (bonuses first, then own colour, then gold), or null if unaffordable
+  const b = bonus(p), out = { w: 0, b: 0, g: 0, r: 0, k: 0, y: 0 }; let short = 0;
+  COLS.forEach(c => { const need = Math.max(0, card.cost[c] - b[c]); const use = Math.min(need, p.tok[c]); out[c] = use; short += need - use; });
+  if (short > p.tok.y) return null;
+  out.y = short; return out;
+}
+function patronOk(p, pt) { const b = bonus(p); return COLS.every(c => b[c] >= pt.req[c]); }
+function newGame(cfg) {
+  const n = cfg.seats.length;
+  const decks = buildCards().map(d => shuffle(d));
+  const per = n === 2 ? 4 : n === 3 ? 5 : 7;
+  const bank = { y: 5 }; COLS.forEach(c => bank[c] = per);
+  S = {
+    gid: Math.random(), n, bank, decks, board: decks.map(d => d.splice(0, 4)),
+    patrons: shuffle(buildPatrons()).slice(0, n + 1),
+    players: cfg.seats.map((s, i) => ({ name: s.name, baseName: s.name, human: !!s.human, remote: !!s.remote, off: false, seat: i, tok: { w: 0, b: 0, g: 0, r: 0, k: 0, y: 0 }, cards: [], res: [], patrons: [] })),
+    cur: 0, phase: 'act', final: false, over: false, turn: 1, log: [], last: null, hl: null, online: false, me: 0,
+  };
+  log(`開局：${n} 位寶石商，先拿到 ${WIN} 分的人觸發最後一輪。`);
+  UI = { sel: [] };
+}
+function log(t) { S.log.unshift(t); if (S.log.length > 80) S.log.pop(); }
+const nm = i => P(i).name;
+function gemTxt(o) { return ALL.filter(c => o[c]).map(c => `${GCH[c]}${o[c] > 1 ? '×' + o[c] : ''}`).join('、'); }
+
+// ---------- rules ----------
+function findCard(p, a) {   // a = {src:'board', lv, i} | {src:'res', i}
+  if (a.src === 'board') { const row = S.board[a.lv]; return row && row[a.i] || null; }
+  if (a.src === 'res') { const r = p.res[a.i]; return r ? r.card : null; }
+  return null;
+}
+function legal(seat, a) {
+  if (!S || S.over || !a || typeof a !== 'object') return false;
+  if (seat !== S.cur) return false;
+  const p = P(seat);
+  if (S.phase === 'discard') {
+    if (a.k !== 'discard' || !a.g || typeof a.g !== 'object') return false;
+    let n = 0; for (const c of ALL) { const v = a.g[c] || 0; if (!Number.isInteger(v) || v < 0 || v > p.tok[c]) return false; n += v; }
+    return tokN(p) - n === MAXTOK;
+  }
+  if (S.phase === 'patron') return a.k === 'patron' && Number.isInteger(a.i) && S.pend.includes(a.i);
+  if (S.phase !== 'act') return false;
+  if (a.k === 'take') {
+    const g = a.g; if (!Array.isArray(g) || !g.length || !g.every(c => COLS.includes(c))) return false;
+    if (g.length === 2 && g[0] === g[1]) return S.bank[g[0]] >= 4;
+    if (new Set(g).size !== g.length || g.length > 3) return false;
+    if (!g.every(c => S.bank[c] > 0)) return false;
+    const avail = COLS.filter(c => S.bank[c] > 0).length;
+    return g.length === Math.min(3, avail);   // fewer than 3 only when fewer colours are left
+  }
+  if (a.k === 'reserve') {
+    if (p.res.length >= MAXRES || !Number.isInteger(a.lv) || a.lv < 0 || a.lv > 2) return false;
+    if (a.i === -1) return S.decks[a.lv].length > 0;
+    return Number.isInteger(a.i) && !!(S.board[a.lv] && S.board[a.lv][a.i]);
+  }
+  if (a.k === 'buy') {
+    if (a.src === 'board' && !(Number.isInteger(a.lv) && a.lv >= 0 && a.lv <= 2 && Number.isInteger(a.i))) return false;
+    if (a.src === 'res' && !Number.isInteger(a.i)) return false;
+    const cd = findCard(p, a); return !!(cd && pay(p, cd));
+  }
+  return false;
+}
+function refill(lv, i) { S.board[lv][i] = S.decks[lv].length ? S.decks[lv].shift() : null; S.hl = S.board[lv][i] ? S.board[lv][i].id : null; }
+function act(seat, a) {
+  if (!legal(seat, a)) return false;
+  const p = P(seat);
+  if (a.k === 'take') {
+    const got = {}; a.g.forEach(c => { S.bank[c]--; p.tok[c]++; got[c] = (got[c] || 0) + 1; });
+    log(`<b>${esc(nm(seat))}</b> 拿了 ${gemTxt(got)}`); S.last = { seat, k: 'take', g: got }; S.hl = null;
+  } else if (a.k === 'reserve') {
+    let card, blind = a.i === -1;
+    if (blind) card = S.decks[a.lv].shift(); else { card = S.board[a.lv][a.i]; refill(a.lv, a.i); }
+    p.res.push({ card, blind });
+    let gold = false; if (S.bank.y > 0) { S.bank.y--; p.tok.y++; gold = true; }
+    log(`<b>${esc(nm(seat))}</b> 保留了一張${blind ? `${a.lv + 1} 級牌堆頂的牌` : ` ${a.lv + 1} 級${GCH[card.c]}卡`}${gold ? '，拿 1 枚黃金' : ''}`); S.last = { seat, k: 'reserve' };
+    if (blind) S.hl = null;
+  } else if (a.k === 'buy') {
+    const card = findCard(p, a), cost = pay(p, card);
+    ALL.forEach(c => { p.tok[c] -= cost[c]; S.bank[c] += cost[c]; });
+    if (a.src === 'board') refill(a.lv, a.i); else { p.res.splice(a.i, 1); S.hl = null; }
+    p.cards.push(card);
+    const spent = sum(cost);
+    log(`<b>${esc(nm(seat))}</b> 買下 ${card.lv + 1} 級${GCH[card.c]}卡${card.p ? `（${card.p} 分）` : ''}${spent ? `，付 ${gemTxt(cost)}` : '，免費！'}`); S.last = { seat, k: 'buy', id: card.id };
+  } else if (a.k === 'discard') {
+    ALL.forEach(c => { const v = a.g[c] || 0; p.tok[c] -= v; S.bank[c] += v; });
+    log(`<b>${esc(nm(seat))}</b> 寶石超過 ${MAXTOK} 枚，退回 ${gemTxt(a.g)}`);
+    S.phase = 'act'; afterTokens(seat); return true;
+  } else if (a.k === 'patron') {
+    takePatron(seat, a.i); S.phase = 'act'; endTurn(); return true;
+  }
+  if (a.k === 'take' || a.k === 'reserve') { if (tokN(p) > MAXTOK) { S.phase = 'discard'; return true; } }
+  afterTokens(seat);
+  return true;
+}
+function afterTokens(seat) {
+  const p = P(seat);
+  const ok = S.patrons.map((pt, i) => patronOk(p, pt) ? i : -1).filter(i => i >= 0);
+  if (ok.length === 1) takePatron(seat, ok[0]);
+  else if (ok.length > 1) { S.phase = 'patron'; S.pend = ok; return; }
+  endTurn();
+}
+function takePatron(seat, i) {
+  const pt = S.patrons.splice(i, 1)[0]; P(seat).patrons.push(pt);
+  log(`🎉 <b>${PATRON_NAMES[pt.id]}</b> 來拜訪 <b>${esc(nm(seat))}</b>，+3 分`);
+  S.pend = null;
+}
+function endTurn() {
+  const p = P(S.cur);
+  if (!S.final && vp(p) >= WIN) { S.final = true; log(`⭐ <b>${esc(nm(S.cur))}</b> 達到 ${vp(p)} 分！這一輪結束後遊戲結束。`); }
+  S.cur = (S.cur + 1) % S.n;
+  if (S.cur === 0) { S.turn++; if (S.final) return finish(); }
+  // a player who cannot do anything passes (very rare)
+  if (!canAct(S.cur)) { log(`<b>${esc(nm(S.cur))}</b> 沒有可以做的事，跳過`); return endTurn(); }
+}
+function canAct(seat) {
+  const p = P(seat);
+  if (COLS.some(c => S.bank[c] > 0)) return true;
+  if (p.res.length < MAXRES && (S.decks.some(d => d.length) || S.board.some(r => r.some(x => x)))) return true;
+  if (S.board.some(r => r.some(x => x && pay(p, x))) || p.res.some(r => pay(p, r.card))) return true;
+  return false;
+}
+function ranking() {
+  return S.players.map((p, i) => ({ i, vp: vp(p), n: p.cards.length })).sort((a, b) => b.vp - a.vp || a.n - b.n);
+}
+function finish() {
+  S.over = true; S.phase = 'over';
+  const r = ranking(), top = r.filter(x => x.vp === r[0].vp && x.n === r[0].n);
+  log(`🏆 遊戲結束：${top.map(x => `<b>${esc(nm(x.i))}</b>`).join('、')} 獲勝（${r[0].vp} 分）`);
+}
+
+// ---------- bots ----------
+function need(p, card) { const b = bonus(p); let n = 0; COLS.forEach(c => n += Math.max(0, card.cost[c] - b[c] - p.tok[c])); return Math.max(0, n - p.tok.y); }
+function colourWant(p) {   // how much each colour is wanted: by patrons we can still reach and by cards on the table
+  const w = {}, b = bonus(p); COLS.forEach(c => w[c] = 0);
+  S.patrons.forEach(pt => COLS.forEach(c => { if (pt.req[c] > b[c]) w[c] += 1.2; }));
+  S.board.forEach(row => row.forEach(cd => { if (cd) COLS.forEach(c => { if (cd.cost[c] > b[c]) w[c] += .25 * (cd.lv + 1); }); }));
+  return w;
+}
+function cardValue(p, cd) {
+  const w = colourWant(p), early = vp(p) < 8;
+  let v = cd.p * 3 + w[cd.c] * (early ? .9 : .35);
+  S.patrons.forEach(pt => { const b = bonus(p); if (pt.req[cd.c] > b[cd.c]) { const left = COLS.reduce((a, c) => a + Math.max(0, pt.req[c] - b[c]), 0); if (left <= 3) v += 4 - left; } });
+  if (vp(p) + cd.p >= WIN) v += 50;
+  return v;
+}
+function botMove(seat) {
+  const p = P(seat);
+  if (S.phase === 'discard') {
+    const w = colourWant(p), g = {}; let left = tokN(p) - MAXTOK;
+    const order = COLS.slice().sort((a, b) => w[a] - w[b]);
+    while (left > 0) { const c = order.find(x => p.tok[x] - (g[x] || 0) > 0); g[c] = (g[c] || 0) + 1; left--; }
+    return { k: 'discard', g };
+  }
+  if (S.phase === 'patron') return { k: 'patron', i: S.pend[0] };
+  // 1) buy the best affordable card
+  const opts = [];
+  S.board.forEach((row, lv) => row.forEach((cd, i) => { if (cd && pay(p, cd)) opts.push({ a: { k: 'buy', src: 'board', lv, i }, v: cardValue(p, cd) - sum(pay(p, cd)) * .15 }); }));
+  p.res.forEach((r, i) => { if (pay(p, r.card)) opts.push({ a: { k: 'buy', src: 'res', i }, v: cardValue(p, r.card) + 1 - sum(pay(p, r.card)) * .15 }); });
+  opts.sort((a, b) => b.v - a.v);
+  if (opts.length && (opts[0].v > 1.2 || tokN(p) >= 8)) return opts[0].a;
+  // 2) pick a target: good value per gem still missing
+  const targets = [];
+  S.board.forEach((row, lv) => row.forEach((cd, i) => { if (cd) targets.push({ cd, lv, i, res: false }); }));
+  p.res.forEach((r, i) => targets.push({ cd: r.card, i, res: true }));
+  targets.forEach(t => t.score = (cardValue(p, t.cd) + 1) / (need(p, t.cd) + 1.5) + (t.res ? .4 : 0));
+  targets.sort((a, b) => b.score - a.score);
+  const tg = targets[0];
+  // gems still missing for the target
+  const miss = {}; if (tg) { const b = bonus(p); COLS.forEach(c => miss[c] = Math.max(0, tg.cd.cost[c] - b[c] - p.tok[c])); }
+  const w = colourWant(p);
+  const avail = COLS.filter(c => S.bank[c] > 0);
+  // reserve when close to the cap, or to grab a card worth a lot
+  if (p.res.length < MAXRES && tg && !tg.res && (tokN(p) >= 9 || (tg.cd.p >= 4 && need(p, tg.cd) <= 3 && S.bank.y > 0))) return { k: 'reserve', lv: tg.lv, i: tg.i };
+  if (avail.length) {
+    const two = COLS.find(c => (miss[c] || 0) >= 2 && S.bank[c] >= 4);
+    if (two && tokN(p) <= 8) return { k: 'take', g: [two, two] };
+    const pickN = Math.min(3, avail.length);
+    const order = avail.slice().sort((a, b) => ((miss[b] || 0) * 3 + w[b]) - ((miss[a] || 0) * 3 + w[a]) || Math.random() - .5);
+    return { k: 'take', g: order.slice(0, pickN) };
+  }
+  if (opts.length) return opts[0].a;
+  if (p.res.length < MAXRES) { for (let lv = 0; lv < 3; lv++) { const i = S.board[lv].findIndex(x => x); if (i >= 0) return { k: 'reserve', lv, i }; if (S.decks[lv].length) return { k: 'reserve', lv, i: -1 }; } }
+  return null;
+}
+
+// ---------- turn driver (host / local) ----------
+let botT = null;
+function isBotSeat(i) { const p = P(i); return !p.human || p.off; }
+function step() {
+  clearTimeout(botT);
+  if (!S || S.over || S.client) return;
+  if (isBotSeat(S.cur)) {
+    const g = S.gid;
+    botT = setTimeout(() => {
+      if (!S || S.gid !== g || S.over) return;
+      const a = botMove(S.cur);
+      if (a && act(S.cur, a)) { render(); step(); }
+      else { log(`<b>${esc(nm(S.cur))}</b> 跳過`); endTurn(); render(); step(); }
+    }, (S.phase === 'act' ? 900 : 500) * SPEED);
+  }
+}
+function doAct(a) {   // the local player does something
+  if (!S) return;
+  if (S.client) { send(NET.host, { t: 'act', a }); UI = { sel: [] }; closeSheet(); return; }
+  const seat = viewer();
+  if (!act(seat, a)) { toast('現在不能這樣做'); return; }
+  UI = { sel: [] }; closeSheet(); render(); step();
+}
+
+// ---------- view ----------
+function viewer() {
+  if (S.online) return S.me;
+  if (P(S.cur).human) return S.cur;
+  return S.lastHuman ?? Math.max(0, S.players.findIndex(p => p.human));
+}
+function myTurn() { return S && !S.over && S.cur === viewer() && P(S.cur).human && !P(S.cur).off; }
+function gemDot(c, n, cls = 'dotc') { return `<span class="${cls} c-${c}">${n}</span>`; }
+function gemIcon(c, size = 20) {
+  const f = { w: '#f8f8ff', b: '#3d86ff', g: '#22b862', r: '#ee3e46', k: '#3a3a44', y: '#ffd23f' }[c];
+  return `<svg class="gm" viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true"><polygon points="10,1 18,7 15,18 5,18 2,7" fill="${f}" stroke="#0008" stroke-width="1.2"/><polygon points="10,1 13,7 10,18 7,7" fill="#fff4"/></svg>`;
+}
+function cardHTML(cd, o = {}) {
+  if (!cd) return `<div class="cd slot"></div>`;
+  const cost = COLS.filter(c => cd.cost[c]).map(c => gemDot(c, cd.cost[c])).join('');
+  const hd = `<div class="hd c-${cd.c}" style="background:none"><span class="p">${cd.p || ''}</span>${gemIcon(cd.c)}</div>`;
+  const tagName = o.btn ? 'button' : 'div';
+  return `<${tagName} class="cd c${cd.c} ${o.cls || ''}" ${o.attr || ''} style="background:linear-gradient(180deg, var(--${cd.c}) 0 30px, #fdf8ee 30px, #e9e0cc)" aria-label="${cd.lv + 1} 級${GNAME[cd.c]}卡，${cd.p} 分，價格 ${gemTxt(cd.cost)}">${hd}<span class="art">${cd.art}</span><div class="cost">${cost}</div></${tagName}>`;
+}
+function patronHTML(pt) {
+  const req = COLS.filter(c => pt.req[c]).map(c => `<span class="sq c-${c}">${pt.req[c]}</span>`).join('');
+  return `<div class="pt" title="${PATRON_NAMES[pt.id]}" aria-label="貴客${PATRON_NAMES[pt.id]}：3 分，需要 ${gemTxt(pt.req)} 卡"><div class="req">${req}</div><div><span class="pv">3</span></div><span class="em">${PATRON_EMO[pt.id]}</span></div>`;
+}
+function render() {
+  if (!S) { $('#bar').hidden = true; if (NET.role) renderLobby(); else if (setupCfg.play !== 'local') renderNetSetup(); else renderSetup(); return; }
+  const me = viewer(), mine = myTurn(), meP = P(me);
+  if (mine && !S.online) S.lastHuman = S.cur;
+  const sel = UI.sel;
+  const tiers = [2, 1, 0].map(lv => {
+    const dn = S.client ? S.deckN[lv] : S.decks[lv].length;
+    const deck = `<button class="deck l${lv + 1} ${dn ? '' : 'empty'}" data-deck="${lv}" ${mine && S.phase === 'act' && dn && meP.res.length < MAXRES ? '' : 'disabled'} aria-label="${lv + 1} 級牌堆，剩 ${dn} 張"><span class="dn">${'Ⅰ Ⅱ Ⅲ'.split(' ')[lv]}</span><span>${dn}</span></button>`;
+    const cards = S.board[lv].map((cd, i) => cardHTML(cd, { btn: !!cd, attr: cd ? `data-lv="${lv}" data-i="${i}"` : '', cls: (cd && mine && pay(meP, cd) ? 'can ' : '') + (cd && S.hl === cd.id ? 'hl' : '') })).join('');
+    return `<div class="tier">${deck}${cards}</div>`;
+  }).join('');
+  const bank = ALL.map(c => {
+    const k = sel.filter(x => x === c).length;
+    return `<button class="tk c-${c} ${k ? 'sel' : ''}" data-tk="${c}" ${mine && S.phase === 'act' && c !== 'y' ? '' : 'disabled'} aria-label="${GNAME[c]}，剩 ${S.bank[c]} 枚">${GCH[c]}<span class="n">${S.bank[c]}</span>${k ? `<span class="sc">+${k}</span>` : ''}</button>`;
+  }).join('');
+  const order = S.players.map((_, i) => (me + i) % S.n);
+  const pls = order.map(i => {
+    const p = P(i), b = bonus(p);
+    const cells = ALL.map(c => `<div class="cell">${c === 'y' ? '<span class="bn" style="opacity:0"></span>' : `<span class="bn c-${c} ${b[c] ? '' : 'z'}">${b[c]}</span>`}<span class="tn c-${c} ${p.tok[c] ? '' : 'z'}">${p.tok[c]}</span></div>`).join('');
+    const res = i === me ? '' : p.res.length ? `🔒 保留 ${p.res.length}` : '';
+    const tags = [p.remote ? '' : '', p.off ? '<span class="tag">離線・電腦代打</span>' : !p.human ? '<span class="tag">電腦</span>' : ''].join('');
+    return `<div class="pl ${S.cur === i && !S.over ? 'cur' : ''}"><div class="nm"><span><span style="color:${SEATCOL[i]}">●</span> ${esc(p.name)}${i === me ? '（你）' : ''} ${tags}</span><span class="vp">★ ${vp(p)}</span></div>
+      <div class="gr"><div class="lab"><span>卡</span><span>寶石</span></div>${cells}</div>
+      <div class="meta"><span>卡 ${p.cards.length} 張</span><span>寶石 ${tokN(p)}/${MAXTOK}</span>${p.patrons.length ? `<span>貴客 ${p.patrons.map(x => PATRON_EMO[x.id]).join('')}</span>` : ''}${res ? `<span>${res}</span>` : ''}</div>
+      ${i === me && p.res.length ? `<div class="small muted">我的保留卡（點一下可以買）</div><div class="resrow">${p.res.map((r, k) => cardHTML(r.card, { btn: true, attr: `data-res="${k}"`, cls: mine && pay(p, r.card) ? 'can' : '' })).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const final = S.final && !S.over ? `<div class="status">⭐ <b>最後一輪</b>：輪到 ${esc(nm(0))} 之前遊戲結束。</div>` : '';
+  $('#app').innerHTML = `
+    <div class="top"><h1>絲路寶石商<small>第 ${S.turn} 輪</small></h1><div class="row">${S.online ? chatBtnHTML() : ''}<button class="pill" id="rulesBtn">規則</button><button class="pill" id="quit">${S.online ? '離開' : '結束'}</button></div></div>
+    ${final}
+    <div class="patrons" aria-label="貴客">${S.patrons.map(patronHTML).join('') || '<span class="small muted">貴客都被請走了</span>'}</div>
+    ${tiers}
+    <div class="bank">${bank}</div>
+    <div class="pls">${pls}</div>
+    <div class="log" aria-live="polite">${S.log.slice(0, 30).map(l => `<div>${l}</div>`).join('')}</div>`;
+  $('#rulesBtn').onclick = showRules;
+  $('#quit').onclick = confirmQuit;
+  if (S.online) bindChatBtn();
+  document.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => pickGem(b.dataset.tk));
+  document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => cardSheet({ src: 'board', lv: +b.dataset.lv, i: +b.dataset.i }));
+  document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => cardSheet({ src: 'res', i: +b.dataset.res }));
+  document.querySelectorAll('[data-deck]').forEach(b => b.onclick = () => deckSheet(+b.dataset.deck));
+  renderBar();
+  renderSheet();
+  renderCover();
+}
+function renderBar() {
+  const bar = $('#bar'), el = $('#barIn'); bar.hidden = false;
+  if (S.over) { el.innerHTML = `<div class="msg">遊戲結束</div><div class="row"><button class="btn" id="seeEnd">看結果</button></div>`; $('#seeEnd').onclick = () => { UI.endSeen = false; renderSheet(true); }; return; }
+  if (!myTurn()) {
+    const who = P(S.cur);
+    el.innerHTML = `<div class="msg">等 <b>${esc(who.name)}</b> ${S.phase === 'discard' ? '退回寶石' : S.phase === 'patron' ? '選貴客' : '出手'}…</div>`; return;
+  }
+  if (S.phase !== 'act') { el.innerHTML = `<div class="msg">${S.phase === 'discard' ? '寶石超過 10 枚，請退回一些' : '選一位來拜訪的貴客'}</div>`; return; }
+  const sel = UI.sel;
+  if (!sel.length) { el.innerHTML = `<div class="msg">輪到你了：點<b>寶石</b>拿取，或點<b>卡片</b>購買／保留。</div>`; return; }
+  const ok = legal(viewer(), { k: 'take', g: sel });
+  const hint = sel.length === 2 && sel[0] === sel[1] ? '同色 2 枚' : `${sel.length} 種不同顏色`;
+  el.innerHTML = `<div class="msg">要拿：${sel.map(c => gemDot(c, GCH[c])).join(' ')} <span class="small muted">（${hint}）</span></div>
+    <div class="row"><button class="btn" id="takeOk" ${ok ? '' : 'disabled'}>拿取</button><button class="btn alt" id="takeX">取消</button></div>`;
+  $('#takeOk').onclick = () => doAct({ k: 'take', g: sel.slice() });
+  $('#takeX').onclick = () => { UI.sel = []; render(); };
+}
+function pickGem(c) {
+  if (!myTurn() || S.phase !== 'act') return;
+  const sel = UI.sel, has = sel.includes(c);
+  if (sel.length === 2 && sel[0] === sel[1]) { if (c === sel[0]) UI.sel = []; else UI.sel = [c]; return render(); }
+  if (has) {
+    if (sel.length === 1 && S.bank[c] >= 4) UI.sel = [c, c];
+    else { if (sel.length === 1 && S.bank[c] < 4) toast('這個顏色剩不到 4 枚，不能拿 2 枚同色'); UI.sel = sel.filter(x => x !== c); }
+  } else if (sel.length < 3) { if (S.bank[c] <= 0) { toast('這個顏色拿完了'); return; } UI.sel = [...sel, c]; }
+  else toast('一次最多拿 3 種顏色');
+  render();
+}
+
+// ---------- sheets ----------
+function closeSheet() { const m = $('#modal'); if (m) m.remove(); }
+function openSheet(html, o = {}) { closeSheet(); const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal'; if (o.kind) m.dataset.kind = o.kind; m.innerHTML = `<div class="sheet">${html}</div>`; document.body.appendChild(m); if (o.close !== false) m.onclick = e => { if (e.target === m) closeSheet(); }; return m; }
+function renderSheet(force) {
+  const m = $('#modal');
+  if (S.over) { if (!UI.endSeen || force) { UI.endSeen = true; endSheet(); } return; }
+  if (myTurn() && S.phase === 'discard') { if (!m || m.dataset.kind !== 'discard') discardSheet(); return; }
+  if (myTurn() && S.phase === 'patron') { if (!m || m.dataset.kind !== 'patron') patronSheet(); return; }
+  if (m && (m.dataset.kind === 'discard' || m.dataset.kind === 'patron' || m.dataset.kind === 'end')) closeSheet();
+  if (m && m.dataset.kind === 'card' && !myTurn()) closeSheet();
+}
+function cardSheet(a) {
+  const me = viewer(), p = P(me), cd = findCard(p, a); if (!cd) return;
+  const mine = myTurn() && S.phase === 'act', cost = pay(p, cd);
+  const canRes = mine && a.src === 'board' && p.res.length < MAXRES;
+  const b = bonus(p);
+  const lines = COLS.filter(c => cd.cost[c]).map(c => `${gemDot(c, cd.cost[c])} 用卡抵 ${Math.min(b[c], cd.cost[c])}，還要 ${Math.max(0, cd.cost[c] - b[c])}`).join('<br>');
+  const m = openSheet(`<div class="row" style="align-items:flex-start;gap:14px">${cardHTML(cd, { cls: 'bigcard' })}<div style="flex:1;display:flex;flex-direction:column;gap:6px"><h2 style="font-size:1.15rem">${cd.lv + 1} 級${GNAME[cd.c]}卡</h2>
+    <p class="small">${cd.p ? `<b style="color:var(--acc)">${cd.p} 分</b>，` : ''}買下後永久當 1 枚${GNAME[cd.c]}用。</p><p class="small muted">${lines}</p></div></div>
+    ${mine ? (cost ? `<p>要付：${sum(cost) ? ALL.filter(c => cost[c]).map(c => gemDot(c, cost[c])).join(' ') : '免費！'}</p>` : `<p class="muted">寶石還不夠（差 ${need(p, cd)} 枚）。</p>`) : '<p class="muted">還沒輪到你。</p>'}
+    <div class="row">${mine ? `<button class="btn" id="buy" ${cost ? '' : 'disabled'}>購買</button>` : ''}${canRes ? `<button class="btn alt" id="res">保留${S.bank.y ? '＋拿 1 金' : '（黃金沒了）'}</button>` : ''}<button class="btn alt" id="x">關閉</button></div>
+    ${mine && a.src === 'board' && p.res.length >= MAXRES ? '<p class="small muted">保留卡已經 3 張，不能再保留。</p>' : ''}`, { kind: 'card' });
+  $('#x', m).onclick = closeSheet;
+  const bb = $('#buy', m); if (bb) bb.onclick = () => doAct({ k: 'buy', ...a });
+  const rb = $('#res', m); if (rb) rb.onclick = () => doAct({ k: 'reserve', lv: a.lv, i: a.i });
+}
+function deckSheet(lv) {
+  if (!myTurn() || S.phase !== 'act') return;
+  const m = openSheet(`<h2 style="font-size:1.15rem">保留 ${lv + 1} 級牌堆頂的牌？</h2><p>不看就保留最上面那張，只有你看得到它是什麼${S.bank.y ? '，並拿 1 枚黃金' : '（黃金已經拿完了）'}。</p>
+    <div class="row"><button class="btn" id="ok">保留</button><button class="btn alt" id="x">取消</button></div>`, { kind: 'card' });
+  $('#ok', m).onclick = () => doAct({ k: 'reserve', lv, i: -1 });
+  $('#x', m).onclick = closeSheet;
+}
+function discardSheet() {
+  const p = P(viewer()), back = {}; ALL.forEach(c => back[c] = 0);
+  const m = openSheet('', { kind: 'discard', close: false });
+  const draw = () => {
+    const over = tokN(p) - MAXTOK - sum(back);
+    m.firstChild.innerHTML = `<h2 style="font-size:1.15rem">寶石最多 ${MAXTOK} 枚</h2><p>你有 ${tokN(p)} 枚，請退回 ${tokN(p) - MAXTOK} 枚${over > 0 ? `（還要 ${over} 枚）` : ''}。</p>
+      <div class="row" style="justify-content:space-between">${ALL.map(c => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span class="tk c-${c}" style="width:40px;height:40px;font-size:.95rem">${p.tok[c] - back[c]}</span>
+        <button class="pill" data-m="${c}" ${p.tok[c] - back[c] > 0 && over > 0 ? '' : 'disabled'}>退 1</button><button class="pill" data-p="${c}" ${back[c] ? '' : 'disabled'}>還原</button></div>`).join('')}</div>
+      <button class="btn" id="ok" ${over === 0 ? '' : 'disabled'}>確定退回</button>`;
+    m.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { back[b.dataset.m]++; draw(); });
+    m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { back[b.dataset.p]--; draw(); });
+    $('#ok', m).onclick = () => doAct({ k: 'discard', g: { ...back } });
+  };
+  draw();
+}
+function patronSheet() {
+  const m = openSheet(`<h2 style="font-size:1.15rem">好幾位貴客想來拜訪</h2><p>一回合只能接待一位，選一位（各 3 分）：</p>
+    <div class="row">${S.pend.map(i => `<button class="btn alt" data-pt="${i}" style="padding:6px">${patronHTML(S.patrons[i])}<div class="small">${PATRON_NAMES[S.patrons[i].id]}</div></button>`).join('')}</div>`, { kind: 'patron', close: false });
+  m.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => doAct({ k: 'patron', i: +b.dataset.pt }));
+}
+function endSheet() {
+  const r = ranking();
+  const rows = r.map((x, k) => { const p = P(x.i); return `<tr><td>${k === 0 || (x.vp === r[0].vp && x.n === r[0].n) ? '🏆' : k + 1}</td><td>${esc(p.name)}</td><td><b>${x.vp}</b></td><td>${x.n}</td><td>${p.patrons.map(t => PATRON_EMO[t.id]).join('') || '-'}</td></tr>`; }).join('');
+  const canAgain = !S.client;
+  const m = openSheet(`<h2>遊戲結束</h2><table class="rank"><tr><th></th><th>寶石商</th><th>分數</th><th>卡片</th><th>貴客</th></tr>${rows}</table>
+    <p class="small muted">同分時，買的卡片比較少的人獲勝。</p>
+    <div class="row">${canAgain ? `<button class="btn" id="again">${S.online ? '回房間再開一局' : '再玩一局'}</button>` : '<span class="small muted">等房主開下一局…</span>'}<button class="btn alt" id="look">看看桌面</button></div>`, { kind: 'end' });
+  const ag = $('#again', m); if (ag) ag.onclick = () => { closeSheet(); if (S.online) { S = null; NET.conns.forEach(r => r.seat = -1); render(); } else { const seats = S.players.map(p => ({ name: p.baseName, human: p.human })); newGame({ seats }); render(); step(); } };
+  $('#look', m).onclick = closeSheet;
+}
+function renderCover() {
+  let c = $('#cover');
+  // hot-seat: more than one person on this phone, hide the table until the next person taps
+  const humans = S.online ? 0 : S.players.filter(p => p.human).length;
+  const need2 = humans > 1 && !S.over && P(S.cur).human && S.coverFor !== S.cur;
+  if (!need2) { if (c) c.remove(); return; }
+  if (!c) { c = document.createElement('div'); c.className = 'cover'; c.id = 'cover'; document.body.appendChild(c); }
+  c.innerHTML = `<h2 style="font-size:1.6rem">輪到 ${esc(nm(S.cur))}</h2><p class="muted">請把手機交給 ${esc(nm(S.cur))}。</p><button class="btn big" id="cv">我是 ${esc(nm(S.cur))}，開始</button>`;
+  $('#cv', c).onclick = () => { S.coverFor = S.cur; UI = { sel: [] }; render(); };
+}
+function confirmQuit() {
+  const m = openSheet(`<h2 style="font-size:1.15rem">${S.online ? '離開房間？' : '結束這一局？'}</h2><p>${S.online && NET.role === 'host' ? '你是房主，離開後房間會關閉。' : '這一局的進度會消失。'}</p>
+    <div class="row"><button class="btn" id="ok">${S.online ? '離開' : '結束'}</button><button class="btn alt" id="x">繼續玩</button></div>`);
+  $('#ok', m).onclick = () => { closeSheet(); if (S.online) netLeave(); else { S = null; clearTimeout(botT); render(); } };
+  $('#x', m).onclick = closeSheet;
+}
+const RULES = () => `<div class="rules"><h2>絲路寶石商：怎麼玩</h2>
+  <p>你是絲路上的寶石商人。拿寶石、買下礦坑、工坊和商隊的經營權，吸引貴客來拜訪。<b>先到 ${WIN} 分</b>的人觸發最後一輪，這一輪打完分數最高的人獲勝。</p>
+  <h3>輪到你時，四件事選一件</h3>
+  <ol><li><b>拿 3 枚不同顏色的寶石</b>（剩下的顏色不到 3 種時，有幾種拿幾種）。</li>
+  <li><b>拿 2 枚同色寶石</b>：那個顏色要剩 4 枚以上才可以。</li>
+  <li><b>保留 1 張卡</b>，再拿 1 枚黃金。可以保留桌上的卡，也可以不看直接保留牌堆最上面那張。最多保留 3 張，保留的卡只能之後買下，不能丟掉。</li>
+  <li><b>買 1 張卡</b>：桌上的或自己保留的都可以。黃金可以當任何顏色用。</li></ol>
+  <h3>卡片</h3>
+  <ul><li>卡片左上角是分數，右上角的寶石是它的顏色，下面是價格。</li>
+  <li><b>買下的卡會永久當 1 枚那個顏色的寶石</b>，以後買卡時自動折抵。卡越多，買東西越便宜。</li>
+  <li>Ⅰ 級是礦坑（便宜），Ⅱ 級是工坊，Ⅲ 級是商隊（貴但分數高）。</li></ul>
+  <h3>貴客</h3>
+  <ul><li>回合結束時，如果你的卡片顏色數量達到某位貴客的要求，他會自動來拜訪，<b>+3 分</b>，不用花行動。</li>
+  <li>同時符合好幾位時，一回合只能選一位。</li></ul>
+  <h3>其他規則</h3>
+  <ul><li>回合結束時手上寶石（含黃金）最多 ${MAXTOK} 枚，多的要退回。</li>
+  <li>寶石數量依人數：2 人每色 4 枚，3 人 5 枚，4 人 7 枚；黃金都是 5 枚。貴客是人數 + 1 位。</li>
+  <li>同分時，買的卡片比較少的人獲勝。</li></ul>
+  <p class="small muted">玩法參考經典的寶石收集桌遊，卡片數值和主題為自製。</p></div>`;
+function showRules() { const m = openSheet(RULES() + '<button class="btn" id="ok">知道了</button>'); $('#ok', m).onclick = () => { closeSheet(); if (S) renderSheet(); }; }
+
+// ---------- setup ----------
+const qs = new URLSearchParams(location.search);
+const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const setupCfg = { play: qs.get('room') ? 'join' : 'local', code: (qs.get('room') || '').toUpperCase().slice(0, 4), n: 3, seats: null };
+function defaultSeats() { const me = store.get('gems-name') || '我'; return [{ name: me, human: true }, ...BOTNAMES.slice(0, 3).map(n => ({ name: n, human: false }))]; }
+function playSegHTML() {
+  const p = setupCfg.play;
+  return `<div class="setup" style="gap:8px"><h3>怎麼玩</h3><div class="seg"><button data-play="local" class="${p === 'local' ? 'on' : ''}">這支手機</button><button data-play="host" class="${p === 'host' ? 'on' : ''}">線上開房</button><button data-play="join" class="${p === 'join' ? 'on' : ''}">加入房間</button></div>
+    <span class="small muted">${p === 'local' ? '和電腦玩，或幾個人輪流用同一支手機。' : p === 'host' ? '你開一個房間，朋友用自己的手機輸入房號加入，空位由電腦補。' : '輸入朋友給你的 4 碼房號。'}</span>
+    ${NET.err ? `<div class="err">${esc(NET.err)}</div>` : ''}</div>`;
+}
+function bindPlaySeg(save) { document.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { if (save) save(); setupCfg.play = b.dataset.play; NET.err = ''; render(); }); }
+function renderSetup() {
+  const c = setupCfg; if (!c.seats) c.seats = defaultSeats();
+  $('#app').innerHTML = `
+  <div class="top"><h1>絲路寶石商<small>2～4 人</small></h1><button class="pill" id="rulesBtn">規則</button></div>
+  <p style="margin:0;color:var(--muted);line-height:1.6">拿寶石、買卡片、吸引貴客。買下的卡永久折抵寶石，越滾越大，先到 ${WIN} 分觸發結局。</p>
+  ${playSegHTML()}
+  <div class="setup">
+    <div><h3>人數</h3><div class="seg">${[2, 3, 4].map(k => `<button data-n="${k}" class="${c.n === k ? 'on' : ''}">${k} 人</button>`).join('')}</div></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><h3>座位</h3>
+      ${c.seats.slice(0, c.n).map((s, i) => `<div class="seat"><span style="color:${SEATCOL[i]}">●</span><input class="netin" data-sn="${i}" maxlength="8" value="${esc(s.name)}"><div class="seg"><button data-sh="${i}" data-v="1" class="${s.human ? 'on' : ''}">真人</button><button data-sh="${i}" data-v="0" class="${s.human ? '' : 'on'}">電腦</button></div></div>`).join('')}
+      <span class="small muted">兩個以上真人時，輪到誰就把手機交給誰。</span></div>
+    <button class="btn big" id="start" style="align-self:flex-start">開始</button>
+  </div>`;
+  const save = () => document.querySelectorAll('[data-sn]').forEach(i => c.seats[+i.dataset.sn].name = i.value.trim().slice(0, 8) || c.seats[+i.dataset.sn].name);
+  $('#rulesBtn').onclick = showRules;
+  bindPlaySeg(save);
+  document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { save(); c.n = +b.dataset.n; render(); });
+  document.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => { save(); c.seats[+b.dataset.sh].human = b.dataset.v === '1'; render(); });
+  $('#start').onclick = () => {
+    save(); const seats = c.seats.slice(0, c.n).map(s => ({ ...s }));
+    if (!seats.some(s => s.human)) seats[0].human = true;
+    store.set('gems-name', seats[0].name);
+    newGame({ seats }); render(); step();
+  };
+}
+
+// ---------- online play (PeerJS: the host's browser runs the game) ----------
+const NET = { role: null, code: '', peer: null, conns: [], host: null, chat: [], unread: 0, chatOpen: false, lobby: null, myName: '', status: '', err: '' };
+const PEER_PREFIX = 'hannibal-gems-';
+const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const EMOS = ['😂', '😡', '🤔', '😱', '👍', '🙏', '😏', '🤫', '💎', '💰', '🐫', '👑'];
+function peerOpts() { const h = qs.get('peerhost'); if (!h) return { debug: 0 }; const [host, port] = h.split(':'); return { host, port: +port, path: '/', secure: false, debug: 0 }; }
+let peerLib = null;
+function loadPeer() {
+  if (window.Peer) return Promise.resolve(window.Peer);
+  if (peerLib) return peerLib;
+  const srcs = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+  peerLib = new Promise((res, rej) => {
+    let i = 0;
+    const next = () => {
+      if (i >= srcs.length) { peerLib = null; rej(new Error('load')); return; }
+      const s = document.createElement('script'); s.src = srcs[i++];
+      s.onload = () => window.Peer ? res(window.Peer) : next();
+      s.onerror = () => { s.remove(); next(); };
+      document.head.appendChild(s);
+    };
+    next();
+  });
+  return peerLib;
+}
+function send(c, o) { try { if (c && c.open) c.send(o); } catch {} }
+function bcast(o) { NET.conns.forEach(r => send(r.c, o)); }
+const newCode = () => Array.from({ length: 4 }, () => CODE_CH[rint(CODE_CH.length)]).join('');
+function netReset() {
+  if (NET.peer) { try { NET.peer.destroy(); } catch {} }
+  Object.assign(NET, { role: null, code: '', peer: null, conns: [], host: null, chat: [], unread: 0, chatOpen: false, lobby: null, status: '' });
+  renderChat();
+}
+function netFail(msg) { netReset(); NET.err = msg; S = null; clearTimeout(botT); closeSheet(); render(); }
+function netLeave() {
+  if (NET.role === 'host') bcast({ t: 'bye', reason: '房主關閉了房間。' });
+  const p = NET.peer; NET.peer = null;
+  setTimeout(() => { try { p && p.destroy(); } catch {} }, 300);
+  netReset(); NET.err = ''; S = null; clearTimeout(botT); closeSheet(); render();
+}
+// ----- host -----
+async function hostRoom(name) {
+  NET.role = 'host'; NET.myName = name; NET.err = ''; NET.status = '正在建立房間…'; NET.lobby = { n: 3 };
+  render();
+  let Peer; try { Peer = await loadPeer(); } catch { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+  if (NET.role !== 'host') return;
+  for (let tries = 0; tries < 6 && !NET.peer; tries++) {
+    const code = newCode();
+    const r = await new Promise(res => {
+      const p = new Peer(PEER_PREFIX + code, peerOpts());
+      let done = false;
+      p.on('open', () => { done = true; res({ p, code }); });
+      p.on('error', e => { if (!done) { done = true; try { p.destroy(); } catch {} res({ err: e }); } else if (e && e.type === 'network') sysChat('連線伺服器暫時斷線，已經在房間裡的人不受影響。'); });
+      setTimeout(() => { if (!done) { done = true; try { p.destroy(); } catch {} res({ err: { type: 'timeout' } }); } }, 15000);
+    });
+    if (NET.role !== 'host') { if (r.p) r.p.destroy(); return; }
+    if (r.p) { NET.peer = r.p; NET.code = r.code; break; }
+    if (r.err && r.err.type !== 'unavailable-id') return netFail('無法建立房間（' + (r.err.type || '網路錯誤') + '），請確認網路後再試一次。');
+  }
+  if (!NET.peer) return netFail('無法建立房間，請再試一次。');
+  NET.peer.on('connection', hostConn);
+  NET.peer.on('disconnected', () => { try { NET.peer && NET.peer.reconnect(); } catch {} });
+  NET.status = ''; sysChat(`房間 ${NET.code} 建好了`); render();
+}
+function hostConn(c) {
+  const rec = { c, name: '', seat: -1, last: Date.now() };
+  c.on('data', d => { rec.last = Date.now(); hostRecv(rec, d); });
+  c.on('close', () => hostDrop(rec));
+  c.on('error', () => hostDrop(rec));
+}
+function hostRecv(rec, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello' && !rec.name) {
+    const name = String(d.name || '').trim().slice(0, 8) || '玩家';
+    if (S) {
+      const j = S.players.findIndex((p, k) => k !== S.me && (p.off || p.remote) && p.baseName === name);
+      const old = NET.conns.find(r => r.seat === j && j >= 0);
+      if (old) { NET.conns.splice(NET.conns.indexOf(old), 1); old.name = ''; try { old.c.close(); } catch {} }
+      if (j < 0) { send(rec.c, { t: 'bye', reason: '這局已經開始了，等下一局再加入吧。（斷線的人用原本的名字可以接回座位）' }); return; }
+      const p = P(j); p.off = false; p.remote = true; p.human = true; p.name = p.baseName;
+      rec.name = name; rec.seat = j; NET.conns.push(rec);
+      sysChat(`${name} 重新連線，接回座位`); clearTimeout(botT); render(); step(); return;
+    }
+    if (1 + NET.conns.length >= 4) { send(rec.c, { t: 'bye', reason: '房間已滿。' }); return; }
+    let nm2 = name, k = 2; const taken = () => [NET.myName, ...NET.conns.map(r => r.name)];
+    while (taken().includes(nm2)) nm2 = name.slice(0, 6) + k++;
+    rec.name = nm2; NET.conns.push(rec);
+    sysChat(`${nm2} 加入了房間`); render(); return;
+  }
+  if (!rec.name) return;
+  if (d.t === 'pong') return;
+  if (d.t === 'chat') { const text = String(d.text || '').trim().slice(0, 120); if (text) addChat(rec.name, text); return; }
+  if (d.t === 'emo') { if (EMOS.includes(d.e)) addEmo(rec.name, d.e); return; }
+  if (d.t === 'act' && S && rec.seat >= 0) {
+    if (act(rec.seat, d.a)) { render(); step(); }
+    else syncSoon();   // resend the view so the player's screen matches the host again
+  }
+}
+function hostDrop(rec) {
+  const i = NET.conns.indexOf(rec); if (i < 0) return;
+  NET.conns.splice(i, 1);
+  if (!rec.name) return;
+  const inGame = S && rec.seat >= 0 && !S.over;
+  sysChat(`${rec.name} 離線了${inGame ? '，先由電腦代打' : ''}`);
+  if (S && rec.seat >= 0) { const p = P(rec.seat); p.off = true; p.remote = false; p.name = p.baseName + '（離線）'; }
+  render(); if (S) step();
+}
+setInterval(() => {
+  if (NET.role === 'host') {
+    const now = Date.now();
+    NET.conns.slice().forEach(r => { if (now - r.last > 12000) { try { r.c.close(); } catch {} hostDrop(r); } });
+    bcast({ t: 'ping' });
+  } else if (NET.role === 'client' && NET.host && NET.host.open) {
+    if (Date.now() - (NET.hostLast || Date.now()) > 15000) netFail('和房主的連線中斷了。用同一個名字重新加入可以接回座位。');
+  }
+}, 3000);
+let syncT = null;
+function syncSoon() { if (NET.role !== 'host' || syncT) return; syncT = setTimeout(() => { syncT = null; doSync(); }, 40); }
+function doSync() {
+  if (NET.role !== 'host') return;
+  if (!S) { bcast({ t: 'lobby', code: NET.code, players: [NET.myName, ...NET.conns.map(r => r.name)], n: lobbyN() }); return; }
+  NET.conns.forEach(r => { if (r.seat >= 0) send(r.c, { t: 'view', v: viewFor(r.seat) }); });
+}
+function viewFor(j) {   // everything except the deck order and other players' blind-reserved cards
+  const { decks, ...rest } = S;
+  const players = S.players.map((p, i) => ({ ...p, res: p.res.map(r => (i === j || !r.blind) ? r : { blind: true, card: null, lv: r.card.lv }) }));
+  return { me: j, S: { ...rest, players, deckN: decks.map(d => d.length), log: S.log.slice(0, 40) } };
+}
+function lobbyN() { const h = 1 + NET.conns.length; return Math.min(4, Math.max(2, NET.lobby.n, h)); }
+function startOnline() {
+  const n = lobbyN();
+  if (1 + NET.conns.length > n) return;
+  const seats = [{ name: NET.myName, human: true }, ...NET.conns.map(r => ({ name: r.name, human: true, remote: true }))];
+  NET.conns.forEach((r, i) => r.seat = i + 1);
+  let b = 0; while (seats.length < n) seats.push({ name: BOTNAMES[b++], human: false });
+  newGame({ seats });
+  S.online = true; S.me = 0;
+  sysChat(`開始遊戲！${n} 位寶石商`);
+  render(); step();
+}
+// ----- client -----
+async function joinRoom(code, name) {
+  NET.role = 'client'; NET.myName = name; NET.code = code; NET.err = ''; NET.status = '正在連線到房間 ' + code + '…';
+  render();
+  let Peer; try { Peer = await loadPeer(); } catch { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+  if (NET.role !== 'client') return;
+  const p = new Peer(undefined, peerOpts()); NET.peer = p;
+  p.on('error', e => {
+    if (NET.role !== 'client') return;
+    if (e.type === 'peer-unavailable') netFail(`找不到房間 ${code}，請確認房號，或請房主重新開房。`);
+    else if (!NET.host || !NET.host.open) netFail('連線失敗（' + (e.type || '網路錯誤') + '），請再試一次。');
+  });
+  p.on('open', () => {
+    const c = p.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' }); NET.host = c;
+    c.on('open', () => { NET.hostLast = Date.now(); send(c, { t: 'hello', name }); NET.status = '已連線，等待房主…'; render(); });
+    c.on('data', clientRecv);
+    c.on('close', () => { if (NET.role === 'client') netFail(S && !S.over ? '和房主的連線中斷了。用同一個名字重新加入可以接回座位。' : '房間已經關閉了。'); });
+  });
+  setTimeout(() => { if (NET.role === 'client' && NET.code === code && !NET.lobby && !S) netFail('連線逾時。請確認房號，或請房主重新開房。'); }, 20000);
+}
+function clientRecv(d) {
+  if (!d || typeof d !== 'object') return;
+  NET.hostLast = Date.now();
+  if (d.t === 'ping') { send(NET.host, { t: 'pong' }); return; }
+  if (d.t === 'lobby') { NET.lobby = d; NET.status = ''; if (S) { S = null; UI = { sel: [] }; closeSheet(); } render(); }
+  else if (d.t === 'view') applyView(d.v);
+  else if (d.t === 'chat') addChat(d.from, d.text, d.sys);
+  else if (d.t === 'emo') addEmo(d.from, d.e);
+  else if (d.t === 'bye') netFail(d.reason);
+}
+function applyView(v) {
+  const prev = S;
+  S = { ...v.S, online: true, client: true, me: v.me };
+  if (!prev || prev.cur !== S.cur || prev.phase !== S.phase || prev.gid !== S.gid) UI = { sel: [], endSeen: prev && prev.gid === S.gid ? UI.endSeen : false };
+  render();
+}
+// ----- chat & emotes -----
+function chatBtnHTML() { return `<button class="pill chatbtn" id="chatBtn" aria-label="聊天">💬 聊天${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}</button>`; }
+function bindChatBtn() { const b = $('#chatBtn'); if (b) b.onclick = () => { NET.chatOpen = !NET.chatOpen; NET.unread = 0; updateBadge(); renderChat(); }; }
+function updateBadge() { const b = $('#chatBtn'); if (b) b.innerHTML = `💬 聊天${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}`; }
+function addChat(from, text, sys) {
+  NET.chat.push({ from, text, sys: !!sys }); if (NET.chat.length > 120) NET.chat.shift();
+  if (NET.role === 'host') bcast({ t: 'chat', from, text, sys: !!sys });
+  if (!NET.chatOpen && !sys) { NET.unread++; updateBadge(); }
+  renderChat();
+}
+function sysChat(text) { addChat('', text, true); }
+function addEmo(from, e) {
+  if (NET.role === 'host') bcast({ t: 'emo', from, e });
+  NET.chat.push({ from, text: e, emo: true }); if (NET.chat.length > 120) NET.chat.shift();
+  renderChat();
+  const old = $('#bubble'); if (old) old.remove();
+  const b = document.createElement('div'); b.className = 'bubble'; b.id = 'bubble';
+  b.innerHTML = `<span class="e">${e}</span>${esc(from)}`;
+  document.body.appendChild(b); setTimeout(() => { if (b.isConnected) b.remove(); }, 2300);
+}
+function sendChat(text) { text = text.trim().slice(0, 120); if (!text) return; if (NET.role === 'host') addChat(NET.myName, text); else send(NET.host, { t: 'chat', text }); }
+function sendEmo(e) { if (NET.role === 'host') addEmo(NET.myName, e); else send(NET.host, { t: 'emo', e }); }
+function renderChat() {
+  let el = $('#chat');
+  if (!NET.chatOpen || !NET.role) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.className = 'chat'; el.id = 'chat';
+    el.innerHTML = `<div class="cin"><div class="chd"><h3 style="font-size:1.05rem">💬 聊天</h3><button class="pill" id="chatX">關閉</button></div>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="emos">${EMOS.map(e => `<button data-emo="${e}" aria-label="送出 ${e}">${e}</button>`).join('')}</div>
+      <form id="chatF"><input class="netin" id="chatI" maxlength="120" placeholder="說點什麼…（例如：那張紅卡別搶！）" autocomplete="off"><button class="btn" type="submit">送出</button></form></div>`;
+    document.body.appendChild(el);
+    $('#chatX', el).onclick = () => { NET.chatOpen = false; renderChat(); };
+    el.onclick = e => { if (e.target === el) { NET.chatOpen = false; renderChat(); } };
+    el.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => sendEmo(b.dataset.emo));
+    $('#chatF', el).onsubmit = (ev) => { ev.preventDefault(); const i = $('#chatI', el); sendChat(i.value); i.value = ''; i.focus(); };
+  }
+  const box = $('#msgs', el);
+  box.innerHTML = NET.chat.map(m => m.sys ? `<div class="sys">— ${esc(m.text)} —</div>` : `<div><b>${esc(m.from)}</b>：${m.emo ? `<span style="font-size:1.3rem">${m.text}</span>` : esc(m.text)}</div>`).join('') || '<div class="sys">還沒有訊息</div>';
+  box.scrollTop = box.scrollHeight;
+}
+// ----- net setup & lobby screens -----
+function renderNetSetup() {
+  const c = setupCfg, host = c.play === 'host';
+  const name = c.netName ?? store.get('gems-name');
+  $('#app').innerHTML = `
+  <div class="top"><h1>絲路寶石商<small>2～4 人</small></h1><button class="pill" id="rulesBtn">規則</button></div>
+  ${playSegHTML()}
+  <div class="setup">
+    <div style="display:flex;flex-direction:column;gap:6px"><h3>你的名字</h3><input class="netin" id="nmI" maxlength="8" value="${esc(name)}" placeholder="最多 8 個字"></div>
+    ${host ? '<p class="small muted" style="margin:0">人數進房後再設定。</p>'
+      : `<div style="display:flex;flex-direction:column;gap:6px"><h3>房號</h3><input class="netin" id="codeI" maxlength="4" value="${esc(c.code || '')}" placeholder="例如 K7QF" style="text-transform:uppercase;letter-spacing:.3em;font-size:1.3rem;max-width:200px" autocapitalize="characters"></div>`}
+    <button class="btn big" id="go" style="align-self:flex-start">${host ? '建立房間' : '加入房間'}</button>
+    <span class="small muted">需要網路。房主的手機負責計算，遊戲中請房主不要關掉這個網頁。</span>
+  </div>`;
+  $('#rulesBtn').onclick = showRules;
+  const keep = () => { c.netName = $('#nmI').value; const ci = $('#codeI'); if (ci) c.code = ci.value; };
+  bindPlaySeg(keep);
+  $('#go').onclick = () => {
+    const nm2 = $('#nmI').value.trim().slice(0, 8);
+    if (!nm2) { $('#nmI').focus(); return; }
+    store.set('gems-name', nm2); c.netName = nm2;
+    if (host) hostRoom(nm2);
+    else { const code = ($('#codeI').value || '').trim().toUpperCase(); if (code.length !== 4) { $('#codeI').focus(); return; } c.code = code; joinRoom(code, nm2); }
+  };
+}
+function renderLobby() {
+  const host = NET.role === 'host', L = NET.lobby;
+  let body;
+  if (NET.status || !L || (host && !NET.code)) body = `<p>${esc(NET.status || '連線中…')}</p>`;
+  else {
+    const players = host ? [NET.myName, ...NET.conns.map(r => r.name)] : L.players;
+    const n = host ? lobbyN() : L.n;
+    const ns = []; for (let k = Math.max(2, players.length); k <= 4; k++) ns.push(k);
+    body = `<div style="text-align:center"><span class="small muted">房號</span><div class="code">${esc(NET.code)}</div>
+      ${host ? `<div class="row" style="justify-content:center"><button class="btn alt" id="share">分享邀請連結</button></div><p class="small muted" style="margin:6px 0 0">朋友打開遊戲 → 加入房間 → 輸入房號。</p>` : ''}</div>
+    <div style="display:flex;flex-direction:column;gap:6px"><h3>寶石商（${players.length} 位真人）</h3>
+      <div class="plist">${players.map((p, i) => `<div><span><span style="color:${SEATCOL[i]}">●</span> ${esc(p)}${p === NET.myName ? '（你）' : ''}</span><span class="small muted">${i === 0 ? '房主' : '已加入'}</span></div>`).join('')}
+      ${n > players.length ? `<div><span class="muted">電腦寶石商 × ${n - players.length}</span><span class="small muted">補空位</span></div>` : ''}</div></div>
+    ${host ? `<div><h3>總人數</h3><div class="seg">${ns.map(k => `<button data-ln="${k}" class="${n === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
+      <button class="btn big" id="startOn" style="align-self:flex-start">開始遊戲</button>`
+      : `<p class="small muted" style="margin:0">共 ${n} 位寶石商。等房主開始…</p>`}`;
+  }
+  $('#app').innerHTML = `
+  <div class="top"><h1>絲路寶石商<small>線上房間</small></h1><div class="row">${chatBtnHTML()}<button class="pill" id="rulesBtn">規則</button><button class="pill" id="leave">離開</button></div></div>
+  <div class="setup">${body}</div>`;
+  $('#rulesBtn').onclick = showRules;
+  bindChatBtn();
+  $('#leave').onclick = netLeave;
+  document.querySelectorAll('[data-ln]').forEach(b => b.onclick = () => { NET.lobby.n = +b.dataset.ln; render(); });
+  const so = $('#startOn'); if (so) so.onclick = startOnline;
+  const sh = $('#share'); if (sh) sh.onclick = async () => {
+    const link = location.href.split('?')[0].split('#')[0] + '?room=' + NET.code;
+    const text = `來當寶石商！房號 ${NET.code}`;
+    try { if (navigator.share) { await navigator.share({ title: '絲路寶石商', text, url: link }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(text + ' ' + link); sh.textContent = '已複製連結'; } catch { sh.textContent = '房號：' + NET.code; }
+  };
+  syncSoon();
+}
+// sync after every host render
+const _render = render;
+render = function () { _render(); if (NET.role === 'host') syncSoon(); };
+
+// test hooks
+window.__g = () => S;
+window.__gNet = () => NET;
+window.__gSpeed = v => { SPEED = v; };
+window.__gBots = n => { newGame({ seats: Array.from({ length: n }, (_, i) => ({ name: '電腦' + (i + 1), human: false })) }); render(); step(); };
+window.__gAct = a => doAct(a);
+window.__gBotMove = i => botMove(i);
+render();
+})();
+</script>
+</html>
