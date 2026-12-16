@@ -122,6 +122,17 @@ body{background:var(--night);color:var(--text);font-family:var(--ui)}
 .wall .t{--w:25px}
 .wall .t.one{box-shadow:0 calc(var(--w)*.07) 0 var(--back-deep),0 calc(var(--w)*.12) calc(var(--w)*.1) rgba(0,0,0,.35)}
 .wall .t.two{box-shadow:0 calc(var(--w)*.07) 0 #e9e1c8,0 calc(var(--w)*.13) 0 var(--back),0 calc(var(--w)*.2) 0 var(--back-deep),0 calc(var(--w)*.24) calc(var(--w)*.12) rgba(0,0,0,.35)}
+/* 2026-12-16: 使用者的爸爸說其他三家打出的牌太小看不清楚: 三家的棄牌不放在傾斜的桌面上, 改成平放, 正面朝上, 放大, 標上名字 */
+.rivs2d{position:absolute;inset:0;z-index:3;pointer-events:none}
+.rv{position:absolute;display:flex;flex-wrap:wrap;align-content:flex-start;gap:2px 1px}
+.rv .t{--w:31px;box-shadow:0 calc(var(--w)*.1) 0 var(--back-deep),0 3px 6px rgba(0,0,0,.45)}
+.rv .t.last{box-shadow:0 0 0 3px var(--gold),0 0 16px 4px rgba(255,210,90,.85),0 calc(var(--w)*.1) 0 var(--back-deep)}
+.rv .who{position:absolute;top:-21px;left:0;font-size:13px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:1px 8px;white-space:nowrap}
+.rv.r1 .who{left:auto;right:0}
+.rv.r2{left:345px;top:300px;width:590px;justify-content:center}
+.rv.r2 .who{left:50%;transform:translateX(-50%)}
+.rv.r3{left:298px;top:418px;width:196px}
+.rv.r1{left:814px;top:418px;width:196px;justify-content:flex-end}
 .riv{width:290px;height:130px;display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:1px}
 .riv .t{--w:28px;margin-bottom:calc(var(--w)*.18)}
 .riv .t.last{box-shadow:0 0 0 3px var(--gold),0 0 16px 4px rgba(255,210,90,.8),0 calc(var(--w)*.12) 0 var(--back-deep)}
@@ -227,6 +238,7 @@ body{background:var(--night);color:var(--text);font-family:var(--ui)}
       <div class="plate p2" id="pl2"></div>
       <div class="plate p1" id="pl1"></div>
       <div class="table3d"><div class="felt" id="felt"></div></div>
+      <div class="rivs2d" id="rivs2d"></div>
       <div class="pop" id="pop"></div>
       <div class="hint" id="hint"></div>
       <div class="myrow"><div class="row mymelds" id="mymelds"></div><div class="hand" id="hand"></div></div>
@@ -639,7 +651,7 @@ function feltHTML(){
   }
   for(const p of[1,2,3]){const g=GEO[p];
     s+=`<div class="strip" ${pl(g.hand[0],g.hand[1],g.r)}>${H.hands[p].map(()=>back()).join('')}${H.melds[p].length?'<span class="gap"></span>'+meldsHTML(H.melds[p]):''}${H.flowers[p].length?'<span class="gap"></span>'+H.flowers[p].map(f=>tile(f)).join(''):''}</div>`}
-  for(const p of[0,1,2,3]){const g=GEO[p];
+  for(const p of[0]){const g=GEO[p];
     s+=`<div class="riv" ${pl(g.river[0],g.river[1],g.r)}>${H.rivers[p].map((k,i)=>tile(k,H.lastDiscard&&H.lastDiscard.p===p&&i===H.rivers[p].length-1?'last':'')).join('')}</div>`}
   const lit=H.over?-1:H.turn;
   s+=`<div class="center" ${pl(500,360,0)}>${[0,1,2,3].map(p=>`<span class="cw s${p}${lit===p?' on':''}">${WINDS[seatOf(p)]}</span>`).join('')}
@@ -654,6 +666,7 @@ function render(){
   }
   for(const p of[0,1,2,3]){const el=$('pl'+p);el.innerHTML=plateHTML(p);el.classList.toggle('turn',active===p)}
   $('felt').innerHTML=feltHTML();
+  $('rivs2d').innerHTML=[1,2,3].map(p=>`<div class="rv r${p}"><span class="who">${SEAT[p]}打的牌</span>${H.rivers[p].map((k,i)=>tile(k,H.lastDiscard&&H.lastDiscard.p===p&&i===H.rivers[p].length-1?'last':'')).join('')}</div>`).join('');
   const myTurn=H.turn===0&&H.phase==='discard'&&!H.over&&!H.claim;
   const h=H.hands[0];
   $('mymelds').innerHTML=meldsHTML(H.melds[0]);
