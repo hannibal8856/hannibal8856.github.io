@@ -1,0 +1,7 @@
+node_modules/
+fr*/
+test*/
+*.wav
+*.mp4
+*.jpg
+package-lock.json
