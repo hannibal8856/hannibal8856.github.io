@@ -106,6 +106,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <li>隊長倒下時，🪶 鳳凰羽毛會救一次，<b>沒有羽毛再倒下就結束</b>。完整遠征每過 10 波補一根。隊員倒下一陣子會自己復活。</li>
     <li><b>💠 魔晶</b>：每一波、頭目和勝利都會得到，輸了也留著。用來解鎖新角色和永久升級。解鎖的角色也會出現在召喚祭壇。</li>
     <li>頭目在場時不會進下一波，打倒牠才繼續。</li>
+    <li>♾️ 打贏後可以選<b>繼續玩</b>，帶著同一隊進入無盡模式，看能撐到第幾波。</li>
   </ul>
   <h2>屬性</h2>
   <ul>
@@ -116,7 +117,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="screen" id="pickScr" hidden><div class="dlg"><h1 id="pkT"></h1><p id="pkS"></p><div id="pkL"></div></div></div>
 <div class="screen" id="menuScr" hidden><div class="dlg"><h1>隊伍</h1><div id="team"></div><button class="go" id="resBtn" type="button">繼續</button><button class="go alt" id="quitBtn" type="button">結束這局，領取魔晶</button></div></div>
 <div class="screen" id="shopScr" hidden><div class="dlg"><span class="mc">💠 <span class="mcN">0</span></span><h1>永久升級</h1><p>每一局都有效，每項最多 5 級。</p><div id="ups"></div><button class="go" id="shopBack" type="button">返回</button></div></div>
-<div class="screen" id="endScr" hidden><div class="dlg"><h1 id="endT"></h1><p id="endP"></p><button class="go" id="againBtn" type="button">回到出發畫面</button></div></div>
+<div class="screen" id="endScr" hidden><div class="dlg"><h1 id="endT"></h1><p id="endP"></p><button class="go" id="moreBtn" type="button">♾️ 繼續玩（無盡模式）</button><button class="go alt" id="againBtn" type="button">回到出發畫面</button></div></div>
 <div id="err" hidden></div>
 <script>
 (() => {
@@ -364,7 +365,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   // 頭目表: 波次 → [種類, 血量倍率, 隻數]
   const BOSS = { 10: { 5: ['king', 1, 1], 10: ['lord', 1, 1] }, 30: { 5: ['king', 1, 1], 10: ['magma', 1, 1], 15: ['storm', 1, 1], 20: ['lich', 1, 1], 25: ['king', 6, 2], 30: ['lord', 4, 1] } };
   // 每 10 波換一個場景的光線: 荒原, 熔岩, 永夜
-  const TN = ['', '🌋 大地裂開，進入熔岩地帶', '❄️ 寒氣襲來，進入永夜冰原'];
+  const TN = ['🌿 迷霧散開，回到符文荒原', '🌋 大地裂開，進入熔岩地帶', '❄️ 寒氣襲來，進入永夜冰原'];
   function theme(i) { if (TH === i && GND) return; TH = i; paintGround(i); for (const k in SPR) { SPR[k].c.width = 0; delete SPR[k]; } }   // 換場景時順便丟掉用過的小圖, 省記憶體
   // ---------- 魔晶, 解鎖角色, 永久升級 (存在這台裝置的 localStorage 'rune-save') ----------
   const FREE = ['war', 'rog', 'cle', 'mag', 'ran'], PRICE = { kni: 100, bar: 150, dru: 200, sum: 260, alc: 340 };
@@ -416,16 +417,23 @@ button{font:inherit;color:inherit;cursor:pointer}
   // ---------- 波次和生怪 ----------
   function nextWave() {
     S.wave++; S.wt = WT;
-    if (S.wave > 1) earn(3); SV.best = Math.max(SV.best, S.wave);
-    const b = BOSS[S.WV][S.wave], th = S.wave > 1 && S.wave % 10 === 1 ? (S.wave - 1) / 10 : 0;
-    if (th) { theme(th); const f = S.used; S.used = 0; toast(TN[th] + (f ? '。🪶 補了一根鳳凰羽毛' : ''), 4); }
-    if (b) spawnBoss(...b); else if (S.wave > 1 && !th) toast(`第 ${S.wave} 波`);
+    if (S.wave > 1) earn(3); S.rec = S.rec || S.wave > SV.best; SV.best = Math.max(SV.best, S.wave);
+    const w = S.wave, b = S.endless ? endBoss(w) : BOSS[S.WV][w], nt = w > 1 && w % 10 === 1, th = (w - 1) / 10 % 3;
+    if (nt) { theme(th); const f = S.used; S.used = 0; toast(TN[th] + (f ? '。🪶 補了一根鳳凰羽毛' : ''), 4); }
+    if (b) spawnBoss(...b); else if (S.wave > 1 && !nt) toast(`第 ${S.wave} 波`);
   }
-  function spawnBoss(k, m, n) { for (let i = 0; i < n; i++) { const e = foe(k); e.hp = e.mhp = e.hp * m; e.bc += i * 2; S.boss = e; } toast(k === 'lord' ? '⚠️ 枯木魔王現身！打倒牠就贏了！' : `⚠️ ${n > 1 ? '兩隻' : ''}${FOE[k].n}來了！`, 3.5); snd('down'); }
+  // 無盡模式 (2026-12-27 使用者要求: 打完不要把人趕出去): 每 5 波一個頭目. 30 波以前照完整版的表, 之後輪流出現, 血量每波 ×1.07, 逢 10 波來兩隻
+  function endBoss(w) {
+    if (w % 5) return null; if (w <= 30) return BOSS[30][w];
+    const k = ['magma', 'storm', 'lich', 'king', 'lord'][(w / 5 - 7) % 5], n = w % 10 ? 1 : 2;
+    return [k, 15000 * 1.07 ** (w - 30) / FOE[k].hp / (n > 1 ? 1.5 : 1), n];
+  }
+  function goOn() { S.endless = true; S.won = false; S.WV = Infinity; S.wt = 4; S.boss = null; S.L.inv = 2; for (const h of S.hs) if (h.down) revive(h, 1); else heal(h, h.mhp); $('endScr').hidden = true; run = true; last = performance.now(); toast('♾️ 無盡模式開始！看你能撐到第幾波', 3.5); }
+  function spawnBoss(k, m, n) { for (let i = 0; i < n; i++) { const e = foe(k); e.hp = e.mhp = e.hp * m; e.bc += i * 2; S.boss = e; } toast(k === 'lord' && !S.endless ? '⚠️ 枯木魔王現身！打倒牠就贏了！' : `⚠️ ${n > 1 ? '兩隻' : ''}${FOE[k].n}來了！`, 3.5); snd('down'); }
   function foe(k, x, z) {
     const f = FOE[k], L = S.L;
     if (x == null) { let a, i = 0; do { a = rnd(0, 6.283); x = L.x + Math.cos(a) * 19; z = L.z + Math.sin(a) * 19; } while (Math.hypot(x, z) > R - 1 && ++i < 40); const d = Math.hypot(x, z); if (d > R - 1) { x *= (R - 1) / d; z *= (R - 1) / d; } }
-    const lt = Math.max(0, S.wave - 10), m = f.boss ? 1 : 1 + .17 * (S.wave - 1) + .13 * lt, e = { k, f, x, z, sw: 0, a: 0, hp: f.hp * m, mhp: f.hp * m, dmg: f.dmg * .46 * (1 + .06 * (S.wave - 1) + .09 * lt), cd: rnd(.3, 1), kx: 0, kz: 0, slow: 0, stun: 0, burn: 0, bt: 0, cor: 0, tau: 0, tby: null, mk: null, mt: 0, pop: 0, ph: rnd(0, 6), sp: f.sp * rnd(.9, 1.1), bc: 4 };
+    const lt = Math.max(0, S.wave - 10), ov = Math.max(0, S.wave - 30), m = f.boss ? 1 : (1 + .17 * (S.wave - 1) + .13 * lt) * 1.07 ** ov, e = { k, f, x, z, sw: 0, a: 0, hp: f.hp * m, mhp: f.hp * m, dmg: f.dmg * .46 * (1 + .06 * (S.wave - 1) + .09 * lt) * 1.04 ** ov, cd: rnd(.3, 1), kx: 0, kz: 0, slow: 0, stun: 0, burn: 0, bt: 0, cor: 0, tau: 0, tby: null, mk: null, mt: 0, pop: 0, ph: rnd(0, 6), sp: f.sp * rnd(.9, 1.1), bc: 4 };
     S.fs.push(e); return e;
   }
   function spawn(dt) {
@@ -464,7 +472,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     let g = e.f.gem || (Math.random() < .7 ? 1 : 0); const st = has('rog', 3); if (st && Math.random() < .3 * lm(st)) g++; if (Math.random() < S.b.gem - 1) g++;
     for (let i = 0; i < Math.min(g, 10); i++) dropGem(e.x + rnd(-.6, .6) * (e.f.boss ? 4 : 1), e.z + rnd(-.6, .6) * (e.f.boss ? 4 : 1), g > 10 ? g / 10 : 1);
     ring(e.x, e.z, e.f.r * 2, '#ffffff', .25); spark(e.x, e.z, e.f.el ? EC[e.f.el] : '#d8d0f0', e.f.boss ? 14 : 5); if (e.f.boss) shake = .5;
-    if (e.f.boss) { snd('boom'); boom(e.x, e.z, 5, '#ffcf5c', .8); earn(10); if (S.boss === e) S.boss = S.fs.find(q => q.f.boss && !q.dead) || null; if (e.k === 'lord') { S.won = true; for (const q of S.fs) if (!q.dead) { q.dead = true; ring(q.x, q.z, 1, '#fff'); } later(1.6, () => end(true)); } else { toast(`打倒${e.f.n}了！💠 +10`); if (!S.boss) S.wt = Math.min(S.wt, 6); } }
+    if (e.f.boss) { snd('boom'); boom(e.x, e.z, 5, '#ffcf5c', .8); earn(10); if (S.boss === e) S.boss = S.fs.find(q => q.f.boss && !q.dead) || null; if (e.k === 'lord' && !S.endless) { S.won = true; for (const q of S.fs) if (!q.dead) { q.dead = true; ring(q.x, q.z, 1, '#fff'); } later(1.6, () => end(true)); } else { toast(`打倒${e.f.n}了！💠 +10`); if (!S.boss) S.wt = Math.min(S.wt, 6); } }
   }
   function dropGem(x, z, v) { if (S.gs.length > 130) { S.gs[Math.floor(Math.random() * S.gs.length)].v += v; return; } const d = Math.hypot(x, z); if (d > R - 1) { x *= (R - 1) / d; z *= (R - 1) / d; } S.gs.push({ x, z, v }); }
   function hurt(h, d) {
@@ -726,8 +734,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     choose(`升到 ${S.lv} 級`, '選一個小強化', shuf(l).slice(0, 3));
   }
   function end(w, quit) {
-    run = false; joyEnd(); const kl = Math.floor(S.kills / 60), wb = w ? S.WV === 30 ? 80 : 20 : 0; earn(kl + wb); coins(); const m = Math.floor(S.t / 60), s = String(Math.floor(S.t % 60)).padStart(2, '0');
-    $('endT').textContent = w ? '🏆 荒原恢復平靜！' : quit ? '遠征結束' : '遠征失敗…'; $('endP').innerHTML = `${w ? '你打倒了枯木魔王。' : quit ? `你在第 ${S.wave} 波收隊。` : `隊長在第 ${S.wave} 波倒下了。`}<br>時間 <b>${m}:${s}</b>，打倒 <b>${S.kills}</b> 隻怪物，隊伍 <b>${S.hs.length}</b> 人：${S.hs.map(h => CLS[h.cls].n).join('、')}。<br>這局得到 <b style="color:#8af4ff">💠 ${S.got}</b>${wb ? `（含勝利獎勵 ${wb}）` : ''}，現在共有 💠 ${SV.c}。`; $('endScr').hidden = false; if (w) snd('done');
+    run = false; joyEnd(); const kl = Math.floor(S.kills / 60) - (S.kp || 0), wb = w ? S.WV === 30 ? 80 : 20 : 0; S.kp = (S.kp || 0) + kl; earn(kl + wb); coins(); $('moreBtn').hidden = !w; const m = Math.floor(S.t / 60), s = String(Math.floor(S.t % 60)).padStart(2, '0');
+    $('endT').textContent = w ? '🏆 荒原恢復平靜！' : quit ? '遠征結束' : '遠征失敗…'; $('endP').innerHTML = `${w ? '你打倒了枯木魔王。' : quit ? `你在第 ${S.wave} 波收隊。` : `隊長在第 ${S.wave} 波倒下了。`}<br>時間 <b>${m}:${s}</b>，打倒 <b>${S.kills}</b> 隻怪物，隊伍 <b>${S.hs.length}</b> 人：${S.hs.map(h => CLS[h.cls].n).join('、')}。<br>這局得到 <b style="color:#8af4ff">💠 ${S.got}</b>${wb ? `（含勝利獎勵 ${wb}）` : ''}，現在共有 💠 ${SV.c}。${w ? '<br>想繼續挑戰的話，可以帶著現在的隊伍進入<b>無盡模式</b>，怪物會越來越強，魔晶照樣累積。' : S.endless ? `<br>無盡模式撐到<b>第 ${S.wave} 波</b>${S.rec ? '，新紀錄！' : `（最高紀錄第 ${SV.best} 波）`}` : ''}`; $('endScr').hidden = false; if (w) snd('done');
   }
 
   // ---------- 介面 ----------
@@ -801,7 +809,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     for (const A of ALT) { const need = A.cost(A.num); let [x, y] = scr(A.x * 1.2, 4.3, A.z * 1.2); const w = A.el.offsetWidth / 2 + 6, off = x < w || x > W - w || y < top || y > bot; x = clamp(x, w, W - w); y = clamp(y, top, bot); A.el.classList.toggle('off', off); A.el.textContent = `${A.i} ${Math.floor(A.p)}／${need}`; A.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; A.el.hidden = false; }
     if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
     if ((uiT -= dt) <= 0) {
-      uiT = .1; $('hWave').textContent = `第 ${S.wave}／${S.WV} 波`; $('hTime').textContent = S.wave === S.WV ? '打倒魔王！' : S.boss ? '打倒頭目！' : `下一波 ${Math.ceil(S.wt)} 秒`; $('hGem').textContent = Math.floor(S.gem); $('xp').firstElementChild.style.width = S.xp / xpNeed() * 100 + '%';
+      uiT = .1; $('hWave').textContent = S.endless ? `♾️ 第 ${S.wave} 波` : `第 ${S.wave}／${S.WV} 波`; $('hTime').textContent = S.wave === S.WV ? '打倒魔王！' : S.boss ? '打倒頭目！' : `下一波 ${Math.ceil(S.wt)} 秒`; $('hGem').textContent = Math.floor(S.gem); $('xp').firstElementChild.style.width = S.xp / xpNeed() * 100 + '%';
       const b = $('boss'); b.hidden = !S.boss; if (S.boss) { b.firstElementChild.textContent = S.boss.f.n; b.querySelector('i').style.width = Math.max(0, S.boss.hp / S.boss.mhp * 100) + '%'; }
       for (const p of ptEls) { const h = p.h, r = h.sk[4] && h.mana >= 100 && !h.down; p.hp.style.width = h.hp / h.mhp * 100 + '%'; p.ch.style.height = h.sk[4] ? h.mana + '%' : 0; p.b.classList.toggle('rdy', !!r); p.b.classList.toggle('dn', !!h.down); p.tx.textContent = h.down ? (h.lead ? '倒下' : Math.ceil(h.down) + ' 秒') : r ? '絕招！' : CLS[h.cls].n; }
     }
@@ -816,7 +824,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; joyEnd(); });
   function menu() { if (!run) return; run = false; joyEnd(); team(); $('menuScr').hidden = false; }
   $('menuBtn').onclick = menu; $('resBtn').onclick = () => { $('menuScr').hidden = true; run = true; last = performance.now(); };
-  const home = () => { $('menuScr').hidden = $('endScr').hidden = true; $('startScr').hidden = false; sel(); }; $('quitBtn').onclick = () => { $('menuScr').hidden = true; end(false, true); }; $('againBtn').onclick = home;
+  const home = () => { $('menuScr').hidden = $('endScr').hidden = true; $('startScr').hidden = false; sel(); }; $('quitBtn').onclick = () => { $('menuScr').hidden = true; end(false, true); }; $('againBtn').onclick = home; $('moreBtn').onclick = goOn;
   const mt = () => { $('mute').textContent = muted ? '🔇' : '🔊'; }; mt(); $('mute').onclick = () => { muted = !muted; mt(); try { localStorage.setItem('rune-mute', muted ? '1' : '0'); } catch (e) {} };
   document.addEventListener('visibilitychange', () => { if (document.hidden) menu(); });
   const coins = () => document.querySelectorAll('.mcN').forEach(e => { e.textContent = SV.c; });
@@ -835,7 +843,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   let raf = 0; const loop = n => { raf = requestAnimationFrame(loop); const dt = clamp((n - last) / 1000, 0, .05); last = n; if (run) update(dt); if (run || !S || (idle = (idle + 1) % 8) === 0) draw(run ? dt : 0); };   // 選單打開時少畫幾格省電
   let idle = 0; addEventListener('resize', fit); fit(); theme(0); raf = requestAnimationFrame(loop);
   // 測試用
-  window.__rn = { theme, SV, newHero, draw, pet, get S() { return S; }, get run() { return run; }, update, start, ult, ALT, CLS, FOE, foe: (...a) => foe(...a), keys, setMove: (x, z) => { jv = { x, z }; }, spr, engine: { stopRenderLoop: () => cancelAnimationFrame(raf) } };
+  window.__rn = { theme, SV, goOn, newHero, draw, pet, get S() { return S; }, get run() { return run; }, update, start, ult, ALT, CLS, FOE, foe: (...a) => foe(...a), keys, setMove: (x, z) => { jv = { x, z }; }, spr, engine: { stopRenderLoop: () => cancelAnimationFrame(raf) } };
 })();
 </script>
 </body></html>
