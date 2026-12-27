@@ -1,0 +1,600 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#12202c">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<title>符文遠征隊</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#141026;color:#fff;font-family:"Noto Sans TC",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.al{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;background:#17112ee0;border:1.5px solid var(--c);border-radius:12px;padding:3px 9px;font-weight:900;font-size:13px;white-space:nowrap}
+.al.off{opacity:.8;font-size:12px;padding:2px 7px}
+.fl{position:absolute;left:0;top:0;font-weight:900;font-size:15px;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap}
+.hb{position:absolute;left:0;top:0;width:40px;height:6px;margin-left:-20px;border-radius:3px;background:#0009;overflow:hidden;border:1px solid #0008}
+.hb i{display:block;height:100%;background:#6ee06a}.hb u{position:absolute;left:0;top:0;height:100%;background:#fffb;width:0}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));pointer-events:none}
+#row{display:flex;gap:8px;align-items:center}
+.chip{background:#17112ed8;border:1.5px solid #8f7ad6;border-radius:12px;padding:5px 10px;font-weight:900;font-size:15px;line-height:1.25;white-space:nowrap}
+.chip small{display:block;font-size:11px;font-weight:700;color:#cfc4f5}
+.grow{flex:1}
+.rb{pointer-events:auto;font-weight:900;font-size:16px;width:42px;height:42px;border-radius:50%;border:1.5px solid #8f7ad6;background:#17112ed8;padding:0}
+#xp{height:8px;border-radius:4px;background:#0008;margin-top:8px;overflow:hidden}#xp i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7be0ff,#c79bff)}
+#boss{margin-top:8px;font-weight:900;font-size:13px;text-align:center;text-shadow:0 1px 3px #000}
+#boss div{height:10px;border-radius:5px;background:#0009;border:1px solid #fff6;overflow:hidden;margin-top:2px}#boss i{display:block;height:100%;background:#ff5a5a}
+#party{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;gap:7px}
+.pt{position:relative;width:64px;height:74px;border-radius:14px;border:2px solid var(--c,#8f7ad6);background:#17112ee8;padding:0;overflow:hidden;font-size:27px;line-height:1}
+.pt .ic{position:absolute;left:0;right:0;top:9px;text-align:center}
+.pt .ch{position:absolute;left:0;right:0;bottom:0;height:0;background:#8a5cff70}
+.pt .hp{position:absolute;left:5px;right:5px;bottom:20px;height:6px;border-radius:3px;background:#0009;overflow:hidden}.pt .hp i{display:block;height:100%;background:#6ee06a}
+.pt .tx{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:11px;font-weight:900}
+.pt.rdy{box-shadow:0 0 0 3px #ffe07a,0 0 18px #ffe07a}.pt.dn{filter:grayscale(1) brightness(.6)}.pt.em{border-style:dashed;opacity:.45;font-size:20px}
+#stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #fff6;background:#fff1;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#fff8}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 118px);transform:translateX(-50%);width:max-content;max-width:88vw;background:#17112eec;border:1.5px solid #ffd98a;color:#ffeec2;font-weight:900;padding:7px 14px;border-radius:12px;text-align:center;pointer-events:none;transition:opacity .3s}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0a0616c8;padding:14px;z-index:10}
+.dlg{width:min(480px,100%);max-height:100%;overflow:auto;touch-action:pan-y;background:#211840;border:2px solid #8f7ad6;border-radius:18px;padding:16px}
+.dlg h1{margin:0 0 4px;font-size:27px;font-weight:900;color:#e6d8ff}
+.dlg h2{margin:12px 0 4px;font-size:16px;color:#ffd98a}
+.dlg p,.dlg li{font-size:14px;line-height:1.6;color:#e4dcfa;margin:4px 0}.dlg ul{padding-left:20px;margin:4px 0}
+.go{display:block;width:100%;margin-top:14px;font-weight:900;font-size:19px;padding:12px;border:0;border-radius:14px;background:#ffcf5c;color:#2a1a00;box-shadow:0 4px 0 #9a7010}
+.go.alt{background:#4a3a80;color:#fff;box-shadow:0 4px 0 #2a2050}
+.pick{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:10px;padding:11px 12px;border-radius:14px;border:2px solid var(--c,#8f7ad6);background:#2c2154}
+#leads{display:flex;gap:7px}#leads button{flex:1;padding:8px 0 6px;border-radius:12px;border:2px solid var(--c);background:#2c2154;font-size:27px;line-height:1.15;opacity:.5}#leads button b{display:block;font-size:13px}#leads button.on{opacity:1;background:#43347a;box-shadow:0 0 0 2px var(--c)}
+#leadD{min-height:68px}
+.pick:active,.pick.on{background:#43347a}
+.pick .i{font-size:32px;width:40px;text-align:center;flex:none}
+.pick b{font-size:16px}.pick span{display:block;font-size:13px;line-height:1.45;color:#d9cff5;font-weight:500}
+.tag{display:inline-block;font-size:11px;font-weight:900;border-radius:7px;padding:1px 7px;margin-left:6px;background:var(--c);color:#140c28;vertical-align:2px}
+.sk{font-size:13px;line-height:1.5;margin:2px 0;color:#d9cff5}.sk.no{opacity:.42}.sk b{color:#fff}
+#err{position:fixed;left:12px;right:12px;bottom:12px;background:#400;padding:10px;border-radius:10px;font-size:13px;z-index:20}
+@media (max-height:480px){#party{left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none}.pt{width:56px;height:66px}#xp{max-width:46vw}}
+</style>
+<body>
+<canvas id="cv"></canvas><div id="labels"></div>
+<div id="hud" hidden>
+  <div id="row">
+    <div class="chip"><span id="hWave"></span><small id="hTime"></small></div>
+    <div class="chip">💎 <span id="hGem">0</span><small>魔力結晶</small></div>
+    <span class="grow"></span>
+    <button class="rb" id="mute" type="button" aria-label="聲音">🔊</button>
+    <button class="rb" id="menuBtn" type="button" aria-label="暫停和隊伍">☰</button>
+  </div>
+  <div id="xp"><i></i></div>
+  <div id="boss" hidden><span></span><div><i></i></div></div>
+</div>
+<div id="party" hidden></div>
+<div id="stick" hidden><i></i></div>
+<div id="toast" hidden></div>
+
+<div class="screen" id="startScr"><div class="dlg">
+  <h1>🔯 符文遠征隊</h1>
+  <p>迷霧吞沒了古老的符文荒原。帶著你的隊長出發，喚醒祭壇、召集五人小隊，撐過 10 波怪物，打倒<b>枯木魔王</b>！</p>
+  <h2>選你的隊長</h2>
+  <div id="leads"></div><p id="leadD"></p>
+  <button class="go" id="goBtn" type="button">出發！</button>
+  <h2>怎麼玩</h2>
+  <ul>
+    <li><b>走路</b>：手指按住畫面拖曳（電腦：WASD 或方向鍵）。攻擊和技能全部自動。</li>
+    <li><b>💎 結晶</b>：打倒怪物會掉，走過去撿。</li>
+    <li><b>祭壇</b>：站進光圈裡<b>停下來</b>，結晶會自動投入。投到一半可以先跑，進度會保留。</li>
+    <li>🔯 召喚祭壇：找隊員，最多五人。招到同職業就「覺醒」，多學一招。</li>
+    <li>⚔️ 戰鬥祭壇：提升攻擊和血量。　📖 魔法祭壇：強化已學會的技能。</li>
+    <li><b>絕招</b>：下面的隊員頭像發亮時點一下（電腦：1～5）。</li>
+    <li><b>隊長倒下就結束</b>；隊員倒下一陣子會自己復活。</li>
+  </ul>
+  <h2>屬性</h2>
+  <ul>
+    <li>火剋木、木剋雷、雷剋水、水剋火：剋制傷害 125%，被剋 75%。</li>
+    <li>兩種屬性先後打中同一隻怪，會觸發反應，例如水＋雷連鎖電擊、火＋木燃燒。</li>
+  </ul>
+</div></div>
+<div class="screen" id="pickScr" hidden><div class="dlg"><h1 id="pkT"></h1><p id="pkS"></p><div id="pkL"></div></div></div>
+<div class="screen" id="menuScr" hidden><div class="dlg"><h1>隊伍</h1><div id="team"></div><button class="go" id="resBtn" type="button">繼續</button><button class="go alt" id="quitBtn" type="button">放棄，重新開始</button></div></div>
+<div class="screen" id="endScr" hidden><div class="dlg"><h1 id="endT"></h1><p id="endP"></p><button class="go" id="againBtn" type="button">再來一局</button></div></div>
+<div id="err" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@6.49.0/babylon.js"></script>
+<script>
+(() => {
+  // 符文遠征隊 (2026-12-27): 使用者要 "像星海突圍, 背景改成魔法世界, 升級改成組隊和魔法". 角色, 名字, 畫面都是原創.
+  // 試玩版: 一張地圖, 10 波, 5 種職業, 25 個技能, 三種祭壇. 3D 斜俯視, Babylon.js.
+  const $ = id => document.getElementById(id), B = window.BABYLON;
+  if (!B) { $('err').hidden = false; $('err').textContent = '3D 引擎載入失敗，請確認網路連線後重新整理。'; return; }
+  const engine = new B.Engine($('cv'), true, { stencil: false }, true);
+  engine.setHardwareScalingLevel(1 / Math.min(2, devicePixelRatio || 1));
+  const scene = new B.Scene(engine); scene.clearColor = B.Color4.FromHexString('#2a2350ff');
+  scene.fogMode = B.Scene.FOGMODE_LINEAR; scene.fogColor = B.Color3.FromHexString('#2a2350'); scene.fogStart = 36; scene.fogEnd = 62;
+  scene.skipPointerMovePicking = true;
+  const V = (x, y, z) => new B.Vector3(x, y, z), C3 = h => B.Color3.FromHexString(h), MB = B.MeshBuilder;
+  const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), pickOne = a => a[Math.floor(Math.random() * a.length)];
+  const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const angd = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+  const hemi = new B.HemisphericLight('h', V(0, 1, 0), scene); hemi.intensity = .8; hemi.diffuse = C3('#fff4e6'); hemi.groundColor = C3('#5a4a90');
+  const sun = new B.DirectionalLight('s', V(-.5, -1, .6), scene); sun.intensity = .7; sun.diffuse = C3('#ffe0b8');
+  const cam = new B.ArcRotateCamera('c', -Math.PI / 2, .78, 27, V(0, 0, 0), scene); cam.fov = .8; cam.minZ = 1; cam.maxZ = 120;
+  const fit = () => { cam.radius = engine.getRenderWidth() < engine.getRenderHeight() ? 29 : 22; };
+
+  // ---------- 模型: 小零件上頂點色, 合成一個 mesh, 再用 instance (一隻怪一個 draw 單位, 手機才跑得動) ----------
+  const vmat = new B.StandardMaterial('v', scene); vmat.specularColor = C3('#1a1a1a');
+  function mk(parts) {
+    const ms = parts.map(([sh, o, p, c, r, s]) => {
+      const m = sh === 'box' ? MB.CreateBox('p', o, scene) : sh === 'cyl' ? MB.CreateCylinder('p', { tessellation: 8, ...o }, scene) : sh === 'tor' ? MB.CreateTorus('p', { tessellation: 20, ...o }, scene) : MB.CreateSphere('p', { segments: 5, ...o }, scene);
+      if (s) m.scaling.set(...s); if (r) m.rotation.set(...r); m.position.set(...p); m.bakeCurrentTransformIntoVertices();
+      const n = m.getTotalVertices(), k = C3(c), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = k.r; a[i * 4 + 1] = k.g; a[i * 4 + 2] = k.b; a[i * 4 + 3] = 1; }
+      m.setVerticesData(B.VertexBuffer.ColorKind, a); return m;
+    });
+    const m = B.Mesh.MergeMeshes(ms, true, true); m.material = vmat; m.isPickable = false; return m;
+  }
+  const hide = m => { m.position.y = -99; m.alwaysSelectAsActiveMesh = false; return m; };
+  const umats = {};
+  const umat = (c, a = 1) => umats[c + a] || (umats[c + a] = Object.assign(new B.StandardMaterial('u' + c, scene), { emissiveColor: C3(c), disableLighting: true, alpha: a, backFaceCulling: false }));
+  const shadow0 = MB.CreateDisc('sh', { radius: .5, tessellation: 14 }, scene); shadow0.rotation.x = Math.PI / 2; shadow0.bakeCurrentTransformIntoVertices(); shadow0.material = umat('#000000', .3); hide(shadow0);
+
+  // ---------- 地圖 (圓形荒原, 半徑 R) ----------
+  const R = 34, obst = [];
+  {
+    const S = 1024, tx = new B.DynamicTexture('g', { width: S, height: S }, scene, true), x = tx.getContext();
+    x.fillStyle = '#4f8f86'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 260; i++) { x.fillStyle = pickOne(['#5a9c8e55', '#447f7c66', '#6a8fa455', '#5f7fa040']); x.beginPath(); x.arc(rnd(0, S), rnd(0, S), rnd(20, 90), 0, 7); x.fill(); }
+    // 中間的古老石板圓環和通往祭壇的小路
+    x.strokeStyle = '#8f8aa8'; x.lineWidth = 34; x.beginPath(); x.arc(S / 2, S / 2, 92, 0, 7); x.stroke();
+    x.lineCap = 'round'; x.lineWidth = 30; for (const a of [90, 210, 330]) { const r = a * Math.PI / 180; x.beginPath(); x.moveTo(S / 2 + Math.cos(r) * 92, S / 2 + Math.sin(r) * 92); x.lineTo(S / 2 + Math.cos(r) * 225, S / 2 + Math.sin(r) * 225); x.stroke(); }
+    x.strokeStyle = '#6a658866'; x.lineWidth = 3; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; x.beginPath(); x.moveTo(S / 2 + Math.cos(a) * 75, S / 2 + Math.sin(a) * 75); x.lineTo(S / 2 + Math.cos(a) * 109, S / 2 + Math.sin(a) * 109); x.stroke(); }
+    for (let i = 0; i < 5000; i++) { x.fillStyle = pickOne(['#7fc0a066', '#3a6f6a77', '#b9a6e055']); x.fillRect(rnd(0, S), rnd(0, S), 2, rnd(3, 7)); }
+    tx.update();
+    const g = MB.CreateGround('g', { width: 100, height: 100 }, scene), m = new B.StandardMaterial('gm', scene); m.diffuseTexture = tx; m.specularColor = C3('#000000'); g.material = m; g.isPickable = false; g.freezeWorldMatrix();
+    const tree = hide(mk([['cyl', { height: 2, diameterTop: .4, diameterBottom: .8 }, [0, 1, 0], '#4a3558'], ['sph', { diameter: 3.2 }, [0, 3.2, 0], '#8a62c8', null, [1, .85, 1]], ['sph', { diameter: 2.2 }, [.9, 4.2, .3], '#a67ae0'], ['sph', { diameter: 1.8 }, [-.8, 4, -.4], '#7450b0']]));
+    const pine = hide(mk([['cyl', { height: 1.4, diameter: .5 }, [0, .7, 0], '#4a3558'], ['cyl', { height: 2.6, diameterTop: 0, diameterBottom: 3, tessellation: 7 }, [0, 2.4, 0], '#2f6f86'], ['cyl', { height: 2.2, diameterTop: 0, diameterBottom: 2.2, tessellation: 7 }, [0, 3.9, 0], '#3f8a9c']]));
+    const rock = hide(mk([['sph', { diameter: 2, segments: 2 }, [0, .5, 0], '#7d7898', null, [1, .75, .9]], ['sph', { diameter: 1.1, segments: 2 }, [.9, .3, .4], '#918cb0']]));
+    const shr = hide(mk([['cyl', { height: .7, diameterTop: .14, diameterBottom: .22 }, [0, .35, 0], '#efe6ff'], ['sph', { diameter: .8 }, [0, .72, 0], '#5ff0e0', null, [1, .55, 1]]]));
+    const put = (t, x, z, s) => { const i = t.createInstance('d'); i.position.set(x, 0, z); i.rotation.y = rnd(0, 6); i.scaling.setAll(s); i.freezeWorldMatrix(); };
+    for (let k = 0; k < 120; k++) { const a = k / 120 * 6.283 + rnd(-.04, .04), r = R + 2 + (k % 3) * 3 + rnd(0, 1.5); put(Math.random() < .55 ? tree : pine, Math.cos(a) * r, Math.sin(a) * r, rnd(.9, 1.5)); }
+    for (const [a, r, s] of [[.5, 22, 1.5], [1.35, 27, 1.2], [2.6, 23, 1.6], [3.5, 28, 1.3], [4.7, 24, 1.5], [5.6, 28, 1.2], [2.05, 14, 1], [4.2, 14, 1], [6.2, 13, 1]]) { const x = Math.cos(a) * r, z = Math.sin(a) * r; put(rock, x, z, s); obst.push({ x, z, r: s }); }
+    for (let k = 0; k < 60; k++) { const a = rnd(0, 6.283), r = rnd(10, R); put(shr, Math.cos(a) * r, Math.sin(a) * r, rnd(.6, 1.2)); }
+  }
+
+  // ---------- 職業和技能 ----------
+  // 每個職業五格: 0 普攻, 1 技能 A, 2 技能 B, 3 被動, 4 絕招
+  const CLS = {
+    war: { n: '戰士', i: '⚔️', c: '#ff8a6a', hp: 175, atk: 12, rg: 2.5, front: 1, d: '近戰輸出，站最前面。', sk: [['橫掃', '砍前方一片敵人'], ['衝鋒', '撞進怪堆並擊退'], ['裂地斬', '往前劈出一直線傷害'], ['越戰越勇', '血越少，攻擊越高'], ['狂戰之怒', '8 秒攻速加倍']] },
+    rog: { n: '盜賊', i: '🗡️', c: '#b6e36a', hp: 128, atk: 11, rg: 2.2, front: 1, d: '單體爆發，還會多撿結晶。', sk: [['雙刃', '快速連刺一個敵人'], ['影襲', '閃到最強的敵人背後，必定暴擊'], ['毒刃', '讓附近三隻敵人中毒（木）'], ['順手牽羊', '打倒怪物有機會多掉結晶'], ['千影亂舞', '連續瞬移砍 12 次']] },
+    cle: { n: '牧師', i: '✨', c: '#ffe58a', hp: 118, atk: 11, rg: 8, d: '治療和護盾，讓隊伍撐更久。', sk: [['聖光彈', '打中後小範圍爆開，同時幫隊友回一點血'], ['治癒術', '補血最少的隊友'], ['護佑', '給最危險的隊友一層護盾'], ['祈禱', '隊友復活時間減半'], ['神蹟', '倒下的隊友全部復活，全隊回一半血']] },
+    mag: { n: '法師', i: '🔮', c: '#7ab8ff', hp: 105, atk: 12, rg: 9, d: '範圍魔法，用火和水。', sk: [['魔力飛彈', '會追蹤敵人'], ['火球術', '爆炸範圍傷害（火）'], ['冰霜新星', '傷害周圍並減速（水）'], ['魔力湧動', '每第 5 次施法傷害加倍'], ['隕石雨', '大範圍連續轟炸（火）']] },
+    ran: { n: '遊俠', i: '🏹', c: '#7ff0c0', hp: 104, atk: 11, rg: 10, d: '射程最遠，用雷。', sk: [['穿心箭', '射穿一整排'], ['箭雨', '往敵人最多的地方落箭'], ['陷阱', '定住一群敵人 2 秒'], ['鷹眼', '離目標越遠，傷害越高'], ['風暴箭', '5 秒內狂射雷箭（雷）']] },
+  };
+  const RAR = [{ n: '普通', c: '#c9c4d8', m: 1 }, { n: '稀有', c: '#6fb8ff', m: 1.12 }, { n: '史詩', c: '#c98bff', m: 1.25 }, { n: '傳說', c: '#ffcf5c', m: 1.4 }];
+  const CDS = { war: [.85, 7, 6], rog: [.42, 6, 5], cle: [.9, 6, 8], mag: [1, 4.5, 7], ran: [.75, 5.5, 8] };
+
+  const skin = '#ffd9b8', eye = (y, r = .19) => [['sph', { diameter: .11 }, [.36, y, r], '#1a1028'], ['sph', { diameter: .11 }, [.36, y, -r], '#1a1028']];
+  const legs = c => [['box', { width: .26, height: .36, depth: .24 }, [0, .18, .19], c], ['box', { width: .26, height: .36, depth: .24 }, [0, .18, -.19], c]];
+  const HM = {
+    war: { b: mk([...legs('#4a3a4a'), ['cyl', { height: .8, diameterTop: .7, diameterBottom: .85 }, [0, .74, 0], '#b8433a'], ['box', { width: .9, height: .16, depth: .9 }, [0, .5, 0], '#5a3a24'], ['sph', { diameter: .52 }, [0, 1.05, .5], '#c8ccd8'], ['sph', { diameter: .52 }, [0, 1.05, -.5], '#c8ccd8'], ['sph', { diameter: .86, segments: 8 }, [0, 1.5, 0], skin], ['sph', { diameter: .94 }, [-.08, 1.62, 0], '#e8642a', null, [1, .85, 1]], ...eye(1.48)]), w: mk([['box', { width: 1.7, height: .1, depth: .34 }, [1.15, 0, 0], '#e8edf6'], ['box', { width: .14, height: .16, depth: .7 }, [.3, 0, 0], '#d8a83a'], ['cyl', { height: .5, diameter: .12 }, [0, 0, 0], '#5a3a24', [0, 0, 1.57]]]) },
+    rog: { b: mk([...legs('#2a2a34'), ['cyl', { height: .8, diameterTop: .55, diameterBottom: .75 }, [0, .74, 0], '#3f5a34'], ['sph', { diameter: .82, segments: 8 }, [0, 1.45, 0], skin], ['sph', { diameter: .98 }, [-.13, 1.53, 0], '#2f4428'], ['cyl', { height: .5, diameterTop: 0, diameterBottom: .5 }, [-.5, 1.78, 0], '#2f4428', [0, 0, 1]], ['box', { width: .12, height: .2, depth: .7 }, [.34, 1.3, 0], '#b0402e'], ...eye(1.5, .17)]), w: mk([['box', { width: .8, height: .06, depth: .14 }, [.55, 0, 0], '#dfe8ee'], ['box', { width: .8, height: .06, depth: .14 }, [.55, 0, 1.1], '#dfe8ee'], ['box', { width: .22, height: .1, depth: .1 }, [.05, 0, 0], '#3a2a1a'], ['box', { width: .22, height: .1, depth: .1 }, [.05, 0, 1.1], '#3a2a1a']]) },
+    cle: { b: mk([['cyl', { height: 1.05, diameterTop: .5, diameterBottom: 1.05 }, [0, .54, 0], '#f6f0e0'], ['cyl', { height: .12, diameter: 1.07 }, [0, .12, 0], '#e0b040'], ['box', { width: .06, height: .85, depth: .22 }, [.4, .6, 0], '#e0b040', [0, 0, .25]], ['sph', { diameter: .84, segments: 8 }, [0, 1.45, 0], skin], ['sph', { diameter: .94 }, [-.12, 1.54, 0], '#f0d070'], ['sph', { diameter: .6 }, [-.42, 1.15, 0], '#f0d070', null, [.7, 1.4, 1.2]], ['tor', { diameter: .8, thickness: .07 }, [0, 2.12, 0], '#ffe58a'], ...eye(1.44)]), w: mk([['cyl', { height: 1.9, diameter: .1 }, [.1, .1, 0], '#d8a83a'], ['tor', { diameter: .5, thickness: .08 }, [.1, 1.25, 0], '#ffe58a', [0, 0, 1.57]], ['sph', { diameter: .24 }, [.1, 1.25, 0], '#ffffff']]) },
+    mag: { b: mk([['cyl', { height: 1.05, diameterTop: .5, diameterBottom: 1.05 }, [0, .54, 0], '#3f4fb0'], ['cyl', { height: .12, diameter: 1.07 }, [0, .12, 0], '#9ad0ff'], ['sph', { diameter: .84, segments: 8 }, [0, 1.42, 0], skin], ['sph', { diameter: .7 }, [.12, 1.12, 0], '#e8e8f4', null, [.9, 1, .9]], ['cyl', { height: .1, diameter: 1.5, tessellation: 14 }, [0, 1.72, 0], '#33419a'], ['cyl', { height: 1.1, diameterTop: .05, diameterBottom: .85 }, [-.08, 2.25, 0], '#3f4fb0', [0, 0, .16]], ...eye(1.5)]), w: mk([['cyl', { height: 1.8, diameter: .1 }, [.1, .1, 0], '#6a4a30'], ['sph', { diameter: .42 }, [.1, 1.2, 0], '#8ae0ff']]) },
+    ran: { b: mk([...legs('#5a4630'), ['cyl', { height: .8, diameterTop: .55, diameterBottom: .78 }, [0, .74, 0], '#2f8a6a'], ['box', { width: .3, height: .8, depth: .3 }, [-.45, .95, .1], '#7a5230', [0, 0, .2]], ['sph', { diameter: .84, segments: 8 }, [0, 1.45, 0], skin], ['sph', { diameter: .94 }, [-.12, 1.55, 0], '#7a4a2a'], ['cyl', { height: .14, diameterTop: .7, diameterBottom: 1.05 }, [0, 1.82, 0], '#24705a'], ['cyl', { height: .6, diameterTop: 0, diameterBottom: .16 }, [-.3, 2.1, .3], '#ff8a6a', [0, 0, .5]], ...eye(1.44)]), w: mk([['tor', { diameter: 1.3, thickness: .09 }, [-.25, .1, 0], '#8a5a30', [1.57, 0, 0], [.6, 1, 1]], ['box', { width: 1, height: .05, depth: .05 }, [.2, .1, 0], '#f0f0f0']]) },
+  };
+  for (const k in HM) { hide(HM[k].b); hide(HM[k].w); }
+
+  // ---------- 怪物 ----------
+  const dk = '#1a1028';
+  const FOE = {
+    slime: { n: '水史萊姆', el: 'water', hp: 24, dmg: 6, sp: 2.1, r: .55, m: mk([['sph', { diameter: 1.2, segments: 8 }, [0, .45, 0], '#4aa8f0', null, [1, .78, 1]], ['sph', { diameter: .4 }, [-.1, .85, .15], '#a8dcff'], ['sph', { diameter: .18 }, [.5, .55, .2], dk], ['sph', { diameter: .18 }, [.5, .55, -.2], dk]]) },
+    shroom: { n: '菇菇兵', el: 'wood', hp: 36, dmg: 8, sp: 1.8, r: .55, m: mk([['cyl', { height: .8, diameterTop: .5, diameterBottom: .7 }, [0, .4, 0], '#efe2c4'], ['sph', { diameter: 1.4, segments: 8 }, [0, .95, 0], '#6ab04a', null, [1, .6, 1]], ['sph', { diameter: .32 }, [.3, 1.28, .25], '#f4f0d0'], ['sph', { diameter: .28 }, [-.2, 1.32, -.3], '#f4f0d0'], ['sph', { diameter: .14 }, [.32, .52, .15], dk], ['sph', { diameter: .14 }, [.32, .52, -.15], dk]]) },
+    ember: { n: '火靈', el: 'fire', hp: 27, dmg: 8, sp: 1.7, r: .5, rg: 7, m: mk([['sph', { diameter: .9, segments: 6 }, [0, .8, 0], '#ff7a2a'], ['cyl', { height: 1, diameterTop: 0, diameterBottom: .7 }, [-.05, 1.4, 0], '#ffb03a', [0, 0, .15]], ['cyl', { height: .5, diameterTop: .5, diameterBottom: 0 }, [0, .3, 0], '#d8402a'], ['sph', { diameter: .16 }, [.4, .85, .17], '#fff4c0'], ['sph', { diameter: .16 }, [.4, .85, -.17], '#fff4c0']]) },
+    bat: { n: '雷蝠', el: 'thunder', hp: 17, dmg: 5, sp: 3.5, r: .45, fly: 1, m: mk([['sph', { diameter: .7 }, [0, 0, 0], '#7a5ae0'], ['box', { width: .5, height: .06, depth: 1 }, [-.05, .12, .72], '#a68cff', [-.35, 0, 0]], ['box', { width: .5, height: .06, depth: 1 }, [-.05, .12, -.72], '#a68cff', [.35, 0, 0]], ['cyl', { height: .3, diameterTop: 0, diameterBottom: .18 }, [.05, .42, .17], '#7a5ae0'], ['cyl', { height: .3, diameterTop: 0, diameterBottom: .18 }, [.05, .42, -.17], '#7a5ae0'], ['sph', { diameter: .13 }, [.3, .06, .13], '#fff06a'], ['sph', { diameter: .13 }, [.3, .06, -.13], '#fff06a']]) },
+    golem: { n: '石偶', el: null, hp: 125, dmg: 16, sp: 1.25, r: .95, gem: 4, xp: 4, m: mk([['box', { width: 1.1, height: 1.2, depth: 1.5 }, [0, 1.2, 0], '#8a86a0'], ['box', { width: .7, height: .6, depth: .7 }, [.15, 2, 0], '#a09cb8'], ['box', { width: .5, height: 1.2, depth: .5 }, [.1, .95, 1.05], '#77738e'], ['box', { width: .5, height: 1.2, depth: .5 }, [.1, .95, -1.05], '#77738e'], ['box', { width: .45, height: .6, depth: .45 }, [0, .3, .4], '#77738e'], ['box', { width: .45, height: .6, depth: .45 }, [0, .3, -.4], '#77738e'], ['box', { width: .08, height: .12, depth: .45 }, [.52, 2.02, 0], '#5ff0e0'], ['box', { width: .08, height: .4, depth: .4 }, [.57, 1.25, 0], '#5ff0e0', [.78, 0, 0]]]) },
+    king: { n: '巨菇王', el: 'wood', hp: 1300, dmg: 24, sp: 1.6, r: 1.7, boss: 1, gem: 40, xp: 25, m: mk([['cyl', { height: 2.2, diameterTop: 1.6, diameterBottom: 2.3 }, [0, 1.1, 0], '#efe2c4'], ['sph', { diameter: 4.6, segments: 8 }, [0, 2.7, 0], '#b8405a', null, [1, .55, 1]], ...[[1, 3.75, .8], [-.6, 3.85, 1], [-.9, 3.8, -.8], [1.1, 3.7, -.7]].map(p => ['sph', { diameter: .75 }, p, '#ffeccc']), ['cyl', { height: .8, diameterTop: 1.3, diameterBottom: .9 }, [0, 4.25, 0], '#ffcf5c'], ['sph', { diameter: .4 }, [1.05, 1.5, .42], dk], ['sph', { diameter: .4 }, [1.05, 1.5, -.42], dk], ['box', { width: .1, height: .14, depth: .8 }, [1.06, .95, 0], dk]]) },
+    lord: { n: '枯木魔王', el: 'wood', hp: 3800, dmg: 32, sp: 1.7, r: 1.9, boss: 2, gem: 0, xp: 0, m: mk([['cyl', { height: 3.4, diameterTop: 1.5, diameterBottom: 2.4 }, [0, 2, 0], '#4a3448'], ['cyl', { height: 2.6, diameterTop: .15, diameterBottom: .5 }, [0, 4.4, .9], '#5d4460', [.5, 0, 0]], ['cyl', { height: 2.6, diameterTop: .15, diameterBottom: .5 }, [0, 4.4, -.9], '#5d4460', [-.5, 0, 0]], ['cyl', { height: 1.4, diameterTop: .1, diameterBottom: .3 }, [.2, 5, 1.9], '#5d4460', [1.2, 0, 0]], ['cyl', { height: 1.4, diameterTop: .1, diameterBottom: .3 }, [.2, 5, -1.9], '#5d4460', [-1.2, 0, 0]], ['cyl', { height: 2.8, diameterTop: .7, diameterBottom: .3 }, [.8, 2, 1.6], '#5d4460', [.4, 0, .5]], ['cyl', { height: 2.8, diameterTop: .7, diameterBottom: .3 }, [.8, 2, -1.6], '#5d4460', [-.4, 0, .5]], ['sph', { diameter: .5 }, [.85, 2.9, .4], '#ff4ad0'], ['sph', { diameter: .5 }, [.85, 2.9, -.4], '#ff4ad0'], ['box', { width: .3, height: .3, depth: 1 }, [.95, 2.1, 0], '#ff4ad0'], ['sph', { diameter: 1 }, [-.7, 3.6, .3], '#6a2a8a'], ['sph', { diameter: .8 }, [-.6, 3.5, -.6], '#8a3aa8']]) },
+  };
+  for (const k in FOE) { hide(FOE[k].m); FOE[k].pool = []; }
+  const gem0 = hide(mk([['cyl', { height: .34, diameterTop: 0, diameterBottom: .4, tessellation: 5 }, [0, .17, 0], '#8af4ff'], ['cyl', { height: .34, diameterTop: .4, diameterBottom: 0, tessellation: 5 }, [0, -.17, 0], '#4ab0ff']]));
+
+  // ---------- 特效 (物件池; 透明度用 visibility) ----------
+  const T0 = { ring: MB.CreateTorus('r', { diameter: 2, thickness: .12, tessellation: 32 }, scene), disc: MB.CreateDisc('d', { radius: 1, tessellation: 28 }, scene), arc: MB.CreateDisc('a', { radius: 1, tessellation: 20, arc: .36 }, scene), ball: MB.CreateSphere('b', { diameter: 1, segments: 6 }, scene), beam: MB.CreateBox('e', { width: 1, height: .12, depth: 1 }, scene) };
+  T0.disc.rotation.x = Math.PI / 2; T0.disc.bakeCurrentTransformIntoVertices(); T0.arc.rotation.x = Math.PI / 2; T0.arc.bakeCurrentTransformIntoVertices(); T0.arc.rotation.y = .36 * Math.PI; T0.arc.bakeCurrentTransformIntoVertices();
+  T0.beam.position.x = .5; T0.beam.bakeCurrentTransformIntoVertices();
+  for (const k in T0) { T0[k].isPickable = false; T0[k].setEnabled(false); }
+  const pools = {}, live = [];
+  function getFx(k, c) { const p = pools[k + c] || (pools[k + c] = []); let m = p.pop(); if (!m) { m = T0[k].clone('fx'); m.material = umat(c); m.isPickable = false; m.pk = k + c; } m.setEnabled(true); m.visibility = 1; m.rotation.set(0, 0, 0); m.scaling.setAll(1); return m; }
+  const freeFx = m => { m.setEnabled(false); pools[m.pk].push(m); };
+  function fx(k, c, x, y, z, d, f) { if (live.length > 90) return; const m = getFx(k, c); m.position.set(x, y, z); f(m, 0); live.push({ m, t: 0, d, f }); }
+  const ring = (x, z, r, c, d = .45) => fx('ring', c, x, .15, z, d, (m, k) => { m.scaling.set(r * (.2 + .8 * k), 1, r * (.2 + .8 * k)); m.visibility = 1 - k; });
+  const boom = (x, z, r, c, d = .35) => { fx('disc', c, x, .1, z, d, (m, k) => { m.scaling.setAll(r * (.5 + .5 * k)); m.visibility = .7 * (1 - k); }); fx('ball', c, x, .6, z, d * .8, (m, k) => { m.scaling.setAll(r * (.5 + k)); m.visibility = .6 * (1 - k); }); };
+  const slash = (h, r, c, a = h.a) => fx('arc', c, h.x, .7, h.z, .2, (m, k) => { m.rotation.y = -a + (k - .5) * .5; m.scaling.setAll(r * (.85 + .15 * k)); m.visibility = .7 * (1 - k); });
+  const beam = (x0, z0, x1, z1, w, c, d = .22, y = .8) => fx('beam', c, x0, y, z0, d, (m, k) => { m.rotation.y = -Math.atan2(z1 - z0, x1 - x0); m.scaling.set(Math.hypot(x1 - x0, z1 - z0), 1, w * (1 - k * .7)); m.visibility = 1 - k; });
+
+  // 飄字 (最多 24 個)
+  const fls = [], lab = $('labels');
+  for (let i = 0; i < 24; i++) { const e = document.createElement('div'); e.className = 'fl'; e.hidden = true; lab.appendChild(e); fls.push({ e, t: 0 }); }
+  let fi = 0;
+  function float(x, z, s, c = '#fff', y = 1.8) { const f = fls[fi = (fi + 1) % 24]; f.x = x + rnd(-.3, .3); f.z = z; f.y = y; f.t = .8; f.e.textContent = s; f.e.style.color = c; f.e.hidden = false; }
+  let toastT = 0;
+  const toast = (s, d = 2.4) => { const e = $('toast'); e.textContent = s; e.hidden = false; e.style.opacity = 1; toastT = d; };
+
+  // ---------- 聲音 ----------
+  let AC = null, muted = false, sndT = {};
+  try { muted = localStorage.getItem('rune-mute') === '1'; } catch (e) {}
+  function snd(k) {
+    if (muted) return; const nw = performance.now(); if (nw - (sndT[k] || 0) < 90) return; sndT[k] = nw;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+      const [ty, a, b, d, v] = { hit: ['square', 210, 120, .05, .018], gem: ['sine', 900, 1500, .08, .05], boom: ['sawtooth', 160, 45, .3, .07], cast: ['triangle', 500, 900, .12, .03], heal: ['sine', 520, 1040, .25, .05], pay: ['sine', 600, 700, .05, .03], done: ['sine', 440, 1320, .5, .1], ult: ['sawtooth', 180, 900, .45, .06], hurt: ['square', 160, 70, .15, .04], lv: ['triangle', 500, 1500, .4, .08], down: ['sawtooth', 300, 60, .6, .08] }[k];
+      const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = ty; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
+    } catch (e) {}
+  }
+
+  // ---------- 狀態 ----------
+  const WAVES = 10, WT = 30, MAXF = 60;
+  let S = null, run = false, joy = null, jv = { x: 0, z: 0 }; const keys = {};
+  const ALT = [
+    { k: 'sum', n: '召喚祭壇', i: '🔯', c: '#c98bff', x: 0, z: 0, cost: n => [15, 30, 50, 75][n] || 60 + (n - 3) * 12 },
+    { k: 'pow', n: '戰鬥祭壇', i: '⚔️', c: '#ff8a6a', x: 0, z: 0, cost: n => 25 + n * 15 },
+    { k: 'mag', n: '魔法祭壇', i: '📖', c: '#6fb8ff', x: 0, z: 0, cost: n => 25 + n * 13 },
+  ];
+  [90, 210, 330].forEach((a, i) => { const r = a * Math.PI / 180; ALT[i].x = Math.cos(r) * 22; ALT[i].z = Math.sin(r) * 22; });
+  for (const A of ALT) {
+    A.pr = 2.3; const ox = A.x * 1.17, oz = A.z * 1.17; obst.push({ x: ox, z: oz, r: 1.3 });
+    const st = mk([['cyl', { height: .5, diameter: 3, tessellation: 6 }, [0, .25, 0], '#6d6890'], ['cyl', { height: .4, diameter: 2.3, tessellation: 6 }, [0, .65, 0], '#837ea8'], ['box', { width: .5, height: 2.6, depth: .5 }, [0, 1.7, 1.15], '#6d6890', [-.12, 0, 0]], ['box', { width: .5, height: 2.6, depth: .5 }, [0, 1.7, -1.15], '#6d6890', [.12, 0, 0]], ['box', { width: .12, height: 1.6, depth: .14 }, [.27, 1.7, 1.15], A.c, [-.12, 0, 0]], ['box', { width: .12, height: 1.6, depth: .14 }, [.27, 1.7, -1.15], A.c, [.12, 0, 0]]]);
+    st.position.set(ox, 0, oz); st.rotation.y = -Math.atan2(-oz, -ox); st.freezeWorldMatrix();
+    A.cry = MB.CreatePolyhedron('c', { type: 1, size: .55 }, scene); A.cry.material = umat(A.c, .92); A.cry.position.set(ox, 2.2, oz); A.cry.isPickable = false;
+    const rg = MB.CreateTorus('t', { diameter: A.pr * 2, thickness: .14, tessellation: 40 }, scene); rg.position.set(A.x, .08, A.z); rg.material = umat(A.c); rg.isPickable = false;
+    const ds = MB.CreateDisc('ds', { radius: A.pr, tessellation: 40 }, scene); ds.rotation.x = Math.PI / 2; ds.position.set(A.x, .05, A.z); ds.material = umat(A.c, .22); ds.isPickable = false;
+    A.fill = MB.CreateDisc('fl', { radius: A.pr, tessellation: 40 }, scene); A.fill.rotation.x = Math.PI / 2; A.fill.position.set(A.x, .06, A.z); A.fill.material = umat(A.c, .5); A.fill.isPickable = false;
+    A.el = document.createElement('div'); A.el.className = 'al'; A.el.style.setProperty('--c', A.c); A.el.hidden = true; lab.appendChild(A.el);
+  }
+  const later = (t, f) => S.q.push({ t, f });
+
+  function newHero(cls, rar, lead) {
+    const c = CLS[cls], n = new B.TransformNode('h', scene), b = HM[cls].b.createInstance('b'), w = HM[cls].w.createInstance('w');
+    b.position.setAll(0); w.position.set(.2, .85, .55 * (cls === 'rog' ? 1 : 1)); if (cls === 'rog') w.position.z = -.55; b.parent = n; w.parent = n;
+    const m = RAR[rar].m, h = { cls, rar, lead, n, b, w, sh: shadow0.createInstance('s'), x: 0, z: 0, a: 0, mhp: c.hp * m * (lead ? 1.5 : 1), atk: c.atk * m, as: 1, sk: [1, 0, 0, 0, 0], cd: [0, 2, 3], mana: 0, sld: 0, down: 0, swing: 0, rage: 0, casts: 0, inv: 0, bob: rnd(0, 6), burst: null };
+    // 隊長開局會普攻, 技能 A 和絕招 (不然整局按不到絕招); 隊員依等級會 1~4 招
+    if (lead) { h.sk[1] = 1; h.sk[4] = 1; } else for (let i = 0; i <= rar; i++) h.sk[i] = 1;
+    h.hp = h.mhp; h.sh.scaling.setAll(1.2);
+    h.el = document.createElement('div'); h.el.className = 'hb'; h.el.innerHTML = '<i></i><u></u>'; lab.appendChild(h.el);
+    return h;
+  }
+  const lm = l => 1 + (l - 1) * .28;                       // 技能等級的傷害倍率
+  const alive = () => S.hs.filter(h => !h.down);
+  const has = (cls, i) => { const h = S.hs.find(q => q.cls === cls && !q.down); return h ? h.sk[i] : 0; };
+  function atkOf(h) {
+    let a = h.atk * S.b.atk; if (h.cls === 'war' && h.sk[3]) a *= 1 + (1 - h.hp / h.mhp) * .6 * lm(h.sk[3]); if (h.rage > 0) a *= 1.2;
+    if (S.syn) a *= 1.12; return a;
+  }
+  function start(cls) {
+    if (S) clearAll();
+    S = { hs: [], fs: [], gs: [], ps: [], zs: [], q: [], t: 0, wave: 0, wt: 0, spT: 0, gem: 0, xp: 0, lv: 1, kills: 0, b: { atk: 1, crit: .06, sp: 1, mag: 1, gem: 1, mana: 1, pay: 1 }, still: 0, syn: false, boss: null, pend: [], paid: 0 };
+    for (const A of ALT) { A.p = 0; A.num = 0; }
+    const h = newHero(cls, 1, true); S.hs.push(h); S.L = h;
+    cam.target.set(0, 0, 0); run = true; $('hud').hidden = false; $('party').hidden = false; for (const s of ['startScr', 'endScr', 'menuScr', 'pickScr']) $(s).hidden = true;
+    nextWave(); party(); toast('打怪撿 💎，再站進祭壇的光圈召集隊員！', 4);
+  }
+  function rmHero(h) { h.n.dispose(); h.sh.dispose(); h.el.remove(); }
+  function rmFoe(e) { e.n.setEnabled(false); e.sh.setEnabled(false); FOE[e.k].pool.push([e.n, e.sh]); }
+  function clearAll() { S.hs.forEach(rmHero); S.fs.forEach(rmFoe); S.gs.forEach(g => g.m.dispose()); S.ps.forEach(p => freeFx(p.m)); live.splice(0).forEach(f => freeFx(f.m)); S.zs.forEach(z => z.m && freeFx(z.m)); $('boss').hidden = true; }
+
+  // ---------- 波次和生怪 ----------
+  function nextWave() {
+    S.wave++; S.wt = WT;
+    if (S.wave === 5) spawnBoss('king'); else if (S.wave === WAVES) spawnBoss('lord'); else if (S.wave > 1) toast(`第 ${S.wave} 波`);
+  }
+  function spawnBoss(k) { const e = foe(k); S.boss = e; toast(k === 'king' ? '⚠️ 巨菇王來了！' : '⚠️ 枯木魔王現身！打倒牠就贏了！', 3.5); snd('down'); }
+  function foe(k, x, z) {
+    const f = FOE[k], L = S.L;
+    if (x == null) { let a, i = 0; do { a = rnd(0, 6.283); x = L.x + Math.cos(a) * 19; z = L.z + Math.sin(a) * 19; } while (Math.hypot(x, z) > R - 1 && ++i < 40); const d = Math.hypot(x, z); if (d > R - 1) { x *= (R - 1) / d; z *= (R - 1) / d; } }
+    const [n, sh] = f.pool.pop() || [f.m.createInstance('e'), shadow0.createInstance('s')]; n.setEnabled(true); sh.setEnabled(true); sh.scaling.setAll(f.r * 2.4);
+    const m = f.boss ? 1 : 1 + .2 * (S.wave - 1), e = { k, f, n, sh, x, z, a: 0, hp: f.hp * m, mhp: f.hp * m, dmg: f.dmg * .72 * (1 + .07 * (S.wave - 1)), cd: rnd(.3, 1), kx: 0, kz: 0, slow: 0, stun: 0, burn: 0, bt: 0, mk: null, mt: 0, pop: 0, ph: rnd(0, 6), sp: f.sp * rnd(.9, 1.1), bc: 4 };
+    S.fs.push(e); return e;
+  }
+  function spawn(dt) {
+    S.spT -= dt; if (S.spT > 0) return; S.spT = .5;
+    const w = S.wave, want = Math.min(MAXF, 9 + w * 5) * (S.boss ? .6 : 1); if (S.fs.length >= want) return;
+    const ks = ['slime', 'slime', 'shroom']; if (w >= 2) ks.push('bat', 'bat'); if (w >= 3) ks.push('ember', 'shroom'); if (w >= 4) ks.push('ember'); if (w >= 6) ks.push('golem');
+    for (let i = 0; i < 1 + Math.floor(w / 2.5); i++) foe(pickOne(ks));
+  }
+
+  // ---------- 傷害和屬性 ----------
+  const EC = { fire: '#ff8a3a', water: '#5ab8ff', wood: '#8ee05a', thunder: '#ffe85a' }, WIN = { fire: 'wood', wood: 'thunder', thunder: 'water', water: 'fire' };
+  function hit(e, d, o = {}) {
+    if (e.dead) return;
+    const cr = o.crit || Math.random() < S.b.crit; if (cr) d *= 2;
+    if (o.el && e.f.el) d *= WIN[o.el] === e.f.el ? 1.25 : WIN[e.f.el] === o.el ? .75 : 1;
+    d *= rnd(.9, 1.1); e.hp -= d; e.pop = .12;
+    if (o.kb && !e.f.boss) { const a = Math.atan2(e.z - o.kz, e.x - o.kx); e.kx += Math.cos(a) * o.kb; e.kz += Math.sin(a) * o.kb; }
+    if (cr) float(e.x, e.z, Math.round(d) + '!', '#ffd05a'); snd('hit');
+    if (o.el && !o.re) { if (e.mk && e.mk !== o.el && e.mt > 0) { const a = e.mk; e.mk = null; react(e, a, o.el, d); } else { e.mk = o.el; e.mt = 4; } }
+    if (e.hp <= 0 && !e.dead) die(e);
+  }
+  const near = (x, z, r) => S.fs.filter(e => !e.dead && Math.hypot(e.x - x, e.z - z) < r + e.f.r);
+  // 屬性反應: 兩種屬性先後打中同一隻
+  function react(e, a, b, d) {
+    const s = [a, b].sort().join('+'), base = Math.max(8, d * .7) + S.wave * 1.5;
+    if (s === 'thunder+water') { float(e.x, e.z, '感電', '#ffe85a', 2.3); let p = e; for (const t of near(e.x, e.z, 6).filter(q => q !== e).slice(0, 4)) { beam(p.x, p.z, t.x, t.z, .25, '#ffe85a'); hit(t, base, { el: 'thunder', re: 1 }); p = t; } }
+    else if (s === 'fire+wood') { float(e.x, e.z, '燃燒', '#ff8a3a', 2.3); e.burn = base * .5; e.bt = 4; }
+    else if (s === 'fire+water') { float(e.x, e.z, '蒸氣爆發', '#e0f0ff', 2.3); boom(e.x, e.z, 2.6, '#e0f0ff'); for (const t of near(e.x, e.z, 2.6)) hit(t, base, { re: 1 }); }
+    else if (s === 'fire+thunder') { float(e.x, e.z, '超載', '#ffb05a', 2.3); boom(e.x, e.z, 2.2, '#ffb05a'); for (const t of near(e.x, e.z, 2.2)) hit(t, base * .8, { re: 1, kb: 7, kx: e.x, kz: e.z }); }
+    else if (s === 'water+wood') { float(e.x, e.z, '纏根', '#8ee05a', 2.3); for (const t of near(e.x, e.z, 2.5)) t.stun = Math.max(t.stun, t.f.boss ? .3 : 1.5); ring(e.x, e.z, 2.5, '#8ee05a'); }
+    else { float(e.x, e.z, '激化', '#d0ff5a', 2.3); hit(e, base * 1.5, { re: 1 }); }
+  }
+  function die(e) {
+    e.dead = true; S.kills++; S.xp += e.f.xp || 1;
+    let g = e.f.gem || (Math.random() < .7 ? 1 : 0); const st = has('rog', 3); if (st && Math.random() < .3 * lm(st)) g++; if (Math.random() < S.b.gem - 1) g++;
+    for (let i = 0; i < Math.min(g, 10); i++) dropGem(e.x + rnd(-.6, .6) * (e.f.boss ? 4 : 1), e.z + rnd(-.6, .6) * (e.f.boss ? 4 : 1), g > 10 ? g / 10 : 1);
+    ring(e.x, e.z, e.f.r * 2, '#ffffff', .25);
+    if (e.f.boss) { snd('boom'); boom(e.x, e.z, 5, '#ffcf5c', .8); if (S.boss === e) S.boss = null; if (e.k === 'lord') { S.won = true; for (const q of S.fs) if (!q.dead) { q.dead = true; ring(q.x, q.z, 1, '#fff'); } later(1.6, () => end(true)); } else toast('打倒巨菇王了！'); }
+  }
+  function dropGem(x, z, v) { if (S.gs.length > 130) { S.gs[Math.floor(Math.random() * S.gs.length)].v += v; return; } const d = Math.hypot(x, z); if (d > R - 1) { x *= (R - 1) / d; z *= (R - 1) / d; } const m = gem0.createInstance('g'); m.position.set(x, .4, z); S.gs.push({ x, z, v, m }); }
+  function hurt(h, d) {
+    if (h.down || h.inv > 0 || S.won) return; if (S.syn) d *= .9;
+    if (h.sld > 0) { const s = Math.min(h.sld, d); h.sld -= s; d -= s; }
+    h.hp -= d; if (h.lead && d > 0) snd('hurt');
+    if (h.hp <= 0) {
+      h.hp = 0; h.burst = null; snd('down');
+      if (h.lead) { h.down = 999; h.n.rotation.z = 1.4; S.won = 'x'; later(1.2, () => end(false)); }
+      else { const p = has('cle', 3); h.down = 20 * (p ? .5 / Math.sqrt(lm(p)) : 1); toast(`${CLS[h.cls].n}倒下了，等一下會復活`); }
+    }
+  }
+  const heal = (h, v) => { if (h.down) return; h.hp = Math.min(h.mhp, h.hp + v); };
+  function revive(h, k) { h.down = 0; h.hp = h.mhp * k; h.n.rotation.z = 0; h.x = S.L.x + rnd(-1, 1); h.z = S.L.z + rnd(-1, 1); h.inv = 1.5; ring(h.x, h.z, 2, '#ffe58a'); snd('heal'); }
+
+  // ---------- 投射物 ----------
+  function shot(o) { const m = getFx(o.bm ? 'beam' : 'ball', o.c); if (o.bm) { m.scaling.set(1.1, 1, .16); m.rotation.y = -o.a; } else m.scaling.setAll(o.s || .4); S.ps.push({ t: 1.6, y: .9, hits: new Set(), ...o, m }); }
+  function stepShots(dt) {
+    for (let i = S.ps.length - 1; i >= 0; i--) {
+      const p = S.ps[i]; p.t -= dt; let gone = p.t <= 0;
+      if (p.home && !p.home.dead) p.a += clamp(angd(Math.atan2(p.home.z - p.z, p.home.x - p.x), p.a), -dt * 9, dt * 9);
+      p.x += Math.cos(p.a) * p.v * dt; p.z += Math.sin(p.a) * p.v * dt; p.m.position.set(p.x, p.y, p.z);
+      if (p.foe) { for (const h of S.hs) if (!h.down && Math.hypot(h.x - p.x, h.z - p.z) < .65) { hurt(h, p.d); gone = true; break; } }
+      else for (const e of S.fs) if (!e.dead && !p.hits.has(e) && Math.hypot(e.x - p.x, e.z - p.z) < e.f.r + .35) { p.hits.add(e); p.on(e, p); if (!p.pierce) { gone = true; break; } }
+      if (gone) { freeFx(p.m); S.ps.splice(i, 1); }
+    }
+  }
+
+  // ---------- 技能 ----------
+  function dense(x, z, rg, r) { let b = null, bn = 0; for (const e of near(x, z, rg)) { const n = near(e.x, e.z, r).length; if (n > bn) { bn = n; b = e; } } return b; }
+  const face = (h, e) => { h.a = Math.atan2(e.z - h.z, e.x - h.x); };
+  const strongest = l => l.reduce((a, b) => b.hp > a.hp ? b : a);
+  const lowest = () => alive().reduce((a, b) => b.hp / b.mhp < a.hp / a.mhp ? b : a);
+  function dbl(h) { h.casts++; return h.sk[3] && h.casts % 5 === 0 ? 1 + lm(h.sk[3]) : 1; }
+  // 每招回傳 true 表示真的放出去了 (才進冷卻)
+  const ACT = {
+    war: [
+      (h, t, p) => { h.swing = 1; slash(h, 2.8, '#ffe0c0'); for (const e of near(h.x, h.z, 2.7)) if (Math.abs(angd(Math.atan2(e.z - h.z, e.x - h.x), h.a)) < 1.2) hit(e, p, { kb: 2, kx: h.x, kz: h.z }); return 1; },
+      (h, t, p) => { const e = dense(h.x, h.z, 7, 2.5); if (!e || (h.lead && S.still > .1)) return 0; face(h, e); h.dash = { t: .25, vx: Math.cos(h.a) * 20, vz: Math.sin(h.a) * 20 }; h.inv = Math.max(h.inv, .4); later(.22, () => { boom(h.x, h.z, 2.6, '#ff8a6a'); snd('boom'); for (const q of near(h.x, h.z, 2.6)) hit(q, p * 1.7, { kb: 9, kx: h.x, kz: h.z }); }); return 1; },
+      (h, t, p) => { h.swing = 1; const c = Math.cos(h.a), s = Math.sin(h.a); beam(h.x, h.z, h.x + c * 8, h.z + s * 8, 2, '#ffb07a', .35, .2); snd('boom'); for (const e of near(h.x + c * 4, h.z + s * 4, 5)) { const dx = e.x - h.x, dz = e.z - h.z, u = dx * c + dz * s; if (u > 0 && u < 8.5 && Math.abs(dx * s - dz * c) < 1.1 + e.f.r) hit(e, p * 2); } return 1; }],
+    rog: [
+      (h, t, p) => { h.swing = 1; hit(t, p * .68); slash(h, 1.8, '#d8ffc0'); return 1; },
+      (h, t, p) => { const l = near(h.x, h.z, 8); if (!l.length) return 0; const e = strongest(l); beam(h.x, h.z, e.x, e.z, .8, '#6a5a8a'); if (!h.lead) { h.x = e.x + .9; h.z = e.z; } hit(e, p * 2, { crit: 1 }); ring(e.x, e.z, 1.4, '#b6e36a'); return 1; },
+      (h, t, p) => { for (const e of near(h.x, h.z, 4.5).slice(0, 3 + Math.floor(h.sk[2] / 2))) { e.burn = Math.max(e.burn, p * .7); e.bt = 4; hit(e, p * .6, { el: 'wood' }); ring(e.x, e.z, 1, '#8ee05a'); } return 1; }],
+    cle: [
+      (h, t, p) => { h.swing = 1; shot({ x: h.x, z: h.z, a: h.a, v: 15, c: '#ffe58a', s: .38, home: t, on: e => { boom(e.x, e.z, 1.5, '#ffe58a', .25); for (const u of near(e.x, e.z, 1.3)) hit(u, p * .95); const q = lowest(); heal(q, q.mhp * .018); } }); return 1; },
+      (h, t, p, l) => { const q = lowest(); if (q.hp > q.mhp * .85) return 0; heal(q, q.mhp * .16 * lm(l) * S.b.mag); ring(q.x, q.z, 1.8, '#8affa0'); float(q.x, q.z, '＋', '#8affa0', 2.4); snd('heal'); return 1; },
+      (h, t, p, l) => { const q = alive().reduce((a, b) => (b.lead ? b.hp / b.mhp * .7 : b.hp / b.mhp) < (a.lead ? a.hp / a.mhp * .7 : a.hp / a.mhp) ? b : a); q.sld = Math.max(q.sld, q.mhp * .22 * lm(l) * S.b.mag); ring(q.x, q.z, 1.6, '#ffffff'); return 1; }],
+    mag: [
+      (h, t, p) => { h.swing = 1; const k = dbl(h); shot({ x: h.x, z: h.z, a: h.a, v: 13, c: '#9ad0ff', s: .4 * Math.sqrt(k), home: t, on: e => hit(e, p * 1.05 * k) }); return 1; },
+      (h, t, p, l) => { const e = dense(h.x, h.z, 9, 2.6); if (!e) return 0; face(h, e); h.swing = 1; snd('cast'); const k = dbl(h), r = 2.5 + l * .15; shot({ x: h.x, z: h.z, a: h.a, v: 14, c: '#ff8a3a', s: .8, home: e, on: q => { boom(q.x, q.z, r, '#ff8a3a'); snd('boom'); for (const u of near(q.x, q.z, r)) hit(u, p * 1.9 * k, { el: 'fire' }); } }); return 1; },
+      (h, t, p, l) => { if (!near(h.x, h.z, 4).length) return 0; const k = dbl(h), r = 4.4 + l * .2; boom(h.x, h.z, r, '#8ad4ff', .4); ring(h.x, h.z, r, '#ffffff'); snd('cast'); for (const e of near(h.x, h.z, r)) { hit(e, p * 1.3 * k, { el: 'water' }); e.slow = 2.5; } return 1; }],
+    ran: [
+      (h, t, p) => { h.swing = 1; arrow(h, h.a, p * .95, null); return 1; },
+      (h, t, p, l) => { const e = dense(h.x, h.z, 10, 3); if (!e) return 0; const x = e.x, z = e.z, r = 2.8 + l * .15; snd('cast'); zone(x, z, r, '#7ff0c0', 1.6); for (let i = 0; i < 6; i++) later(.2 + i * .22, () => { for (let j = 0; j < 3; j++) { const a = rnd(0, 6.28), q = rnd(0, r); drop(x + Math.cos(a) * q, z + Math.sin(a) * q, '#eafff4', .18, .14); } for (const u of near(x, z, r)) hit(u, p * .55); }); return 1; },
+      (h, t, p, l) => { const e = dense(h.x, h.z, 7, 2.4); if (!e) return 0; const r = 2.4 + l * .15; ring(e.x, e.z, r, '#ffe85a', .6); for (const u of near(e.x, e.z, r)) { u.stun = Math.max(u.stun, u.f.boss ? .4 : 2 + l * .15); hit(u, p * .7, { el: 'thunder' }); } return 1; }],
+  };
+  function arrow(h, a, d, el) { const x0 = h.x, z0 = h.z, eg = h.sk[3]; shot({ x: x0, z: z0, a, v: 24, t: .5, c: el ? '#ffe85a' : '#eafff4', bm: 1, pierce: 1, on: e => hit(e, d * (eg ? 1 + Math.min(1, Math.hypot(e.x - x0, e.z - z0) / 10) * .4 * lm(eg) : 1), { el }) }); }
+  const drop = (x, z, c, s, d = .3) => fx('ball', c, x, 8, z, d, (m, k) => { m.position.y = 8 * (1 - k) + .3; m.scaling.setAll(s); });
+  function zone(x, z, r, c, t) { const m = getFx('disc', c); m.position.set(x, .09, z); m.scaling.setAll(r); m.visibility = .28; S.zs.push({ m, t }); }
+  const ULT = {
+    war: (h, l) => { h.rage = 8 + l * .5; ring(h.x, h.z, 4, '#ff5a3a', .6); },
+    rog: (h, l) => { h.inv = 1.8; for (let i = 0; i < 12; i++) later(i * .13, () => { const n = near(h.x, h.z, 10); if (!n.length || h.down) return; const e = pickOne(n); beam(h.x, h.z, e.x, e.z, .5, '#b6e36a'); if (!h.lead) { h.x = e.x - .8; h.z = e.z; } hit(e, atkOf(h) * 2.3 * lm(l), { crit: i % 3 === 0 }); }); },
+    cle: (h, l) => { for (const q of S.hs) { if (q.down && !q.lead) revive(q, .5); heal(q, q.mhp * .5 * Math.sqrt(lm(l))); ring(q.x, q.z, 3, '#ffe58a', .8); } snd('heal'); },
+    mag: (h, l) => { for (let i = 0; i < 16; i++) later(i * .16, () => { const e = Math.random() < .75 && pickOne(near(h.x, h.z, 11)), a = rnd(0, 6.28), r = rnd(2, 9), x = e ? e.x : h.x + Math.cos(a) * r, z = e ? e.z : h.z + Math.sin(a) * r; drop(x, z, '#ff8a3a', 1.1, .3); later(.3, () => { boom(x, z, 2.5, '#ff6a2a'); snd('boom'); for (const u of near(x, z, 2.5)) hit(u, atkOf(h) * 2.1 * lm(l) * S.b.mag, { el: 'fire' }); }); }); },
+    ran: (h, l) => { for (let i = 0; i < 40; i++) later(i * .125, () => { const n = near(h.x, h.z, 12); if (!n.length || h.down) return; const e = pickOne(n); face(h, e); arrow(h, h.a, atkOf(h) * .9 * lm(l) * S.b.mag, 'thunder'); }); },
+  };
+  function ult(i) { const h = S && S.hs[i]; if (!run || !h || h.down || !h.sk[4] || h.mana < 100 || S.won) return; h.mana = 0; snd('ult'); float(h.x, h.z, CLS[h.cls].sk[4][0] + '！', CLS[h.cls].c, 2.8); ULT[h.cls](h, h.sk[4]); }
+
+  // ---------- 更新 ----------
+  function push(o, r) { for (const c of obst) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), m = c.r + r; if (d < m && d > 1e-4) { o.x = c.x + dx / d * m; o.z = c.z + dz / d * m; } } const d = Math.hypot(o.x, o.z), m = R - r; if (d > m) { o.x *= m / d; o.z *= m / d; } }
+  function update(dt) {
+    S.t += dt; S.wt -= dt; const L = S.L;
+    if (S.wt <= 0 && S.wave < WAVES) nextWave();
+    if (!S.won) spawn(dt);
+    for (let i = S.q.length - 1; i >= 0; i--) { const q = S.q[i]; q.t -= dt; if (q.t <= 0) { S.q.splice(i, 1); q.f(); if (!run) return; } }
+    // 隊長
+    let mx = jv.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), mz = jv.z + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } S.still = ml > .15 ? 0 : S.still + dt;
+    L.mv = !L.down && ml > .15; if (L.mv) { L.x += mx * 5.2 * S.b.sp * dt; L.z += mz * 5.2 * S.b.sp * dt; L.ma = Math.atan2(mz, mx); }
+    // 隊伍加成: 前排 + 治療 + 其他輸出
+    const al = alive(); S.syn = al.some(h => h.cls === 'war') && al.some(h => h.cls === 'cle') && al.length >= 3;
+    S.hs.forEach((h, i) => stepHero(h, i, dt));
+    for (let i = 0; i < S.hs.length; i++) for (let j = i + 1; j < S.hs.length; j++) { const a = S.hs[i], b = S.hs[j]; if (a.down || b.down) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < .95 && d > 1e-4) { const k = (.95 - d) / d * (a.lead ? 1 : .5); b.x += dx * k; b.z += dz * k; if (!a.lead) { a.x -= dx * k; a.z -= dz * k; } } }
+    stepFoes(dt); stepShots(dt); altars(dt);
+    for (let i = S.zs.length - 1; i >= 0; i--) if ((S.zs[i].t -= dt) <= 0) { freeFx(S.zs[i].m); S.zs.splice(i, 1); }
+    // 結晶
+    for (let i = S.gs.length - 1; i >= 0; i--) { const g = S.gs[i], d = Math.hypot(g.x - L.x, g.z - L.z); if (d < 2.4 * (S.b.pick || 1) || g.f) { g.f = 1; const v = Math.min(d, 15 * dt); if (d > 1e-3) { g.x += (L.x - g.x) / d * v; g.z += (L.z - g.z) / d * v; } if (d < .6) { S.gem += g.v; g.m.dispose(); S.gs.splice(i, 1); snd('gem'); continue; } } g.m.position.set(g.x, .5 + Math.sin(S.t * 4 + g.x) * .1, g.z); g.m.rotation.y = S.t * 2; }
+    const need = 10 + S.lv * 9; if (run && S.xp >= need && !S.won) { S.xp -= need; S.lv++; snd('lv'); levelUp(); }
+  }
+  function stepHero(h, i, dt) {
+    const c = CLS[h.cls], L = S.L; h.inv -= dt; h.rage -= dt; h.swing = Math.max(0, h.swing - dt * 5); h.bob += dt * 11;
+    if (h.down) { if (!h.lead && (h.down -= dt) <= 0) revive(h, .6); return; }
+    if (h.dash) { h.x += h.dash.vx * dt; h.z += h.dash.vz * dt; if ((h.dash.t -= dt) <= 0) h.dash = null; }
+    let t = null, bd = 1e9; for (const e of S.fs) { if (e.dead) continue; const d = D(h, e) - e.f.r; if (d < bd) { bd = d; t = e; } }
+    const rg = c.rg + (h.lead && c.front ? .5 : 0);
+    if (!h.lead) {
+      // 隊員: 前排會衝出去打 (離隊長 6 以內), 後排跟在後面
+      const la = L.ma || 0, sl = i - 1, ang = la + (c.front ? (sl % 2 ? .9 : -.9) : Math.PI + (sl - 1.5) * .6), dist = c.front ? 1.7 : 2.1; let tx = L.x + Math.cos(ang) * dist, tz = L.z + Math.sin(ang) * dist, eng = false;
+      if (c.front && t && bd > rg * .6 && D(t, L) < 6.5 && S.still > -1 && D(h, L) < 7.5 && !(L.mv && D(h, L) > 5)) { tx = t.x; tz = t.z; eng = true; } else if (c.front && t && bd <= rg && D(h, L) < 6) { tx = h.x; tz = h.z; }
+      const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz); h.mv = d > .35; if (d > 20) { h.x = L.x; h.z = L.z; } else if (h.mv) { const v = Math.min(d, (eng ? 5 : clamp(d * 3, 3, 8.5 * S.b.sp)) * dt); h.x += dx / d * v; h.z += dz / d * v; h.ma = Math.atan2(dz, dx); }
+    }
+    push(h, .45); heal(h, h.mhp * .006 * dt);   // 慢慢自己回血
+    if (t && bd < rg + 1) face(h, t); else if (h.mv && h.ma != null) h.a += angd(h.ma, h.a) * Math.min(1, dt * 12);
+    // 技能: 普攻要在射程內, A 和 B 冷卻好就放
+    const p = atkOf(h), hs = (h.rage > 0 ? 2 : 1) * h.as; for (let k = 0; k < 3; k++) h.cd[k] -= dt * (k ? 1 : hs);
+    if (h.sk[4]) h.mana = Math.min(100, h.mana + dt * 3.4 * S.b.mana);
+    if (S.won) return;
+    if (t && bd < 11 || h.cls === 'cle') for (let k = 2; k >= 1; k--) if (h.sk[k] && h.cd[k] <= 0) { if ((t || h.cls === 'cle') && ACT[h.cls][k](h, t, p * lm(h.sk[k]) * S.b.mag, h.sk[k])) h.cd[k] = CDS[h.cls][k] * (1 - (h.sk[k] - 1) * .06); else h.cd[k] = .4; }
+    if (t && bd < rg && h.cd[0] <= 0) { face(h, t); ACT[h.cls][0](h, t, p * lm(h.sk[0]), h.sk[0]); h.cd[0] = CDS[h.cls][0]; }
+  }
+  function stepFoes(dt) {
+    const F = S.fs, al = alive(); if (!al.length) al.push(S.L);
+    for (const e of F) {
+      if (e.dead) continue; e.mt -= dt; e.slow -= dt; e.pop -= dt; e.ph += dt * 8;
+      if (e.bt > 0) { e.bt -= dt; e.hp -= e.burn * dt; if (e.hp <= 0) { die(e); continue; } if (Math.random() < dt * 3) fx('ball', '#ff8a3a', e.x + rnd(-.3, .3), .8, e.z, .4, (m, k) => { m.position.y = .8 + k; m.scaling.setAll(.25 * (1 - k)); }); }
+      e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= 1 - Math.min(1, dt * 7); e.kz *= 1 - Math.min(1, dt * 7);
+      if (e.stun > 0) { e.stun -= dt; push(e, e.f.r); continue; }
+      let t = al[0], bd = 1e9; for (const h of al) { const d = D(h, e) * (h.cls === 'war' ? .8 : 1); if (d < bd) { bd = d; t = h; } }
+      const d = D(t, e), a = Math.atan2(t.z - e.z, t.x - e.x); e.a += angd(a, e.a) * Math.min(1, dt * 6); e.cd -= dt;
+      const reach = e.f.rg || e.f.r + .75;
+      if (d > reach * .92) { const v = e.sp * (e.slow > 0 ? .45 : 1) * dt; e.x += Math.cos(a) * v; e.z += Math.sin(a) * v; }
+      if (d < reach && e.cd <= 0 && !S.won) { if (e.f.rg) { e.cd = 2.4; shot({ x: e.x, z: e.z, a, v: 6.5, t: 2, c: '#ff5a3a', s: .42, foe: 1, d: e.dmg }); } else { e.cd = 1; hurt(t, e.dmg); e.pop = .15; } }
+      if (e.f.boss) bossAct(e, dt, t);
+      push(e, e.f.r);
+    }
+    for (let i = 0; i < F.length; i++) { const a = F[i]; if (a.dead) continue; for (let j = i + 1; j < F.length; j++) { const b = F[j]; if (b.dead) continue; const dx = b.x - a.x, dz = b.z - a.z, m = a.f.r + b.f.r, q = dx * dx + dz * dz; if (q < m * m && q > 1e-6) { const d = Math.sqrt(q), k = (m - d) / d * .5, wa = a.f.boss ? 0 : b.f.boss ? 2 : 1, wb = b.f.boss ? 0 : a.f.boss ? 2 : 1; a.x -= dx * k * wa; a.z -= dz * k * wa; b.x += dx * k * wb; b.z += dz * k * wb; } } }
+    for (let i = F.length - 1; i >= 0; i--) if (F[i].dead) { rmFoe(F[i]); F.splice(i, 1); }
+  }
+  // 頭目招式: 先在地上亮紅圈, 1.1 秒後才打, 可以走開
+  function warn(x, z, r, d, t = 1.1) { const m = getFx('disc', '#ff3a4a'); m.position.set(x, .12, z); m.scaling.setAll(r); m.visibility = .35; S.zs.push({ m, t }); later(t, () => { boom(x, z, r, '#ff5a6a'); snd('boom'); for (const h of S.hs) if (!h.down && Math.hypot(h.x - x, h.z - z) < r) hurt(h, d); }); }
+  function bossAct(e, dt, t) {
+    e.bc -= dt; if (e.bc > 0) return; const L = S.L, n = e.n0 = (e.n0 || 0) + 1;
+    if (e.k === 'king') { e.bc = 4.5; if (n % 2) { warn(e.x, e.z, 4.2, e.dmg * 1.3); e.stun = 1.1; } else for (let i = 0; i < 4 && S.fs.length < MAXF; i++) foe('shroom', e.x + rnd(-2, 2), e.z + rnd(-2, 2)); }
+    else { const rage = e.hp < e.mhp * .4; e.bc = rage ? 2.8 : 4; if (n % 3 === 1) { warn(L.x, L.z, 2.8, e.dmg); for (let i = 0; i < 4; i++) { const a = rnd(0, 6.28); warn(L.x + Math.cos(a) * 4.5, L.z + Math.sin(a) * 4.5, 2.3, e.dmg); } } else if (n % 3 === 2) { const k = rage ? 20 : 14; for (let i = 0; i < k; i++) shot({ x: e.x, z: e.z, a: i / k * 6.283, v: 6, t: 3, c: '#ff4ad0', s: .5, foe: 1, d: e.dmg * .6 }); } else { const p = Math.atan2(t.z - e.z, t.x - e.x); for (let i = 1; i <= 5; i++) warn(e.x + Math.cos(p) * i * 2.6, e.z + Math.sin(p) * i * 2.6, 1.7, e.dmg, .7 + i * .13); } }
+  }
+
+  // ---------- 祭壇 ----------
+  function altars(dt) {
+    for (const A of ALT) {
+      const need = A.cost(A.num), inn = Math.hypot(S.L.x - A.x, S.L.z - A.z) < A.pr;
+      if (inn && S.still > .15 && S.gem > 0 && !S.L.down && !S.won) {
+        const v = Math.min(S.gem, 16 * S.b.pay * dt, need - A.p); S.gem -= v; A.p += v; snd('pay');
+        if (Math.random() < dt * 14) fx('ball', '#8af4ff', S.L.x, 1.4, S.L.z, .35, (m, k) => { m.position.set(S.L.x + (A.x * 1.17 - S.L.x) * k, 1.4 + Math.sin(k * 3.14) * 1.5 + k * .6, S.L.z + (A.z * 1.17 - S.L.z) * k); m.scaling.setAll(.28); });
+        if (A.p >= need - 1e-6) { A.p = 0; A.num++; snd('done'); boom(A.x, A.z, 3.5, A.c, .6); ({ sum: summon, pow: power, mag: magic })[A.k](A.num); return; }
+      }
+    }
+  }
+  // 三選一
+  function choose(title, sub, list) {
+    if (!list.length) return; run = false; joyEnd();
+    $('pkT').textContent = title; $('pkS').textContent = sub; const L = $('pkL'); L.innerHTML = '';
+    let ok = false; setTimeout(() => { ok = true; }, 350);   // 避免走路的手指誤點
+    for (const o of list) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.style.setProperty('--c', o.c || '#8f7ad6'); b.innerHTML = `<div class="i">${o.i}</div><div><b>${o.t}</b>${o.g ? `<em class="tag" style="font-style:normal">${o.g}</em>` : ''}<span>${o.d}</span></div>`; b.onclick = () => { if (!ok) return; $('pickScr').hidden = true; run = true; o.f(); party(); last = performance.now(); }; L.appendChild(b); }
+    $('pickScr').hidden = false;
+  }
+  function rollRar(n) { const b = Math.min(n - 1, 8), w = [55 - b * 5, 30 + b, 12 + b * 2.5, 3 + b * 1.5]; let r = rnd(0, w.reduce((a, c) => a + c)); for (let i = 0; i < 4; i++) if ((r -= w[i]) < 0) return i; return 0; }
+  const nextSk = h => [0, 1, 2, 3, 4].find(i => !h.sk[i]);
+  function summon(n) {
+    let ks = shuf(Object.keys(CLS)); const fresh = ks.filter(k => !S.hs.some(h => h.cls === k)); if (fresh.length) ks = [...new Set([fresh[0], ...ks])];   // 還沒滿隊時一定有一張新職業
+    choose('🔯 召喚祭壇', S.hs.length < 5 ? `選一位夥伴（隊伍 ${S.hs.length}／5）` : '隊伍滿了，選一位覺醒', shuf(ks.slice(0, 3)).map(k => {
+      const h = S.hs.find(q => q.cls === k), c = CLS[k];
+      if (h) { const s = nextSk(h); return { i: c.i, t: c.n, g: '覺醒', c: '#ffcf5c', d: s != null ? `學會「${c.sk[s][0]}」：${c.sk[s][1]}` : '攻擊和血量提升 25%', f: () => { if (s != null) h.sk[s] = 1; else { h.atk *= 1.25; h.mhp *= 1.25; } h.hp = h.mhp; if (h.down) revive(h, 1); toast(`${c.n}覺醒了！`); } }; }
+      const r = rollRar(n); return { i: c.i, t: c.n, g: RAR[r].n, c: RAR[r].c, d: `${c.d}會 ${r + 1} 招：${c.sk.slice(0, r + 1).map(s => s[0]).join('、')}`, f: () => { const q = newHero(k, r, false); q.x = S.L.x + 1; q.z = S.L.z + 1; S.hs.push(q); ring(q.x, q.z, 3, RAR[r].c, .8); toast(`${RAR[r].n}${c.n}加入隊伍！`); if (S.hs.length === 5) later(2.6, () => toast('五人小隊到齊！')); } };
+    }));
+  }
+  function power() {
+    const h = pickOne(S.hs), c = CLS[h.cls], l = [
+      { i: '⚔️', t: '全隊攻擊 +15%', d: '所有傷害都變高', f: () => { S.b.atk *= 1.15; } },
+      { i: '❤️', t: '全隊血量 +20%', d: '並且馬上補滿', f: () => { for (const q of S.hs) { q.mhp *= 1.2; if (!q.down) q.hp = q.mhp; } } },
+      { i: c.i, t: `${c.n}攻擊 +35%`, d: '集中培養一位', f: () => { h.atk *= 1.35; } },
+      { i: '🎯', t: '暴擊率 +8%', d: `目前 ${Math.round(S.b.crit * 100)}%，暴擊傷害加倍`, f: () => { S.b.crit += .08; } }];
+    choose('⚔️ 戰鬥祭壇', '選一種力量', shuf(l).slice(0, 3).map(o => ({ c: '#ff8a6a', ...o })));
+  }
+  function magic() {
+    const l = []; for (const h of S.hs) h.sk.forEach((v, i) => { if (v && v < 5) { const s = CLS[h.cls].sk[i]; l.push({ i: CLS[h.cls].i, t: s[0], g: `${v} → ${v + 1} 級`, c: CLS[h.cls].c, d: `${CLS[h.cls].n}：${s[1]}，效果更強`, f: () => { h.sk[i]++; } }); } });
+    l.push({ i: '📖', t: '魔法共鳴', c: '#6fb8ff', d: '全隊的技能效果 +12%（不含普攻）', f: () => { S.b.mag *= 1.12; } });
+    choose('📖 魔法祭壇', '強化一個技能', shuf(l).slice(0, 3));
+  }
+  function levelUp() {
+    const h = pickOne(S.hs), c = CLS[h.cls], l = [
+      { i: '👟', t: '移動速度 +7%', d: '更容易拉開距離', f: () => { S.b.sp *= 1.07; } },
+      { i: '🧲', t: '撿取範圍 +35%', d: '結晶會從更遠的地方飛過來', f: () => { S.b.pick = (S.b.pick || 1) * 1.35; } },
+      { i: c.i, t: `${c.n}攻速 +15%`, d: '普攻更快', f: () => { h.as *= 1.15; } },
+      { i: '💗', t: '全隊回復 40% 血', d: '再加血量上限 5%', f: () => { for (const q of S.hs) { q.mhp *= 1.05; heal(q, q.mhp * .4); } } },
+      { i: '💎', t: '結晶掉落 +15%', d: '打倒怪物有機會多掉', f: () => { S.b.gem += .15; } },
+      { i: '🌀', t: '絕招集氣 +20%', d: '絕招更快可以用', f: () => { S.b.mana *= 1.2; } },
+      { i: '⏩', t: '投入速度 +50%', d: '在祭壇不用站那麼久', f: () => { S.b.pay *= 1.5; } }];
+    choose(`升到 ${S.lv} 級`, '選一個小強化', shuf(l).slice(0, 3));
+  }
+  function end(w) {
+    run = false; joyEnd(); const m = Math.floor(S.t / 60), s = String(Math.floor(S.t % 60)).padStart(2, '0');
+    $('endT').textContent = w ? '🏆 荒原恢復平靜！' : '遠征失敗…'; $('endP').innerHTML = `${w ? '你打倒了枯木魔王。' : `隊長在第 ${S.wave} 波倒下了。`}<br>時間 <b>${m}:${s}</b>，打倒 <b>${S.kills}</b> 隻怪物，隊伍 <b>${S.hs.length}</b> 人：${S.hs.map(h => CLS[h.cls].n).join('、')}。`; $('endScr').hidden = false; if (w) snd('done');
+  }
+
+  // ---------- 介面 ----------
+  let ptEls = [];
+  function party() {
+    const P = $('party'); P.innerHTML = ''; ptEls = [];
+    for (let i = 0; i < 5; i++) { const h = S.hs[i], b = document.createElement(h ? 'button' : 'div'); b.className = 'pt' + (h ? '' : ' em'); if (h) { b.type = 'button'; b.setAttribute('aria-label', CLS[h.cls].n + '絕招'); b.style.setProperty('--c', RAR[h.rar].c); b.innerHTML = `<span class="ch"></span><span class="ic">${CLS[h.cls].i}</span><span class="hp"><i></i></span><span class="tx"></span>`; b.addEventListener('pointerdown', e => { e.preventDefault(); ult(i); }); ptEls.push({ h, b, ch: b.children[0], hp: b.children[2].firstChild, tx: b.children[3] }); } else b.innerHTML = '<span class="ic" style="top:24px">＋</span>'; P.appendChild(b); }
+  }
+  function team() {
+    $('team').innerHTML = S.hs.map(h => `<h2 style="color:${CLS[h.cls].c}">${CLS[h.cls].i} ${CLS[h.cls].n}${h.lead ? '（隊長）' : ''}<em class="tag" style="font-style:normal;--c:${RAR[h.rar].c}">${RAR[h.rar].n}</em></h2>` + CLS[h.cls].sk.map((s, i) => `<div class="sk${h.sk[i] ? '' : ' no'}"><b>${['普攻', '技能', '技能', '被動', '絕招'][i]}・${s[0]}</b> ${h.sk[i] ? h.sk[i] + ' 級' : '未學會'}：${s[1]}</div>`).join('')).join('') + `<p>${S.syn ? '✅ 隊伍加成生效中：攻擊 +12%，受傷 −10%' : '隊伍加成：有戰士、牧師和至少一位其他隊員時，攻擊 +12%，受傷 −10%'}</p>`;
+  }
+  const scr = (x, y, z) => { const p = B.Vector3.Project(V(x, y, z), B.Matrix.IdentityReadOnly, scene.getTransformMatrix(), cam.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight())), k = engine.getHardwareScalingLevel(); return [p.x * k, p.y * k]; };
+  let uiT = 0;
+  function draw(dt) {
+    const L = S.L, t = performance.now() / 1000; cam.target.x += (L.x - cam.target.x) * Math.min(1, dt * 6); cam.target.z += (L.z - .8 - cam.target.z) * Math.min(1, dt * 6);
+    for (const h of S.hs) {
+      h.n.position.set(h.x, h.mv && !h.down ? Math.abs(Math.sin(h.bob)) * .16 : 0, h.z); h.n.rotation.y = -h.a; h.n.rotation.z += ((h.down ? 1.45 : 0) - h.n.rotation.z) * Math.min(1, dt * 8);
+      const mel = CLS[h.cls].front; h.w.rotation.y = mel ? 1.1 - h.swing * 2.4 : 0; h.w.rotation.z = mel ? .5 - h.swing * .5 : -h.swing * .6; h.n.scaling.setAll(h.lead ? 1.15 : 1);
+      h.sh.position.set(h.x, .04, h.z); const [x, y] = scr(h.x, 2.7, h.z); h.el.style.transform = `translate(${x}px,${y}px)`; h.el.hidden = !!h.down; h.el.firstChild.style.width = h.hp / h.mhp * 100 + '%'; h.el.firstChild.style.background = h.lead ? '#ffd05a' : '#6ee06a'; h.el.lastChild.style.width = Math.min(100, h.sld / h.mhp * 100) + '%';
+    }
+    for (const e of S.fs) { const s = 1 + (e.pop > 0 ? .18 : 0), b = e.f.fly ? 1.5 + Math.sin(e.ph) * .2 : e.stun > 0 ? 0 : Math.abs(Math.sin(e.ph * .7)) * .14; e.n.position.set(e.x, b, e.z); e.n.rotation.y = -e.a; e.n.rotation.z = e.stun > 0 ? Math.sin(t * 30) * .08 : 0; e.n.scaling.set(s, e.k === 'slime' ? s * (1 + Math.sin(e.ph) * .14) : s, s); e.sh.position.set(e.x, .03, e.z); }
+    const W = innerWidth, H = innerHeight, top = 128, bot = H - 118;
+    for (const A of ALT) {
+      A.cry.rotation.y = t; A.cry.position.y = 2.2 + Math.sin(t * 2) * .15; const need = A.cost(A.num), k = A.p / need; A.fill.scaling.setAll(Math.max(.001, k));
+      let [x, y] = scr(A.x * 1.17, 4, A.z * 1.17); const w = A.el.offsetWidth / 2 + 6, off = x < w || x > W - w || y < top || y > bot; x = clamp(x, w, W - w); y = clamp(y, top, bot);
+      A.el.classList.toggle('off', off); A.el.textContent = `${A.i} ${Math.floor(A.p)}／${need}`; A.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; A.el.hidden = false;
+    }
+    for (const f of fls) if (f.t > 0) { f.t -= dt; const [x, y] = scr(f.x, f.y + (1 - f.t) * 1.2, f.z); f.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; f.e.style.opacity = Math.min(1, f.t * 3); if (f.t <= 0) f.e.hidden = true; }
+    for (let i = live.length - 1; i >= 0; i--) { const f = live[i]; f.t += dt; const k = Math.min(1, f.t / f.d); f.f(f.m, k); if (k >= 1) { freeFx(f.m); live.splice(i, 1); } }
+    if (toastT > 0 && (toastT -= dt) <= 0) $('toast').style.opacity = 0;
+    if ((uiT -= dt) <= 0) {
+      uiT = .1; $('hWave').textContent = `第 ${S.wave}／${WAVES} 波`; $('hTime').textContent = S.wave === WAVES ? '打倒魔王！' : `下一波 ${Math.ceil(S.wt)} 秒`; $('hGem').textContent = Math.floor(S.gem); $('xp').firstElementChild.style.width = S.xp / (10 + S.lv * 9) * 100 + '%';
+      const b = $('boss'); b.hidden = !S.boss; if (S.boss) { b.firstElementChild.textContent = S.boss.f.n; b.querySelector('i').style.width = Math.max(0, S.boss.hp / S.boss.mhp * 100) + '%'; }
+      for (const p of ptEls) { const h = p.h, r = h.sk[4] && h.mana >= 100 && !h.down; p.hp.style.width = h.hp / h.mhp * 100 + '%'; p.ch.style.height = h.sk[4] ? h.mana + '%' : 0; p.b.classList.toggle('rdy', !!r); p.b.classList.toggle('dn', !!h.down); p.tx.textContent = h.down ? (h.lead ? '倒下' : Math.ceil(h.down) + ' 秒') : r ? '絕招！' : CLS[h.cls].n; }
+    }
+  }
+
+  // ---------- 輸入 ----------
+  const joyEnd = () => { joy = null; jv = { x: 0, z: 0 }; $('stick').hidden = true; };
+  $('cv').addEventListener('pointerdown', e => { if (!run || joy) return; joy = { id: e.pointerId, x: e.clientX, y: e.clientY }; const s = $('stick'); s.hidden = false; s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.firstElementChild.style.transform = ''; });
+  addEventListener('pointermove', e => { if (!joy || e.pointerId !== joy.id) return; let x = e.clientX - joy.x, y = e.clientY - joy.y; const d = Math.hypot(x, y), m = 44; if (d > m) { x *= m / d; y *= m / d; } jv = d < 8 ? { x: 0, z: 0 } : { x: x / m, z: -y / m }; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (joy && e.pointerId === joy.id) joyEnd(); });
+  addEventListener('keydown', e => { keys[e.code] = true; const n = +e.key; if (n >= 1 && n <= 5) ult(n - 1); if (e.code === 'Escape' && run) menu(); });
+  addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; joyEnd(); });
+  function menu() { if (!run) return; run = false; joyEnd(); team(); $('menuScr').hidden = false; }
+  $('menuBtn').onclick = menu; $('resBtn').onclick = () => { $('menuScr').hidden = true; run = true; last = performance.now(); };
+  const home = () => { $('menuScr').hidden = $('endScr').hidden = true; $('startScr').hidden = false; }; $('quitBtn').onclick = home; $('againBtn').onclick = home;
+  const mt = () => { $('mute').textContent = muted ? '🔇' : '🔊'; }; mt(); $('mute').onclick = () => { muted = !muted; mt(); try { localStorage.setItem('rune-mute', muted ? '1' : '0'); } catch (e) {} };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) menu(); });
+  let lead = 'war';
+  for (const k in CLS) { const b = document.createElement('button'), c = CLS[k]; b.type = 'button'; b.style.setProperty('--c', c.c); b.innerHTML = `${c.i}<b>${c.n}</b>`; b.onclick = () => { lead = k; sel(); }; b.dataset.k = k; $('leads').appendChild(b); }
+  const sel = () => { for (const b of $('leads').children) b.classList.toggle('on', b.dataset.k === lead); const c = CLS[lead]; $('leadD').innerHTML = `${c.d}<br>一開始會：<b>${c.sk[0][0]}</b>、<b>${c.sk[1][0]}</b>（${c.sk[1][1]}），絕招 <b>${c.sk[4][0]}</b>（${c.sk[4][1]}）。`; }; sel();
+  $('goBtn').onclick = () => start(lead);
+
+  let last = performance.now();
+  engine.runRenderLoop(() => { const n = performance.now(), dt = Math.min(.05, (n - last) / 1000); last = n; if (run) update(dt); if (S) draw(run ? dt : 0); scene.render(); });
+  addEventListener('resize', () => { engine.resize(); fit(); }); fit();
+  // 測試用
+  window.__rn = { get S() { return S; }, get run() { return run; }, update, start, ult, ALT, CLS, FOE, foe: (...a) => foe(...a), keys, setMove: (x, z) => { jv = { x, z }; }, engine, scene };
+})();
+</script>
+</body></html>
