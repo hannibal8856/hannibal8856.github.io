@@ -7,21 +7,23 @@ def two(*a):return np.stack([noise(*a),noise(*a)],1)
 def mono(*a,w=.35):
     m=noise(*a)[:,None];return m*(1-w)+two(*a)*w
 o=np.zeros((N,2))
-rpm=K((0,.6),(44,.62),(48,1),(118,1),(130,.86),(180,.84),(215,.72),(300,.68));ab=K((46.8,0),(47.5,1),(118,1),(128,0))
+rpm=K((0,.6),(42,.62),(48,1.25),(118,1.25),(130,1.12),(180,1.06),(215,.92),(300,.88));ab=K((46.8,0),(47.5,1),(118,1),(128,0))
 fl=K((0,0),(65,0),(67.5,.35),(95,.55),(125,.75),(180,.8),(200,.62),(300,.55))
-wind=K((0,1),(60,1),(68,0))
+wind=K((0,1),(43,1),(47.5,.12),(52,0))   # 海風與浪聲: 引擎推到全開就被蓋過, 彈射後完全沒有
 o+=mono(25,190,.55)*(.050*rpm**2+.105*ab)[:,None]                 # 低頻轟鳴
 o+=mono(120,1500,.75)*(.022*rpm+.050*ab)[:,None]
+roar=K((0,0),(44,0),(48.5,1),(118,1),(130,.72),(182,.60),(200,.38),(300,.32))
+o+=mono(38,340,.62)*(.075*roar)[:,None]+mono(300,2200,.9)*(.020*roar)[:,None]   # 持續引擎轟鳴
 cr=np.abs(noise(2,14,.2));o+=mono(60,700,.6)*(ab*.035*np.clip(cr-1,0,2))[:,None]   # 後燃器劈啪
 ph=2*np.pi*np.cumsum(2300*rpm**.8+9*np.sin(2*np.pi*.31*t))/sr
 o+=((np.sin(ph)+.5*np.sin(ph*1.503)+.25*np.sin(ph*2.01))*(.0065*K((0,1),(47,1),(49,.45),(130,.5),(300,.35))))[:,None]
-o+=two(250,2600,.55)*(fl*.052)[:,None]                               # 氣流
+o+=two(250,2600,.55)*(fl*.026)[:,None]                               # 氣流
 gust=np.interp(t,np.arange(0,303,3),rng.uniform(.4,1,101));o+=two(90,900,.75)*(wind*gust*.045)[:,None]
 def add(s,t0,g,pan=.5):
     i=int(t0*sr);n=min(len(s),N-i)
     if n>0 and i>=0:o[i:i+n,0]+=s[:n]*g*np.cos(pan*np.pi/2)*1.41;o[i:i+n,1]+=s[:n]*g*np.sin(pan*np.pi/2)*1.41
 # 雨滴打在座艙罩
-rate=K((0,16),(66,20),(84,14),(100,5),(118,5),(126,22),(170,22),(186,0))
+rate=K((0,16),(44,16),(50,3),(66,0),(300,0))
 for sec in range(190):
     for _ in range(int(rate[min(N-1,sec*sr)])):
         x=np.arange(int(.018*sr))/sr;f=rng.uniform(700,3200);add((np.sin(2*np.pi*f*x)*.5+rng.standard_normal(len(x))*.5)*np.exp(-x*rng.uniform(260,600)),sec+rng.random(),rng.uniform(.008,.042),rng.random())
@@ -37,13 +39,13 @@ rat=noise(40,500,.4,m)*(.6+.4*np.sign(np.sin(2*np.pi*np.cumsum(6+22*np.clip(x/2.
 add(thud(42,.9,1.0),67.45,.36);add(thud(70,.5),74.3,.05);add(thud(58,.6,.7),78.8,.11);add(thud(80,.3),84,.05)
 # 亂流
 o+=mono(12,60,.3)*(K((122,0),(130,1),(172,1),(182,0))*np.abs(np.interp(t,np.arange(0,301,.4),rng.standard_normal(753)))*.028)[:,None]
-# 呼吸
+# 呼吸: 聽起來像一陣一陣的海潮, 所以引擎全開後收掉
 T0=1.0
 while T0<296:
     pace=np.interp(T0,[0,45,64,72,120,180,200,300],[4.0,3.3,2.3,2.4,3.4,3.6,4.8,5.6]);g=np.interp(T0,[0,45,70,120,190,215,300],[.026,.036,.046,.034,.030,.018,.013])
     for d,off,lo,hi in((pace*.36,0,700,3800),(pace*.44,pace*.44,250,1700)):
-        m=int(d*sr);x=np.linspace(0,1,m);b=noise(lo,hi,.35,m)*np.sin(np.pi*x**.8)**1.3;add(b,T0+off,g)
-    x=np.arange(int(.03*sr))/sr;add(np.sin(2*np.pi*420*x)*np.exp(-x*220),T0+pace*.42,g*.9);T0+=pace
+        m=int(d*sr);x=np.linspace(0,1,m);b=noise(lo,hi,.35,m)*np.sin(np.pi*x**.8)**1.3;add(b,T0+off,g*np.interp(T0+off,[0,43,47.5,52],[1,1,.15,0]))
+    x=np.arange(int(.03*sr))/sr;add(np.sin(2*np.pi*420*x)*np.exp(-x*220),T0+pace*.42,g*.9*np.interp(T0,[0,43,47.5,52],[1,1,.15,0]));T0+=pace
 o*=(1-.42*np.clip((K((178,0),(192,1)))[:,None],0,1))              # 出雲後艙內變安靜
 # 原創配樂: 出雲後展開
 mu=np.zeros((N,2));bpm=66;beat=60/bpm

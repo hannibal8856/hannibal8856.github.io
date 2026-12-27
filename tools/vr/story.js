@@ -41,7 +41,10 @@ export function init(W2,H2){const X=W2===H2,P=X?pipeline360(W2,H2):pipeline(W2,H
  const mixE=(a,b,k)=>{const o={...a};for(const q of['hs','hg','fc','top','bot','cc'])o[q]='#'+C(a[q]||'#fff').lerp(C(b[q]||'#fff'),k).getHexString();for(const q of['hi','st','sk','cl','mk','bl','ex','fn','ff'])o[q]=mix(a[q]??(q=='ex'||q=='sk'?1:0),b[q]??(q=='ex'||q=='sk'?1:0),k);return o};
  // ---- 路徑 ----
  const p1=planar([V(1.3,4.2,-20.82),V(1.3,6,-20.82),V(1.3,8.35,-20.82),V(1.3,8.62,-21.05),V(1.3,8.66,-21.42),V(1.3,8.80,-21.58),V(1.3,8.98,-21.45),V(1.3,9.02,-21.0),V(1.3,9.02,-20.2),V(1.3,9.02,-19.2),V(1.3,9.02,-18.4)],V(-1,0,0));
- const p2=flat([V(8.1,5.12,-7.6),V(8.25,5.12,-9.2),V(8.5,5.1,-10.8),V(8.9,5.1,-12),V(9.2,5.1,-13)]);
+ // 毛毛蟲在床上: 沿被面起伏走, 取身體寬度內的最高點, 才不會陷進被子
+ const p2=(()=>{const c=cur([V(8.1,0,-7.6),V(8.25,0,-9.2),V(8.5,0,-10.8),V(8.9,0,-12),V(9.2,0,-13)]),n=90,top=(x,z)=>{let m=-9;for(const a of[-.2,-.1,0,.1,.2])for(const b of[-.12,0,.12])m=Math.max(m,RM.bedY(x+a,z+b));return m};const H=[];for(let i=-20;i<=n+10;i++){const {p}=c.at(i/n*c.L);H.push(top(p.x,p.z))}
+  const h=s=>{const f=cl((s/c.L*n)+20,0,H.length-1.001),i=Math.floor(f);return mix(H[i],H[i+1],f-i)},hs=s=>{let a=0,w=0;for(let k=-3;k<=3;k++){const q=1-.8*(k/3)**2;a+=q*h(s+k*.07);w+=q}return a/w};
+  return s=>{const {p,t}=c.at(s),y=hs(s)+.02,g=(hs(s+.12)-hs(s-.12))/.24;p.y=y;return{p,n:V(-t.x*g,1,-t.z*g).normalize()}}})();
  const tx=TR.g.position,wx=tx.x-2.36,fy=tx.y+.62;
  const p5=planar([V(tx.x+.9,fy+.05,tx.z+.55),V(tx.x-.6,fy,tx.z+.55),V(wx+.35,fy+.02,tx.z+.55),V(wx+.04,fy+.35,tx.z+.55),V(wx+.02,fy+1.4,tx.z+.55),V(wx+.02,tx.y+TR.top-.1,tx.z+.55),V(wx-.05,tx.y+TR.top+.05,tx.z+.55),V(wx-.13,tx.y+TR.top-.1,tx.z+.55),V(wx-.14,fy+1.4,tx.z+.55),V(wx-.16,fy+.2,tx.z+.55),V(wx-.5,tx.y+.03,tx.z+.55),V(wx-2,tx.y,tx.z+.55)],V(0,0,-1));
  {let b=0;for(let s=0;s<p5.L;s+=.02)if(p5(s).p.y>p5(b).p.y)b=s;var RIM=b}
@@ -82,34 +85,35 @@ export function init(W2,H2){const X=W2===H2,P=X?pipeline360(W2,H2):pipeline(W2,H
    pos=kf([[14,V(4.3,6.9,-8.6)],[20,V(5.2,6.15,-10.6)],[28,V(5.6,6.35,-11.2)]],t);look=kf([[14,V(10,5.8,-13)],[20,V(10.6,6.35,-13.6)],[24,V(10.6,6.9,-13.6)]],t);ip=.17;if(X){pos.y+=.5;ip=.14}cp.copy(pos);
    bill(dust,d=>[V(-1+d[0]*13+Math.sin(t*.12+d[3]),4.6+d[1]*8+Math.sin(t*.2+d[3])*.6,-19+d[2]*13),.035+.03*d[4]]);shM.opacity=.085}
   else if(t<40){ // 3 住進飼養箱
-   show(RM.g,TR.g,CAT.g,G.g,carry.g,dust,shaft,...(X?[GD.g]:[]));G.g.position.set(-2.2+.08*Math.sin(t)-.5*ss(34.6,36.4,t),11.75+.05*Math.sin(t*1.3),-11.5+.5*ss(34.6,36.4,t));G.g.quaternion.copy(Q(.20,PI,0));G.legs.visible=true;
-   const lf=kf([[28,V(-3.2,12.1,-13.2)],[31.2,V(-3.2,11.75,-14.3)],[34,V(-3.2,8.55,-15.0)]],t),rel=ss(34.3,34.8,t),lid=ss(36.2,38.2,t);
+   show(RM.g,TR.g,CAT.g,G.g,carry.g,dust,shaft,...(X?[GD.g]:[]));{const a=ss(30.2,32,t),b=ss(35,36,t),c=ss(38.8,39.9,t);G.g.position.copy(V(-2.4,11.75,-11.5).lerp(V(-3.3,13.5,-13.1),a).lerp(V(-3,13.1,-12.0),b).lerp(V(-2.7,11.75,-11.1),c)).add(V(.06*Math.sin(t),.05*Math.sin(t*1.3),0));G.g.quaternion.copy(Q(mix(mix(.20,.32,a),.22,b),PI,0))}G.legs.visible=true;
+   const lf=kf([[28,V(-3.2,12.1,-13.2)],[31.4,V(-2.85,12.0,-14.7)],[34,V(-2.85,8.55,-14.7)]],t),rel=ss(34.3,34.8,t),lid=ss(36.2,38.2,t);
    const tl=mix(.30,.0,ss(31,34,t))+.05*Math.sin(t*2)*(1-ss(33,34,t));
    // 葉柄在右 (女孩右手側 = 世界 -x)
    const nz=mix(.72,.22,ss(32.5,34,t)),lq=(()=>{const y=V(1,-.10+tl*.3,0).normalize(),z=V(0,1,-nz).normalize(),x=V().crossVectors(y,z).normalize();return basis(x,y,V().crossVectors(x,y))})();carry.g.scale.setScalar(1.25);carry.g.position.copy(lf).add(V(-1.25,0,0));carry.g.quaternion.copy(lq);carry.e.value=0;carry.g.updateMatrixWorld(true);
    const cq=s=>{const v=.30+s*.80;return{p:carry.g.localToWorld(V(0,v*1.0+.0,-.10*(v/2.1)**2*2.1+.02)),n:V(0,1,-nz).normalize()}};
    CAT.set({path:cq,d:1.62,still:true,lift:.5+.2*Math.sin(t*1.3),yaw:.7+.25*Math.sin(t*.9),look:V(.2,.3,1),blink:blinkAt(t,[29.5,32.2,35.1,38.6])});
-   const stemP=lf.clone().add(V(-1.85,.05,.03)),away=V(-4.9,11.4,-12.6);const hy=V(.80,-.42,-.42).normalize(),hz0=V(-.25,-1,.1),hx0=V().crossVectors(hy,hz0).normalize(),hz=V().crossVectors(hx0,hy),hq=basis(hx0,hy,hz);
-   const hr=stemP.clone().addScaledVector(hy,-.72).addScaledVector(hz,-.42).lerp(away,rel*(1-ss(35.2,36.2,t)));
-   const LY=mix(14.2,TR.lidY+tx.y,ss(35.9,38.1,t));TR.lid.position.set(0,LY-tx.y+7*(1-ss(35.0,36.1,t)),mix(1.6,0,ss(36.2,37.8,t)));TR.lid.rotation.set(.25*(1-ss(36.6,38,t)),0,0);TR.lid.visible=t>35;
+   const stemP=lf.clone().add(V(-1.85,.05,.03)),away=V(-4.8,12.6,-14.6);const hy=V(.12,-.98,-.12).normalize(),hz0=V(0,-.1,1),hx0=V().crossVectors(hy,hz0).normalize(),hz=V().crossVectors(hx0,hy),hq=basis(hx0,hy,hz);
+   const hr=stemP.clone().addScaledVector(hy,-.72).addScaledVector(hz,-.42).lerp(away,ss(34.3,35.3,t));
+   const LY=mix(14.2,TR.lidY+tx.y,ss(35.9,38.1,t));TR.lid.position.set(0,LY-tx.y+7*(1-ss(35.0,36.1,t)),mix(.2,0,ss(36.2,37.8,t)));TR.lid.rotation.set(.25*(1-ss(36.6,38,t)),0,0);TR.lid.visible=t>35;
    const up=ss(38.4,39.2,t),lz=tx.z+TR.lid.position.z,gr=ss(35.2,36.1,t);
-   const RH=V(tx.x-2.62,LY-.55+up*.9,lz+.25+up),LH=V(tx.x+2.62,LY-.55+up*.9,lz+.25+up);
-   const q1=basis(V(0,.1,-1),V(.25,.9,-.3),V(1,0,.1)).normalize(),q2=basis(V(0,.1,1),V(-.25,.9,-.3),V(-1,0,.1)).normalize();
-   G.aR.world(hr.clone().lerp(RH,ss(35.4,36.1,t)),hq.clone().slerp(q1,ss(34.9,36.0,t)),gr<.5?'pinch':'cup',V(mix(.8,.9,gr),mix(-.6,-.5,gr),mix(-.4,-.3,gr)));
-   G.aL.world(V(1.6,8.6,-11.6).lerp(LH,ss(35.2,36.1,t)),Q(-.5,PI,0).slerp(q2,ss(34.9,36.0,t)),'cup',V(-.9,-.5,-.3));
+   const RH=V(tx.x-2.86-.25*up,LY+.12+up*.9,lz+.95+up),LH=V(tx.x+2.86+.25*up,LY+.12+up*.9,lz+.95+up);
+   const hold=s=>{const y=V(s*.12,-.12,-1).normalize(),z=V(s,0,0),x=V().crossVectors(y,z).normalize();return basis(x,y,V().crossVectors(x,y))},q1=hold(1),q2=hold(-1);
+   G.aR.world(hr.clone().lerp(RH,ss(35.4,36.1,t)),hq.clone().slerp(q1,ss(35.3,36.1,t)),gr<.5?'pinch':'cup',V(mix(.35,.9,gr),mix(mix(-.6,1,ss(30.2,32,t)),.5,gr),-.1));
+   G.aL.world(V(.7,9.2,-12.1).lerp(LH,ss(35.2,36.1,t)),Q(-.5,PI,0).slerp(q2,ss(34.9,36.0,t)),'cup',V(-.9,mix(-.5,.5,gr),-.2));
    G.hd.rotation.set(.26+.03*Math.sin(t*1.1),.10-.12*ss(34,36,t),.06*Math.sin(t*.7));G.set({smile:.85,open:.35+.4*ss(37.6,38.6,t),brow:.4,blink:blinkAt(t,[30.2,33.6,37.1]),gaze:V(0,-.30,1)});
    E({...DAY,hs:'#f6f1ec',hg:'#e6d6c4',hi:1.6,sun:{c:'#ffe3b4',i:3.9,d:[-5,8.5,-9],t:[-2,9,-13],r:13,far:60},ex:.92,bl:.32});
    pos=kf([[28,V(-1.2,11.7,-20.0)],[34,V(-1.7,10.8,-19.5)],[40,V(-2.6,10.5,-19.7)]],t);look=kf([[28,V(-2.4,11.0,-13)],[34,V(-2.8,9.9,-13.6)],[40,V(-2.9,10.2,-13.2)]],t);ip=.19;if(X){pos.z+=1.1;ip=.16}cp.copy(pos);
    bill(dust,d=>[V(-9+d[0]*13+Math.sin(t*.12+d[3]),8+d[1]*8,-18+d[2]*12),.03+.02*d[4]]);shM.opacity=.03}
   else if(t<54){ // 4 女孩餵牠
-   show(RM.g,TR.g,CAT.g,G.g,EL.g,dust,...(X?[GD.g]:[]));const lean=ss(43.6,45.6,t);G.g.position.copy(V(-2.5,11.7,-10.9).lerp(V(-2.55,11.15,-11.1),lean));G.g.quaternion.copy(Q(.22+.10*lean,PI,0));
-   const mu=ss(45.2,53.6,t),down=ss(40.3,42.6,t),off=ss(43,44.4,t);TR.lid.visible=false;
-   const base=V(-.85,8.42,-15.45);const lp=V(-1.0,12.4,-14.2).lerp(base,down);const lq=basis(V(.10,.30,-1),V(-.92,.42,.0),V(.35,.95,.35)).normalize();EL.g.position.copy(lp);EL.g.quaternion.copy(basis(V(.25,.62,.25),V(-1,.28,.05),V(.05,.25,-1).normalize()));
+   show(RM.g,TR.g,CAT.g,G.g,EL.g,dust,...(X?[GD.g]:[]));const lean=ss(43.6,45.6,t);{const dn=ss(44.2,45.9,t);G.g.position.copy(V(-2.4,14.05,-13.7).lerp(V(-2.55,11.15,-11.1),dn).setZ(mix(-13.7,-11.1,ss(43.4,44.7,t))));G.g.quaternion.copy(Q(.32,PI,0))}
+   const mu=ss(45.2,53.6,t),down=ss(40.3,42.6,t),off=ss(42.8,43.8,t),off2=ss(44.3,45.8,t);TR.lid.visible=false;
+   const base=V(-1.42,8.62,-15.45);const lp=V(-1.5,12.4,-15.2).lerp(base,down);const lq=basis(V(.10,.30,-1),V(-.92,.42,.0),V(.35,.95,.35)).normalize();EL.g.position.copy(lp);EL.g.quaternion.copy(basis(V(.25,.62,.25),V(-1,.28,.05),V(.05,.25,-1).normalize()));
    {const y=V(-1,.30,.0).normalize(),z=V(.0,.42,-1).normalize(),x=V().crossVectors(y,z).normalize();EL.g.quaternion.copy(basis(x,y,V().crossVectors(x,y)))}
-   EL.e.value=mu*.80;EL.g.scale.setScalar(1.15);EL.g.updateMatrixWorld(true);
+   EL.e.value=mu*.80;EL.g.scale.setScalar(1);EL.g.updateMatrixWorld(true);
    const tip=EL.g.localToWorld(V(-.05,2.2*(1-mu*.80),0));const chew=Math.max(0,Math.sin(t*2*PI*2.7))*ss(45,45.4,t)*(1-ss(53.4,53.8,t));const fat=mix(1,1.5,mu);
    const hx=tip.x+.06-.10*fat,pa=s=>{const x=hx+s;return{p:V(x,8.33+.03*Math.sin(x*2),-15.62),n:V(0,1,0)}};CAT.set({path:pa,d:-.10,still:true,fat,lift:.42-.12*fat+.13*chew+.05*Math.sin(t*1.1),yaw:-.12+.1*Math.sin(t*.8),nod:.06,chew,look:V(-.15,.12,1),blink:blinkAt(t,[41.5,44.1,47.8,50.6,52.9]),scale:1.12+.16*mu});
-   const hq=basis(V(.25,.1,-1),V(-.62,-.75,-.1),V(-.6,.6,-.1)).normalize();const hp=lp.clone().add(V(1.06,.78,.32)).lerp(V(.3,8.1,-12.5),off);G.aL.world(hp,hq.slerp(basis(V(.3,.1,1),V(-.5,.85,-.2),V(-.8,-.4,.3)).normalize(),off),'pinch',V(-.9,-.4,-.5));G.aR.world(V(-5.7,8.0,-12.4),basis(V(-.3,.1,-1),V(.5,.85,-.2),V(.8,-.4,-.3)).normalize(),'cup',V(.9,-.6,-.2));
+   // 手從箱口上方伸入, 放好葉子後先抬高過箱緣再收回, 不穿過玻璃
+   const hy=V(-.10,-.98,-.10).normalize(),wx0=V().crossVectors(hy,V(-.7,0,-.7)).normalize(),hz=V().crossVectors(wx0,hy),hq=basis(wx0,hy,hz);const hp=lp.clone().addScaledVector(hy,-.72).addScaledVector(hz,-.42).lerp(V(-1.0,12.9,-14.6),off).lerp(V(.2,12.2,-12.4),ss(43.6,44.4,t)).lerp(V(.6,8.4,-12.0),off2);G.aL.world(hp,hq.slerp(basis(V(.3,.1,1),V(-.5,.85,-.2),V(-.8,-.4,.3)).normalize(),off2),'pinch',V(-.15,mix(1,-.4,off2),-.2));G.aR.world(V(-5.6,mix(10.2,8.4,ss(44,45.8,t)),-12.1),basis(V(-.3,.1,-1),V(.5,.85,-.2),V(.8,-.4,-.3)).normalize(),'cup',V(.9,-.6,-.2));
    G.hd.rotation.set(.12-.10*lean,.12*Math.sin(t*.5),.10*Math.sin(t*.42));G.set({smile:1,open:.75*ss(45.5,46.5,t)*(.75+.25*Math.sin(t*1.3)),brow:.45,blink:blinkAt(t,[42.2,46.4,49.3,52.4]),gaze:V(.1,-.25,1)});
    E({...DAY,hs:'#f6f1ec',hg:'#e6d6c4',hi:1.6,sun:{c:'#ffe3b4',i:3.9,d:[-5,8.5,-9],t:[-2,9,-13],r:12,far:60},ex:.92,bl:.32});
    pos=kf([[40,V(-3.1,9.9,-19.0)],[46,V(-2.9,9.45,-18.6)],[54,V(-2.5,9.4,-18.5)]],t);look=kf([[40,V(-2.7,9.9,-14)],[46,V(-2.55,9.35,-14)],[54,V(-2.45,9.4,-14)]],t);ip=.135;if(X){pos.z+=.75;pos.y+=.25;ip=.12}cp.copy(pos);
@@ -159,4 +163,4 @@ export function init(W2,H2){const X=W2===H2,P=X?pipeline360(W2,H2):pipeline(W2,H
    for(const {b,i} of FR){const a=i*2.4,sp=.55+.12*(i%3);let c=V(pathX(-52-((i*17+7)%95))+Math.sin(a)*5,5.8+(i%4)*.8,-52-((i*17+7)%95));if(i>=5){const w=ss(104,110,t);c=ahead.clone().add(V(Math.cos(a)*3.8,.6+Math.sin(a)*1.1,3.2+(i-5)*1.2)).lerp(V(-14+Math.cos(a)*4.6,girlP.y+1.1+(i%3)*.9,-48.5+Math.sin(a)*3),w)}const q=x=>c.clone().add(V(Math.cos(x*sp+a)*2.4,.6*Math.sin(x*1.1+a)+.18*Math.sin(x*5.3+a),Math.sin(x*sp+a)*2.4));const far=x=>{const p=q(x),d=p.clone().sub(pos),r=Math.max(.05,d.length());return pos.clone().addScaledVector(d,Math.sqrt(1+3.4*3.4/(r*r)))};const u=far(t),v=far(t+.06);setB(b,u,v.sub(u),V(0,1,0),flap(t+i*.37,4+.4*(i%3)),0,.62+.1*(i%3))}
    pd.forEach((d,i)=>{const c=pos;const L=26,z=((d[2]*L-c.z*0+ (d[2]*0))%L);const wy=((d[1]*11-t*.55*d[4])%11+11)%11;const wz=(((d[2]*L-c.z)%L)+L)%L+c.z-(X?13:2);const wxp=(((d[0]+14+t*.35-c.x)%28)+28)%28-14+c.x;m4.compose(V(wxp+.5*Math.sin(t*.9+d[3]),-1+wy+2,wz),Q(t*1.1*d[4]+d[3],t*.7+d[3],t*.9),V(d[4],d[4],d[4]));const dd=Math.hypot(wxp-c.x,wz-c.z);m4.scale(V(1,1,1).multiplyScalar(ss(1.6,4,dd)+1e-4));pet.setMatrixAt(i,m4)});pet.instanceMatrix.needsUpdate=true}
   TR.lid.visible&&=TR.g.visible;if(XY!==null)look=pos.clone().add(V(Math.sin(XY),0,Math.cos(XY)));SK.m.position.copy(pos);P.render(sc,pos,look,ip,o)}
- return{frame,cv:P.rd.domElement,P,GD,sun}}
+ return{frame,cv:P.rd.domElement,P,GD,sun,dbg:{G,CAT,RM,TR,carry,EL,bedY:RM.bedY,desk:RM.desk}}}
