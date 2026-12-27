@@ -59,7 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .go{display:block;width:100%;margin-top:14px;font-weight:900;font-size:19px;padding:12px;border:0;border-radius:14px;background:#ffcf5c;color:#2a1a00;box-shadow:0 4px 0 #9a7010}
 .go.alt{background:#4a3a80;color:#fff;box-shadow:0 4px 0 #2a2050}
 .pick{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:10px;padding:11px 12px;border-radius:14px;border:2px solid var(--c,#8f7ad6);background:#2c2154}
-#leads{display:flex;gap:7px}#leads button{flex:1;padding:8px 0 6px;border-radius:12px;border:2px solid var(--c);background:#2c2154;font-size:27px;line-height:1.15;opacity:.5}#leads button b{display:block;font-size:13px}#leads button.on{opacity:1;background:#43347a;box-shadow:0 0 0 2px var(--c)}
+#leads{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}#leads button{padding:6px 0 5px;border-radius:12px;border:2px solid var(--c);background:#2c2154;font-size:27px;line-height:1.15;opacity:.6}#leads button b{display:block;font-size:12px;white-space:nowrap}#leads button.on{opacity:1;background:#43347a;box-shadow:0 0 0 2px var(--c)}
 #leadD{min-height:68px}
 .pick:active,.pick.on{background:#43347a}
 .pick .i{font-size:32px;width:40px;text-align:center;flex:none}
@@ -100,7 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <li>🔯 召喚祭壇：找隊員，最多五人。招到同職業就「覺醒」，多學一招。</li>
     <li>⚔️ 戰鬥祭壇：提升攻擊和血量。　📖 魔法祭壇：強化已學會的技能。</li>
     <li><b>絕招</b>：下面的隊員頭像發亮時點一下（電腦：1～5）。</li>
-    <li><b>隊長倒下就結束</b>；隊員倒下一陣子會自己復活。</li>
+    <li>隊長第一次倒下會被 🪶 鳳凰羽毛救起來，<b>第二次倒下就結束</b>；隊員倒下一陣子會自己復活。</li>
   </ul>
   <h2>屬性</h2>
   <ul>
@@ -116,7 +116,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script>
 (() => {
   // 符文遠征隊 (2026-12-27): 使用者要 "像星海突圍, 背景改成魔法世界, 升級改成組隊和魔法". 角色, 名字, 畫面都是原創.
-  // 試玩版: 一張地圖, 10 波, 5 種職業, 25 個技能, 三種祭壇. 3D 斜俯視, Babylon.js.
+  // 試玩版: 一張地圖, 10 波, 10 種職業, 50 個技能, 三種祭壇. 3D 斜俯視, Babylon.js.
   const $ = id => document.getElementById(id), B = window.BABYLON;
   if (!B) { $('err').hidden = false; $('err').textContent = '3D 引擎載入失敗，請確認網路連線後重新整理。'; return; }
   const engine = new B.Engine($('cv'), true, { stencil: false }, true);
@@ -132,14 +132,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   const hemi = new B.HemisphericLight('h', V(0, 1, 0), scene); hemi.intensity = .8; hemi.diffuse = C3('#fff4e6'); hemi.groundColor = C3('#5a4a90');
   const sun = new B.DirectionalLight('s', V(-.5, -1, .6), scene); sun.intensity = .7; sun.diffuse = C3('#ffe0b8');
   const cam = new B.ArcRotateCamera('c', -Math.PI / 2, .78, 27, V(0, 0, 0), scene); cam.fov = .8; cam.minZ = 1; cam.maxZ = 120;
-  const fit = () => { cam.radius = engine.getRenderWidth() < engine.getRenderHeight() ? 29 : 22; };
+  const fit = () => { cam.radius = engine.getRenderWidth() < engine.getRenderHeight() ? 26 : 20; };
 
   // ---------- 模型: 小零件上頂點色, 合成一個 mesh, 再用 instance (一隻怪一個 draw 單位, 手機才跑得動) ----------
   const vmat = new B.StandardMaterial('v', scene); vmat.specularColor = C3('#1a1a1a');
   function mk(parts) {
     const ms = parts.map(([sh, o, p, c, r, s]) => {
-      const m = sh === 'box' ? MB.CreateBox('p', o, scene) : sh === 'cyl' ? MB.CreateCylinder('p', { tessellation: 8, ...o }, scene) : sh === 'tor' ? MB.CreateTorus('p', { tessellation: 20, ...o }, scene) : MB.CreateSphere('p', { segments: 5, ...o }, scene);
-      if (s) m.scaling.set(...s); if (r) m.rotation.set(...r); m.position.set(...p); m.bakeCurrentTransformIntoVertices();
+      if (sh === 'seg') { const a = V(...o.a), b = V(...o.b), d = b.subtract(a), L = d.length(); sh = 'cyl'; p = a.add(b).scale(.5).asArray(); r = new B.Quaternion(); B.Quaternion.FromUnitVectorsToRef(V(0, 1, 0), d.scale(1 / L), r); o = { height: L, diameterBottom: o.d0, diameterTop: o.d1, tessellation: 10 }; }
+      const m = sh === 'lat' ? MB.CreateLathe('p', { shape: o.pts.map(q => V(q[0], q[1], 0)), tessellation: 16, sideOrientation: B.Mesh.DOUBLESIDE }, scene) : sh === 'box' ? MB.CreateBox('p', o, scene) : sh === 'cyl' ? MB.CreateCylinder('p', { tessellation: 8, ...o }, scene) : sh === 'tor' ? MB.CreateTorus('p', { tessellation: 20, ...o }, scene) : MB.CreateSphere('p', { segments: 5, ...o }, scene);
+      if (s) m.scaling.set(...s); if (r) { if (r.w != null) m.rotationQuaternion = r; else m.rotation.set(...r); } m.position.set(...p); m.bakeCurrentTransformIntoVertices();
       const n = m.getTotalVertices(), k = C3(c), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = k.r; a[i * 4 + 1] = k.g; a[i * 4 + 2] = k.b; a[i * 4 + 3] = 1; }
       m.setVerticesData(B.VertexBuffer.ColorKind, a); return m;
     });
@@ -181,33 +182,78 @@ button{font:inherit;color:inherit;cursor:pointer}
     cle: { n: '牧師', i: '✨', c: '#ffe58a', hp: 118, atk: 11, rg: 8, d: '治療和護盾，讓隊伍撐更久。', sk: [['聖光彈', '打中後小範圍爆開，同時幫隊友回一點血'], ['治癒術', '補血最少的隊友'], ['護佑', '給最危險的隊友一層護盾'], ['祈禱', '隊友復活時間減半'], ['神蹟', '倒下的隊友全部復活，全隊回一半血']] },
     mag: { n: '法師', i: '🔮', c: '#7ab8ff', hp: 105, atk: 12, rg: 9, d: '範圍魔法，用火和水。', sk: [['魔力飛彈', '會追蹤敵人'], ['火球術', '爆炸範圍傷害（火）'], ['冰霜新星', '傷害周圍並減速（水）'], ['魔力湧動', '每第 5 次施法傷害加倍'], ['隕石雨', '大範圍連續轟炸（火）']] },
     ran: { n: '遊俠', i: '🏹', c: '#7ff0c0', hp: 104, atk: 11, rg: 10, d: '射程最遠，用雷。', sk: [['穿心箭', '射穿一整排'], ['箭雨', '往敵人最多的地方落箭'], ['陷阱', '定住一群敵人 2 秒'], ['鷹眼', '離目標越遠，傷害越高'], ['風暴箭', '5 秒內狂射雷箭（雷）']] },
+    // 後面五種 2026-12-27 加入
+    kni: { n: '騎士', i: '🛡️', c: '#c4cfe6', hp: 215, atk: 10, rg: 2.4, front: 1, d: '最能扛，保護整隊。', sk: [['盾擊', '打傷並打暈敵人一下'], ['挑釁', '讓附近敵人都來打自己'], ['舉盾', '4 秒內受傷大減，擋掉子彈'], ['守護', '替隊友承受 20% 傷害'], ['不落之城', '全隊 5 秒無敵']] },
+    sum: { n: '召喚師', i: '🐺', c: '#d08aff', hp: 104, atk: 11, rg: 8.5, d: '叫出幫手，用數量壓制。', sk: [['靈魂彈', '會追蹤敵人'], ['喚狼', '叫出兩隻靈狼助戰'], ['石像兵', '叫出石像擋在前面'], ['契約', '召喚物消失時會爆炸'], ['遠古巨像', '叫出大型巨像戰鬥 15 秒']] },
+    dru: { n: '德魯伊', i: '🌿', c: '#8ee05a', hp: 130, atk: 11, rg: 5.5, d: '控場加治療，用木。', sk: [['荊棘鞭', '打中後傷害一小片（木）'], ['纏繞', '綁住一群敵人（木）'], ['治癒之種', '地上長出會回血的花圃'], ['自然親和', '全隊慢慢回血'], ['變身巨熊', '10 秒內血量三倍，改用熊掌']] },
+    alc: { n: '鍊金術師', i: '⚗️', c: '#ffb05a', hp: 112, atk: 11, rg: 8, d: '四種屬性都會，專門引發反應。', sk: [['丟藥瓶', '小範圍爆開，屬性隨機'], ['腐蝕液', '敵人 5 秒內多受 30% 傷害'], ['不穩定藥劑', '過一下才大爆炸'], ['催化', '屬性反應傷害加 50%'], ['賢者之火', '地面燃燒 10 秒（火）']] },
+    bar: { n: '吟遊詩人', i: '🎵', c: '#ff9ad0', hp: 114, atk: 10, rg: 5, d: '自己不太能打，但全隊都變強。', sk: [['音波', '扇形傷害並推開敵人'], ['戰歌', '全隊攻擊提升 6 秒'], ['疾行曲', '全隊移動和攻速提升 6 秒'], ['餘音', '歌曲效果更久'], ['終章', '隊友的絕招馬上集滿一半']] },
   };
   const RAR = [{ n: '普通', c: '#c9c4d8', m: 1 }, { n: '稀有', c: '#6fb8ff', m: 1.12 }, { n: '史詩', c: '#c98bff', m: 1.25 }, { n: '傳說', c: '#ffcf5c', m: 1.4 }];
-  const CDS = { war: [.85, 7, 6], rog: [.42, 6, 5], cle: [.9, 6, 8], mag: [1, 4.5, 7], ran: [.75, 5.5, 8] };
+  const CDS = { war: [.85, 7, 6], rog: [.42, 6, 5], cle: [.9, 6, 8], mag: [1, 4.5, 7], ran: [.75, 5.5, 8], kni: [.95, 7, 9], sum: [1, 8, 12], dru: [1, 6.5, 9], alc: [1.1, 6, 6], bar: [.9, 11, 12] };
 
-  const skin = '#ffd9b8', eye = (y, r = .19) => [['sph', { diameter: .11 }, [.36, y, r], '#1a1028'], ['sph', { diameter: .11 }, [.36, y, -r], '#1a1028']];
-  const legs = c => [['box', { width: .26, height: .36, depth: .24 }, [0, .18, .19], c], ['box', { width: .26, height: .36, depth: .24 }, [0, .18, -.19], c]];
-  const HM = {
-    war: { b: mk([...legs('#4a3a4a'), ['cyl', { height: .8, diameterTop: .7, diameterBottom: .85 }, [0, .74, 0], '#b8433a'], ['box', { width: .9, height: .16, depth: .9 }, [0, .5, 0], '#5a3a24'], ['sph', { diameter: .52 }, [0, 1.05, .5], '#c8ccd8'], ['sph', { diameter: .52 }, [0, 1.05, -.5], '#c8ccd8'], ['sph', { diameter: .86, segments: 8 }, [0, 1.5, 0], skin], ['sph', { diameter: .94 }, [-.08, 1.62, 0], '#e8642a', null, [1, .85, 1]], ...eye(1.48)]), w: mk([['box', { width: 1.7, height: .1, depth: .34 }, [1.15, 0, 0], '#e8edf6'], ['box', { width: .14, height: .16, depth: .7 }, [.3, 0, 0], '#d8a83a'], ['cyl', { height: .5, diameter: .12 }, [0, 0, 0], '#5a3a24', [0, 0, 1.57]]]) },
-    rog: { b: mk([...legs('#2a2a34'), ['cyl', { height: .8, diameterTop: .55, diameterBottom: .75 }, [0, .74, 0], '#3f5a34'], ['sph', { diameter: .82, segments: 8 }, [0, 1.45, 0], skin], ['sph', { diameter: .98 }, [-.13, 1.53, 0], '#2f4428'], ['cyl', { height: .5, diameterTop: 0, diameterBottom: .5 }, [-.5, 1.78, 0], '#2f4428', [0, 0, 1]], ['box', { width: .12, height: .2, depth: .7 }, [.34, 1.3, 0], '#b0402e'], ...eye(1.5, .17)]), w: mk([['box', { width: .8, height: .06, depth: .14 }, [.55, 0, 0], '#dfe8ee'], ['box', { width: .8, height: .06, depth: .14 }, [.55, 0, 1.1], '#dfe8ee'], ['box', { width: .22, height: .1, depth: .1 }, [.05, 0, 0], '#3a2a1a'], ['box', { width: .22, height: .1, depth: .1 }, [.05, 0, 1.1], '#3a2a1a']]) },
-    cle: { b: mk([['cyl', { height: 1.05, diameterTop: .5, diameterBottom: 1.05 }, [0, .54, 0], '#f6f0e0'], ['cyl', { height: .12, diameter: 1.07 }, [0, .12, 0], '#e0b040'], ['box', { width: .06, height: .85, depth: .22 }, [.4, .6, 0], '#e0b040', [0, 0, .25]], ['sph', { diameter: .84, segments: 8 }, [0, 1.45, 0], skin], ['sph', { diameter: .94 }, [-.12, 1.54, 0], '#f0d070'], ['sph', { diameter: .6 }, [-.42, 1.15, 0], '#f0d070', null, [.7, 1.4, 1.2]], ['tor', { diameter: .8, thickness: .07 }, [0, 2.12, 0], '#ffe58a'], ...eye(1.44)]), w: mk([['cyl', { height: 1.9, diameter: .1 }, [.1, .1, 0], '#d8a83a'], ['tor', { diameter: .5, thickness: .08 }, [.1, 1.25, 0], '#ffe58a', [0, 0, 1.57]], ['sph', { diameter: .24 }, [.1, 1.25, 0], '#ffffff']]) },
-    mag: { b: mk([['cyl', { height: 1.05, diameterTop: .5, diameterBottom: 1.05 }, [0, .54, 0], '#3f4fb0'], ['cyl', { height: .12, diameter: 1.07 }, [0, .12, 0], '#9ad0ff'], ['sph', { diameter: .84, segments: 8 }, [0, 1.42, 0], skin], ['sph', { diameter: .7 }, [.12, 1.12, 0], '#e8e8f4', null, [.9, 1, .9]], ['cyl', { height: .1, diameter: 1.5, tessellation: 14 }, [0, 1.72, 0], '#33419a'], ['cyl', { height: 1.1, diameterTop: .05, diameterBottom: .85 }, [-.08, 2.25, 0], '#3f4fb0', [0, 0, .16]], ...eye(1.5)]), w: mk([['cyl', { height: 1.8, diameter: .1 }, [.1, .1, 0], '#6a4a30'], ['sph', { diameter: .42 }, [.1, 1.2, 0], '#8ae0ff']]) },
-    ran: { b: mk([...legs('#5a4630'), ['cyl', { height: .8, diameterTop: .55, diameterBottom: .78 }, [0, .74, 0], '#2f8a6a'], ['box', { width: .3, height: .8, depth: .3 }, [-.45, .95, .1], '#7a5230', [0, 0, .2]], ['sph', { diameter: .84, segments: 8 }, [0, 1.45, 0], skin], ['sph', { diameter: .94 }, [-.12, 1.55, 0], '#7a4a2a'], ['cyl', { height: .14, diameterTop: .7, diameterBottom: 1.05 }, [0, 1.82, 0], '#24705a'], ['cyl', { height: .6, diameterTop: 0, diameterBottom: .16 }, [-.3, 2.1, .3], '#ff8a6a', [0, 0, .5]], ...eye(1.44)]), w: mk([['tor', { diameter: 1.3, thickness: .09 }, [-.25, .1, 0], '#8a5a30', [1.57, 0, 0], [.6, 1, 1]], ['box', { width: 1, height: .05, depth: .05 }, [.2, .1, 0], '#f0f0f0']]) },
+  // 人物 (2026-12-27 使用者要求: 不要圓頭饅頭人, 改成一般人體比例, 做精細). 大約五頭身, 分成 身體 / 左右腿 / 左右手 五塊, 走路和攻擊時手腳會動.
+  // 座標: +x 是前面, 腿的原點在髖關節, 手的原點在肩膀; 武器做在手上.
+  const dkc = '#1a1028', skin = '#eebb95', skin2 = '#f6cfae';
+  const seg = (a, b, d0, d1, c) => ['seg', { a, b, d0, d1 }, null, c], ball = (p, d, c, s) => ['sph', { diameter: d, segments: 7 }, p, c, null, s], bx = (p, s, c, r) => ['box', { width: s[0], height: s[1], depth: s[2] }, p, c, r], lat = (pts, p, c, s) => ['lat', { pts }, p, c, null, s];
+  const HAND = [.3, -.56, 0];
+  function leg(c, boot, w = 1) { return [seg([0, 0, 0], [.03, -.44, 0], .27 * w, .2 * w, c), ball([.03, -.44, 0], .2 * w, c), seg([.03, -.44, 0], [0, -.8, 0], .19 * w, .14 * w, boot), seg([.02, -.5, 0], [.01, -.58, 0], .24 * w, .24 * w, boot), ball([.08, -.92, 0], .2 * w, boot, [1.75, .75, 1]), seg([0, -.78, 0], [0, -.93, 0], .16 * w, .17 * w, boot)]; }
+  function arm(c, fore, hand, w = 1, ex = []) { return [ball([0, 0, 0], .25 * w, c), seg([0, 0, 0], [-.02, -.32, 0], .2 * w, .16 * w, c), ball([-.02, -.32, 0], .16 * w, fore), seg([-.02, -.32, 0], [.27, -.53, 0], .16 * w, .12 * w, fore), seg([.17, -.46, 0], [.23, -.5, 0], .17 * w, .17 * w, hand === skin || hand === skin2 ? fore : hand), ball(HAND, .15 * w, hand, [1.1, .9, .85]), ...ex]; }
+  // 身體: 胸腰臀的輪廓 + 脖子 + 頭 (臉有眉毛, 眼白, 瞳孔, 鼻子, 嘴巴, 耳朵)
+  function torso(c, w = 1, sk = skin) { return [lat([[0, 0], [.19, .01], [.215, .1], [.175, .27], [.2, .42], [.245, .56], [.2, .67], [.08, .73], [0, .74]], [0, .97, 0], c, [.78, 1, 1.12 * w]), seg([0, 1.66, 0], [.02, 1.8, 0], .14, .13, sk)]; }
+  function head(sk, brow, y = 1.95) { return [lat([[0, -.24], [.07, -.235], [.12, -.17], [.155, -.06], [.165, .05], [.145, .15], [.085, .215], [0, .235]], [.02, y, 0], sk, [1.08, 1, .95]), ['cyl', { height: .11, diameterTop: .03, diameterBottom: .075, tessellation: 6 }, [.205, y - .02, 0], sk, [0, 0, .35]], ...[1, -1].flatMap(s => [ball([.163, y + .035, s * .062], .062, '#ffffff', [.5, .8, 1]), ball([.18, y + .035, s * .06], .036, '#2a3a5a', [.5, 1, .9]), bx([.172, y + .088, s * .064], [.03, .02, .075], brow, [s * .15, 0, 0]), ball([.01, y - .01, s * .16], .08, sk, [.7, 1.1, .5])]), bx([.158, y - .115, 0], [.02, .016, .07], '#a0504a')]; }
+  const hairCap = (c, y = 1.95) => [ball([-.025, y + .05, 0], .39, c, [1, .98, .98]), ball([.09, y + .17, 0], .2, c, [1.1, .6, 1.5])];
+  const belt = (c, b = '#e0b040', w = 1) => [lat([[0, 0], [.225, 0], [.235, .05], [.225, .1], [0, .1]], [0, 1.05, 0], c, [.8, 1, 1.12 * w]), bx([.185, 1.1, 0], [.04, .1, .12], b)];
+  const robe = (c, trim, l = .9) => [lat([[.19, 0], [.24, -.2], [.31, -l * .7], [.36, -l], [.32, -l + .02], [0, -l + .1]], [0, 1.08, 0], c, [.9, 1, 1]), lat([[.355, 0], [.375, .03], [.355, .09], [.33, .09]], [0, 1.08 - l, 0], trim, [.9, 1, 1]), bx([.235, .72, 0], [.03, .62, .1], trim, [0, 0, .19])];
+  const pauldron = (c, e, z) => [ball([0, 1.6, z * .33], .34, c, [1, .75, 1]), ['tor', { diameter: .3, thickness: .04 }, [0, 1.54, z * .35], e]];
+  const cape = (c, l = .95, w = .62) => [bx([-.2, 1.6 - l / 2, 0], [.05, l, w], c, [0, 0, -.1]), bx([-.25, 1.6 - l * .75, 0], [.05, l * .5, w * 1.2], c, [0, 0, -.16]), bx([-.13, 1.62, 0], [.14, .1, w * .9], c)];
+  const [HX, HY, HZ] = HAND;
+  const sword = (l, w, b, g, sc = 1) => [seg([HX - .14 * sc, HY, 0], [HX + .12, HY, 0], .055, .055, '#5a3a24'), ball([HX - .17 * sc, HY, 0], .09, g), bx([HX + .14, HY, 0], [.07, .08, .34 * sc], g), bx([HX + .16 + l / 2, HY, 0], [l, .035, w], b), bx([HX + .16 + l / 2, HY + .005, 0], [l * .92, .045, w * .28], '#9aa8c0'), ['cyl', { height: w * 1.1, diameterTop: 0, diameterBottom: w, tessellation: 4 }, [HX + .16 + l + w * .5, HY, 0], b, [.785, 0, -1.57], null]];
+  const staff = (c, ex) => [seg([HX, HY - .55, 0], [HX, HY + .95, 0], .06, .07, c), ...ex];
+  const HM = {}, man = (k, body, lc, lb, lw, aR, aL) => { HM[k] = [mk(body), mk(leg(lc, lb, lw)), mk(leg(lc, lb, lw)), mk(aR), mk(aL)]; HM[k].forEach(hide); };
+  man('war', [...torso('#b03a30', 1.22), bx([.17, 1.42, 0], [.1, .34, .42], '#aab4c6', [0, 0, .1]), bx([.2, 1.45, 0], [.08, .28, .06], '#d8b040', [0, 0, .1]), ...belt('#5a3a24', '#e0b040', 1.12), bx([.17, .85, 0], [.05, .42, .26], '#b03a30', [0, 0, .06]), bx([-.17, .85, 0], [.05, .42, .3], '#8e2c26', [0, 0, -.06]), ...pauldron('#b8c2d4', '#d8b040', 1), ...pauldron('#b8c2d4', '#d8b040', -1), ...head(skin, '#a8431c'), ...hairCap('#c8521f'), ball([-.13, 1.86, 0], .3, '#c8521f', [.8, 1.3, 1.1]), ball([.1, 1.78, 0], .22, '#c8521f', [1, .8, 1.15]), bx([.17, 1.86, 0], [.04, .03, .13], '#b8461a')], '#5a4a44', '#4a3020', 1.12, arm('#b03a30', skin, '#6a4428', 1.2, sword(1.25, .19, '#e6ecf6', '#d8b040', 1.2)), arm('#b03a30', skin, '#6a4428', 1.2));
+  man('rog', [...torso('#3a4a34', .95), bx([.15, 1.36, 0], [.06, .5, .1], '#6a4a2a', [.6, 0, 0]), ...belt('#6a4a2a', '#c0c8d0'), ball([.02, 1.02, .24], .15, '#6a4a2a'), lat([[.2, 0], [.27, -.18], [.24, -.3], [0, -.2]], [0, 1.06, 0], '#2f3d2a', [.8, 1, 1]), ...cape('#2a3626', .8, .5), ...head(skin, '#2a1c14'), bx([.14, 1.86, 0], [.1, .13, .22], '#7a2a2a'), lat([[.12, -.24], [.2, -.16], [.215, .03], [.18, .2], [.06, .3], [0, .31]], [-.05, 1.95, 0], '#2f3d2a', [1, 1, 1]), ball([-.03, 1.7, 0], .42, '#2f3d2a', [1, .5, 1.1]), ['cyl', { height: .26, diameterTop: 0, diameterBottom: .18 }, [-.2, 2.16, 0], '#2f3d2a', [0, 0, 1]]], '#33343e', '#2a2018', .95, arm('#3a4a34', '#6a4a2a', '#3a2a20', .92, sword(.5, .09, '#dfe8f0', '#8a8f9a', .6)), arm('#3a4a34', '#6a4a2a', '#3a2a20', .92, sword(.5, .09, '#dfe8f0', '#8a8f9a', .6)));
+  man('cle', [...torso('#f4efe2', .92, skin2), ...robe('#f4efe2', '#e0b040'), ...belt('#e0b040', '#fff4c0'), bx([.17, 1.4, 0], [.05, .3, .06], '#e0b040'), bx([.18, 1.46, 0], [.05, .06, .2], '#e0b040'), lat([[.1, .1], [.24, .02], [.31, -.12], [.28, -.13], [0, 0]], [0, 1.62, 0], '#5a8fd0', [.85, 1, 1.1]), ...head(skin2, '#c89a40'), ...hairCap('#f0cc68'), ball([-.13, 1.72, 0], .36, '#f0cc68', [.75, 1.7, 1.1]), ball([-.15, 1.42, 0], .28, '#e4bc54', [.6, 1.7, 1.1]), ['tor', { diameter: .37, thickness: .03 }, [.01, 2.05, 0], '#ffe58a', [0, 0, -.1]], ball([.2, 2.07, 0], .05, '#7ad0ff')], '#e8e0d0', '#c8a878', .85, arm('#f4efe2', '#f4efe2', skin2, .88, staff('#e0b040', [['tor', { diameter: .36, thickness: .05, tessellation: 18 }, [HX, HY + 1.14, 0], '#ffe58a', [1.57, 0, 0]], ball([HX, HY + 1.14, 0], .17, '#ffffff'), bx([HX, HY + 1.4, 0], [.05, .16, .05], '#ffe58a')])), arm('#f4efe2', '#f4efe2', skin2, .88));
+  man('mag', [...torso('#34489e', 1), ...robe('#34489e', '#8ac8ff'), ...belt('#7a4a2a', '#e0b040'), lat([[.1, .1], [.25, .02], [.33, -.16], [.3, -.17], [0, 0]], [0, 1.63, 0], '#283878', [.85, 1, 1.1]), ...head(skin, '#e4e4ee'), ball([-.03, 1.94, 0], .37, '#dcdce8', [.95, 1.1, 1]), lat([[.03, -.42], [.07, -.3], [.12, -.1], [.1, .02], [0, .03]], [.12, 1.84, 0], '#f0f0f8', [.7, 1, 1]), seg([.2, 1.87, .02], [.19, 1.8, .1], .05, .02, '#f0f0f8'), seg([.2, 1.87, -.02], [.19, 1.8, -.1], .05, .02, '#f0f0f8'), ['cyl', { height: .035, diameter: .78, tessellation: 20 }, [0, 2.09, 0], '#283878', [0, 0, -.06]], ['cyl', { height: .07, diameter: .4, tessellation: 14 }, [0, 2.13, 0], '#e0b040'], seg([0, 2.1, 0], [-.05, 2.42, 0], .38, .22, '#34489e'), seg([-.05, 2.42, 0], [-.2, 2.66, 0], .22, .03, '#34489e')], '#34489e', '#5a3a24', .9, arm('#34489e', '#34489e', skin, .95, staff('#6a4a30', [ball([HX, HY + 1.12, 0], .22, '#7ae0ff'), seg([HX, HY + .92, 0], [HX + .15, HY + 1.12, 0], .05, .04, '#6a4a30'), seg([HX + .15, HY + 1.12, 0], [HX + .06, HY + 1.28, 0], .04, .02, '#6a4a30'), seg([HX, HY + .92, 0], [HX - .15, HY + 1.12, 0], .05, .04, '#6a4a30'), seg([HX - .15, HY + 1.12, 0], [HX - .06, HY + 1.28, 0], .04, .02, '#6a4a30')])), arm('#34489e', '#34489e', skin, .95));
+  man('ran', [...torso('#2f7a5a', .95, skin2), bx([.14, 1.38, 0], [.06, .52, .07], '#7a5230', [-.6, 0, 0]), ...belt('#7a5230', '#e0b040'), lat([[.2, 0], [.29, -.2], [.27, -.3], [0, -.2]], [0, 1.06, 0], '#24604a', [.85, 1, 1]), ['cyl', { height: .56, diameterTop: .2, diameterBottom: .15 }, [-.24, 1.5, .08], '#7a5230', [.35, 0, .12]], ...[-.05, .02, .08].flatMap(z => [seg([-.27, 1.7, z - .02], [-.3, 1.95, z - .1], .02, .02, '#e8dcc0'), bx([-.3, 1.94, z - .1], [.02, .1, .06], '#ff8a6a')]), ...head(skin2, '#6a3a1c'), ...hairCap('#7a441f'), ball([-.18, 1.95, 0], .2, '#7a441f'), seg([-.22, 1.95, 0], [-.3, 1.55, 0], .15, .04, '#7a441f'), lat([[.24, -.02], [.21, .02], [.18, .13], [.08, .19], [0, .2]], [0, 2.07, 0], '#24604a', [1.15, 1, .95]), seg([.02, 2.14, -.16], [-.3, 2.42, -.2], .06, .01, '#ff8a6a')], '#6a5438', '#4a3222', .9, arm('#2f7a5a', skin2, '#7a5230', .88), arm('#2f7a5a', '#7a5230', skin2, .88, [...[-1, 1].flatMap(s => [seg([HX + .06, HY, 0], [HX + .02, HY + s * .38, 0], .06, .05, '#8a5a30'), seg([HX + .02, HY + s * .38, 0], [HX - .14, HY + s * .64, 0], .05, .025, '#8a5a30'), seg([HX - .14, HY + s * .64, 0], [HX - .14, HY, 0], .012, .012, '#f0f0f0')])]));
+  man('kni', [...torso('#a4b0c8', 1.2), lat([[.2, 0], [.26, .12], [.24, .3], [.1, .36], [0, .36]], [.02, 1.3, 0], '#c4cfe4', [.85, 1, 1.15]), bx([.225, 1.45, 0], [.03, .3, .03], '#8492b0'), ...belt('#3a4a78', '#e0b040', 1.1), lat([[.2, 0], [.31, -.24], [.28, -.26], [0, -.1]], [0, 1.07, 0], '#8c9ab6', [.85, 1, 1.05]), bx([.2, .86, 0], [.04, .36, .22], '#2f58c0', [0, 0, .12]), ...pauldron('#c4cfe4', '#e0b040', 1), ...pauldron('#c4cfe4', '#e0b040', -1), ...cape('#2f58c0', 1.1, .6), lat([[0, -.25], [.13, -.24], [.18, -.12], [.195, .04], [.165, .17], [.09, .25], [0, .27]], [.01, 1.95, 0], '#c4cfe4', [1.1, 1, 1]), bx([.19, 1.98, 0], [.05, .035, .26], dkc), bx([.21, 1.85, 0], [.04, .2, .035], '#8492b0'), ...[-.05, 0, .05].map(y => bx([.2, 1.84 + y, .06], [.03, .014, .06], dkc)), ...[-.05, 0, .05].map(y => bx([.2, 1.84 + y, -.06], [.03, .014, .06], dkc)), ['tor', { diameter: .4, thickness: .03 }, [.01, 2.05, 0], '#e0b040'], seg([.02, 2.2, 0], [-.12, 2.4, 0], .09, .14, '#2f58c0'), seg([-.12, 2.4, 0], [-.36, 2.18, 0], .15, .04, '#2f58c0')], '#8c9ab6', '#aab6cc', 1.15, arm('#a4b0c8', '#a4b0c8', '#8492b0', 1.15, sword(.92, .13, '#eef2fa', '#e0b040')), arm('#a4b0c8', '#a4b0c8', '#8492b0', 1.15, [['cyl', { height: .06, diameter: .8, tessellation: 6 }, [HX + .1, HY + .12, .02], '#2f58c0', [0, 0, 1.57], null], ['cyl', { height: .07, diameter: .62, tessellation: 6 }, [HX + .115, HY + .12, .02], '#c4cfe4', [0, 0, 1.57]], bx([HX + .16, HY + .12, .02], [.03, .5, .07], '#e0b040'), bx([HX + .16, HY + .16, .02], [.03, .07, .36], '#e0b040')]));
+  man('sum', [...torso('#4a2878', .92, skin2), ...robe('#4a2878', '#c88aff'), ...belt('#241438', '#e0a0ff'), ball([-.1, 1.66, 0], .46, '#361c5c', [.9, .5, 1.15]), bx([.18, 1.38, 0], [.04, .36, .04], '#c88aff'), ...head(skin2, '#e8e0f4'), ...hairCap('#e8e0f4'), ball([-.14, 1.72, 0], .34, '#e8e0f4', [.7, 1.7, 1.1]), ['tor', { diameter: .36, thickness: .035 }, [.01, 2.04, 0], '#8a5ac0', [0, 0, -.1]], ...[1, -1].flatMap(s => [seg([.02, 2.06, s * .15], [-.04, 2.24, s * .27], .08, .055, '#3a2a48'), seg([-.04, 2.24, s * .27], [.08, 2.42, s * .24], .055, .01, '#3a2a48')])], '#4a2878', '#2a1a3a', .85, arm('#4a2878', '#4a2878', skin2, .88, [ball([HX + .05, HY + .24, 0], .22, '#e0a0ff'), ['tor', { diameter: .36, thickness: .02 }, [HX + .05, HY + .24, 0], '#ffffff', [.5, 0, .4]]]), arm('#4a2878', '#4a2878', skin2, .88, [bx([HX + .08, HY + .06, 0], [.32, .07, .4], '#7a3ac0', [0, 0, .5]), bx([HX + .06, HY + .1, 0], [.28, .05, .36], '#fff0d8', [0, 0, .5])]));
+  man('dru', [...torso('#7a5a38', 1), lat([[.19, 0], [.3, -.34], [.34, -.55], [.3, -.52], [0, -.3]], [0, 1.08, 0], '#4f6f2c', [.9, 1, 1]), ...belt('#5a3a22', '#a0e070'), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i / 8 * 6.283; return ball([Math.cos(a) * .17, 1.6, Math.sin(a) * .27], .22, i % 2 ? '#5f8a34' : '#7aa846', [.9, .45, .9]); }), seg([.14, 1.6, .14], [.19, 1.38, 0], .025, .025, '#e8d8a8'), ball([.2, 1.36, 0], .08, '#8ee05a'), ...head(skin, '#5a3820'), ...hairCap('#6a4426'), ball([-.13, 1.74, 0], .36, '#6a4426', [.75, 1.6, 1.1]), ball([.09, 1.78, 0], .2, '#6a4426', [1, 1, 1.1]), ...[1, -1].flatMap(s => [seg([0, 2.12, s * .11], [-.08, 2.38, s * .24], .055, .045, '#d8c090'), seg([-.08, 2.38, s * .24], [.02, 2.62, s * .3], .045, .015, '#d8c090'), seg([-.06, 2.32, s * .21], [.1, 2.44, s * .24], .035, .01, '#d8c090'), seg([-.08, 2.38, s * .24], [-.18, 2.56, s * .36], .035, .01, '#d8c090')])], '#5a4430', '#6a5a3a', 1, arm('#7a5a38', skin, skin, 1, staff('#7a5230', [seg([HX, HY + .92, 0], [HX + .16, HY + 1.16, 0], .06, .03, '#7a5230'), seg([HX, HY + .92, 0], [HX - .14, HY + 1.2, .05], .06, .03, '#7a5230'), ball([HX + .01, HY + 1.14, 0], .18, '#8ee05a'), ball([HX + .18, HY + 1.2, .03], .12, '#5f8a34', [1.4, .5, 1]), ball([HX - .15, HY + 1.24, 0], .12, '#7aa846', [1.4, .5, 1])])), arm('#7a5a38', skin, skin, 1));
+  man('alc', [...torso('#e8dcc4', 1), bx([.17, 1.36, 0], [.06, .44, .34], '#8a5630', [0, 0, .06]), bx([.21, .86, 0], [.04, .46, .38], '#8a5630', [0, 0, .1]), ...belt('#5a3822', '#d8b040'), ...[.14, .02, -.12].map((z, i) => seg([.24, 1.02, z], [.24, 1.13, z], .07, .06, ['#ff7a4a', '#5ab8ff', '#8ee05a'][i])), ['cyl', { height: .56, diameter: .3, tessellation: 12 }, [-.3, 1.4, 0], '#b8783a'], ['cyl', { height: .3, diameter: .31, tessellation: 12 }, [-.3, 1.42, 0], '#7affc0'], ball([-.3, 1.68, 0], .3, '#b8783a', [1, .5, 1]), seg([-.3, 1.72, .08], [-.05, 1.62, .3], .05, .05, '#8a8f9a'), ...head(skin, '#b8b8c4'), ball([-.05, 2, 0], .38, '#c4c4d0', [.95, .95, 1.05]), ...[[-.1, 2.2, .1], [-.12, 2.2, -.1], [-.22, 2.05, .12], [-.22, 2.05, -.12], [.02, 2.2, 0]].map(p => ball(p, .17, '#c4c4d0')), ['tor', { diameter: .35, thickness: .035 }, [.0, 2.08, 0], '#5a3822'], ...[1, -1].map(s => ['cyl', { height: .07, diameter: .14, tessellation: 12 }, [.18, 2.1, s * .075], '#d8b040', [0, 0, 1.57]]), ...[1, -1].map(s => ['cyl', { height: .075, diameter: .1, tessellation: 12 }, [.185, 2.1, s * .075], '#7ae0ff', [0, 0, 1.57]]), seg([.19, 1.88, .02], [.18, 1.85, .09], .045, .015, '#c4c4d0'), seg([.19, 1.88, -.02], [.18, 1.85, -.09], .045, .015, '#c4c4d0')], '#6a5a4a', '#4a3222', 1, arm('#e8dcc4', '#e8dcc4', '#8a5630', .98, [ball([HX + .06, HY + .06, 0], .24, '#8aff9a'), seg([HX + .06, HY + .15, 0], [HX + .06, HY + .32, 0], .09, .08, '#e0f4ff'), seg([HX + .06, HY + .32, 0], [HX + .06, HY + .38, 0], .09, .1, '#8a5a30')]), arm('#e8dcc4', '#e8dcc4', '#8a5630', .98));
+  man('bar', [...torso('#b83a78', .98), bx([.17, 1.36, 0], [.05, .46, .14], '#fff0dc', [0, 0, .06]), ...[1.24, 1.36, 1.48].map(y => ball([.2, y, 0], .04, '#e0b040')), ...belt('#5a2a4a', '#e0b040'), lat([[.2, 0], [.28, -.2], [.25, -.24], [0, -.14]], [0, 1.06, 0], '#8e2a5c', [.85, 1, 1]), ...cape('#e0b040', .85, .5), lat([[.09, .08], [.19, .03], [.2, -.03], [0, 0]], [.01, 1.7, 0], '#fff0dc', [.95, 1, 1.05]), ...head(skin2, '#3a2030'), ...hairCap('#4a2838'), ball([-.13, 1.82, 0], .32, '#4a2838', [.8, 1.2, 1.1]), ['cyl', { height: .035, diameter: .6, tessellation: 18 }, [0, 2.1, 0], '#8e2a5c', [.1, 0, .08]], ['cyl', { height: .18, diameterTop: .32, diameterBottom: .38, tessellation: 14 }, [-.01, 2.19, 0], '#8e2a5c', [.1, 0, .08]], seg([-.02, 2.18, -.19], [-.24, 2.46, -.28], .05, .09, '#ffffff'), seg([-.24, 2.46, -.28], [-.46, 2.4, -.3], .09, .01, '#ffffff')], '#4a3a6a', '#5a2a3a', .92, arm('#b83a78', '#fff0dc', skin2, .92), arm('#b83a78', '#fff0dc', skin2, .92, [ball([HX - .02, HY + .04, -.36], .42, '#c07a34', [.45, 1, 1.15]), ['cyl', { height: .02, diameter: .13, tessellation: 12 }, [HX + .08, HY + .04, -.34], dkc, [0, 0, 1.57]], bx([HX + .03, HY + .1, .1], [.05, .07, .62], '#6a4022', [-.12, 0, 0]), bx([HX + .03, HY + .16, .44], [.06, .1, .14], '#4a2a16', [-.3, 0, 0])]));
+  // 召喚物和巨熊
+  const PET = {
+    wolf: mk([['box', { width: 1, height: .45, depth: .42 }, [0, .6, 0], '#a58ae0'], ['box', { width: .42, height: .4, depth: .4 }, [.62, .82, 0], '#c4aef4'], ['box', { width: .28, height: .18, depth: .2 }, [.9, .74, 0], '#c4aef4'], ['cyl', { height: .24, diameterTop: 0, diameterBottom: .15 }, [.55, 1.12, .13], '#8a6ad0'], ['cyl', { height: .24, diameterTop: 0, diameterBottom: .15 }, [.55, 1.12, -.13], '#8a6ad0'], ['cyl', { height: .7, diameterTop: .05, diameterBottom: .22 }, [-.75, .85, 0], '#8a6ad0', [0, 0, .9]], ...[[.35, .15], [.35, -.15], [-.35, .15], [-.35, -.15]].map(([x, z]) => ['box', { width: .14, height: .42, depth: .14 }, [x, .21, z], '#8a6ad0'])]),
+    garg: mk([['box', { width: .8, height: 1.1, depth: 1.1 }, [0, .9, 0], '#7f8aa0'], ['box', { width: .6, height: .5, depth: .6 }, [.1, 1.7, 0], '#98a4bc'], ['box', { width: .2, height: 1.5, depth: 1.5 }, [.6, .95, 0], '#66708a'], ['box', { width: .1, height: .5, depth: .5 }, [.72, 1.05, 0], '#d08aff', [.78, 0, 0]], ['box', { width: .7, height: .4, depth: .9 }, [0, .2, 0], '#66708a']]),
+    colo: mk([['box', { width: 1.7, height: 1.9, depth: 2.4 }, [0, 2.6, 0], '#6d5a94'], ['box', { width: 1, height: .9, depth: 1 }, [.3, 3.9, 0], '#8a74b8'], ['box', { width: .8, height: 2.2, depth: .8 }, [.3, 2, 1.65], '#5a4880'], ['box', { width: .8, height: 2.2, depth: .8 }, [.3, 2, -1.65], '#5a4880'], ['box', { width: .75, height: 1.6, depth: .75 }, [0, .8, .65], '#5a4880'], ['box', { width: .75, height: 1.6, depth: .75 }, [0, .8, -.65], '#5a4880'], ['box', { width: .1, height: .16, depth: .7 }, [.82, 4, 0], '#ffe07a'], ['sph', { diameter: .8 }, [.75, 2.7, 0], '#ffe07a']]),
+    bear: mk([['sph', { diameter: 1.7, segments: 7 }, [0, 1.1, 0], '#8a5a34', null, [1, 1, .95]], ['sph', { diameter: 1.05, segments: 7 }, [.65, 1.95, 0], '#9c6a40'], ['sph', { diameter: .5 }, [1.1, 1.8, 0], '#e0c0a0'], ['sph', { diameter: .2 }, [1.33, 1.88, 0], dkc], ['sph', { diameter: .38 }, [.5, 2.45, .38], '#8a5a34'], ['sph', { diameter: .38 }, [.5, 2.45, -.38], '#8a5a34'], ['sph', { diameter: .13 }, [1.12, 2.1, .22], dkc], ['sph', { diameter: .13 }, [1.12, 2.1, -.22], dkc], ['sph', { diameter: .6 }, [.7, 1, .75], '#7a4c2a'], ['sph', { diameter: .6 }, [.7, 1, -.75], '#7a4c2a'], ['sph', { diameter: .6 }, [0, .3, .5], '#7a4c2a'], ['sph', { diameter: .6 }, [0, .3, -.5], '#7a4c2a'], ['sph', { diameter: .5 }, [.1, 1.95, 0], '#6ac04a']]),
   };
-  for (const k in HM) { hide(HM[k].b); hide(HM[k].w); }
+  for (const k in PET) hide(PET[k]);
 
   // ---------- 怪物 ----------
   const dk = '#1a1028';
+  // 哥布林: 有手有腳的人形. 敵人多, 所以只做兩個跑步姿勢輪流顯示 (m2), 不逐隻動手腳
+  function gob(sc, king) {
+    const g = king ? '#5f8f3a' : '#7aa84a', c = king ? '#8a2f3a' : '#8a5a34', hd = 1.78;
+    const body = [...torso(c, king ? 1.25 : 1, g), ...belt('#4a3020', '#b8b0a0', king ? 1.15 : 1), lat([[.2, 0], [.27, -.22], [.24, -.26], [0, -.15]], [0, 1.06, 0], king ? '#5a2028' : '#6a4428', [.85, 1, 1]), ball([.03, hd, 0], .42, g, [1, .95, 1.02]), ball([.13, hd - .13, 0], .26, g, [1, .7, 1.1]), ['cyl', { height: .26, diameterTop: .02, diameterBottom: .12, tessellation: 7 }, [.32, hd - .02, 0], g, [0, 0, -1.75]], ...[1, -1].flatMap(q => [seg([0, hd + .02, q * .17], [-.1, hd + .16, q * .52], .16, .02, g), ball([.19, hd + .06, q * .09], .1, '#ffe06a', [.6, 1, 1]), ball([.225, hd + .06, q * .09], .045, dk, [.6, 1, 1]), bx([.2, hd + .13, q * .09], [.04, .03, .12], '#3f5a24', [q * -.35, 0, 0]), seg([.23, hd - .16, q * .07], [.245, hd - .08, q * .075], .035, .01, '#fff4e0')]), ...(king ? [...pauldron('#6a6478', '#d8a83a', 1), ...pauldron('#6a6478', '#d8a83a', -1), ['cyl', { height: .1, diameter: .42, tessellation: 12 }, [.01, hd + .2, 0], '#ffcf5c'], ...[0, 1, 2, 3, 4].map(i => { const a = i / 5 * 6.283; return ['cyl', { height: .16, diameterTop: 0, diameterBottom: .1, tessellation: 5 }, [.01 + Math.cos(a) * .18, hd + .31, Math.sin(a) * .18], '#ffcf5c']; })] : [bx([.16, 1.38, .05], [.05, .4, .09], '#4a3020', [.7, 0, 0])])];
+    const wp = king ? [seg([HX - .1, HY, 0], [HX + .75, HY, 0], .07, .06, '#5a3a24'), ...[1, -1].map(q => ['cyl', { height: .05, diameter: .5, tessellation: 3 }, [HX + .62, HY, q * .16], '#c0c8d6', [0, q * 1.57, 0]])] : [seg([HX - .08, HY, 0], [HX + .1, HY, 0], .055, .055, '#4a3020'), bx([HX + .32, HY, 0], [.45, .035, .1], '#c8ccd6'), bx([HX + .55, HY, .05], [.16, .035, .09], '#c8ccd6', [0, -.6, 0])];
+    return [.75, -.75].map(w => {
+      const put = (l, x, y, z, r) => { const m = mk(l); m.position.set(x, y, z); m.rotation.z = r; m.bakeCurrentTransformIntoVertices(); return m; }, wd = king ? .36 : .3;
+      const m = B.Mesh.MergeMeshes([put(body, 0, 0, 0, -.12), put(leg(g, '#4a3020', .95), 0, 1, .12, w), put(leg(g, '#4a3020', .95), 0, 1, -.12, -w), put(arm(king ? c : g, g, g, king ? 1.2 : 1, wp), .12, 1.52, -wd, .75 - w * .6), put(arm(king ? c : g, g, g, king ? 1.2 : 1), .12, 1.52, wd, .3 + w * .5)], true, true);
+      m.scaling.setAll(sc); m.bakeCurrentTransformIntoVertices(); m.material = vmat; m.isPickable = false; return m;
+    });
+  }
   const FOE = {
     slime: { n: '水史萊姆', el: 'water', hp: 24, dmg: 6, sp: 2.1, r: .55, m: mk([['sph', { diameter: 1.2, segments: 8 }, [0, .45, 0], '#4aa8f0', null, [1, .78, 1]], ['sph', { diameter: .4 }, [-.1, .85, .15], '#a8dcff'], ['sph', { diameter: .18 }, [.5, .55, .2], dk], ['sph', { diameter: .18 }, [.5, .55, -.2], dk]]) },
-    shroom: { n: '菇菇兵', el: 'wood', hp: 36, dmg: 8, sp: 1.8, r: .55, m: mk([['cyl', { height: .8, diameterTop: .5, diameterBottom: .7 }, [0, .4, 0], '#efe2c4'], ['sph', { diameter: 1.4, segments: 8 }, [0, .95, 0], '#6ab04a', null, [1, .6, 1]], ['sph', { diameter: .32 }, [.3, 1.28, .25], '#f4f0d0'], ['sph', { diameter: .28 }, [-.2, 1.32, -.3], '#f4f0d0'], ['sph', { diameter: .14 }, [.32, .52, .15], dk], ['sph', { diameter: .14 }, [.32, .52, -.15], dk]]) },
+    goblin: { n: '哥布林兵', el: 'wood', hp: 34, dmg: 8, sp: 1.95, r: .5, m2: gob(.92, 0) },
     ember: { n: '火靈', el: 'fire', hp: 27, dmg: 8, sp: 1.7, r: .5, rg: 7, m: mk([['sph', { diameter: .9, segments: 6 }, [0, .8, 0], '#ff7a2a'], ['cyl', { height: 1, diameterTop: 0, diameterBottom: .7 }, [-.05, 1.4, 0], '#ffb03a', [0, 0, .15]], ['cyl', { height: .5, diameterTop: .5, diameterBottom: 0 }, [0, .3, 0], '#d8402a'], ['sph', { diameter: .16 }, [.4, .85, .17], '#fff4c0'], ['sph', { diameter: .16 }, [.4, .85, -.17], '#fff4c0']]) },
     bat: { n: '雷蝠', el: 'thunder', hp: 17, dmg: 5, sp: 3.5, r: .45, fly: 1, m: mk([['sph', { diameter: .7 }, [0, 0, 0], '#7a5ae0'], ['box', { width: .5, height: .06, depth: 1 }, [-.05, .12, .72], '#a68cff', [-.35, 0, 0]], ['box', { width: .5, height: .06, depth: 1 }, [-.05, .12, -.72], '#a68cff', [.35, 0, 0]], ['cyl', { height: .3, diameterTop: 0, diameterBottom: .18 }, [.05, .42, .17], '#7a5ae0'], ['cyl', { height: .3, diameterTop: 0, diameterBottom: .18 }, [.05, .42, -.17], '#7a5ae0'], ['sph', { diameter: .13 }, [.3, .06, .13], '#fff06a'], ['sph', { diameter: .13 }, [.3, .06, -.13], '#fff06a']]) },
     golem: { n: '石偶', el: null, hp: 125, dmg: 16, sp: 1.25, r: .95, gem: 4, xp: 4, m: mk([['box', { width: 1.1, height: 1.2, depth: 1.5 }, [0, 1.2, 0], '#8a86a0'], ['box', { width: .7, height: .6, depth: .7 }, [.15, 2, 0], '#a09cb8'], ['box', { width: .5, height: 1.2, depth: .5 }, [.1, .95, 1.05], '#77738e'], ['box', { width: .5, height: 1.2, depth: .5 }, [.1, .95, -1.05], '#77738e'], ['box', { width: .45, height: .6, depth: .45 }, [0, .3, .4], '#77738e'], ['box', { width: .45, height: .6, depth: .45 }, [0, .3, -.4], '#77738e'], ['box', { width: .08, height: .12, depth: .45 }, [.52, 2.02, 0], '#5ff0e0'], ['box', { width: .08, height: .4, depth: .4 }, [.57, 1.25, 0], '#5ff0e0', [.78, 0, 0]]]) },
-    king: { n: '巨菇王', el: 'wood', hp: 1300, dmg: 24, sp: 1.6, r: 1.7, boss: 1, gem: 40, xp: 25, m: mk([['cyl', { height: 2.2, diameterTop: 1.6, diameterBottom: 2.3 }, [0, 1.1, 0], '#efe2c4'], ['sph', { diameter: 4.6, segments: 8 }, [0, 2.7, 0], '#b8405a', null, [1, .55, 1]], ...[[1, 3.75, .8], [-.6, 3.85, 1], [-.9, 3.8, -.8], [1.1, 3.7, -.7]].map(p => ['sph', { diameter: .75 }, p, '#ffeccc']), ['cyl', { height: .8, diameterTop: 1.3, diameterBottom: .9 }, [0, 4.25, 0], '#ffcf5c'], ['sph', { diameter: .4 }, [1.05, 1.5, .42], dk], ['sph', { diameter: .4 }, [1.05, 1.5, -.42], dk], ['box', { width: .1, height: .14, depth: .8 }, [1.06, .95, 0], dk]]) },
+    king: { n: '哥布林王', el: 'wood', hp: 1200, dmg: 24, sp: 1.6, r: 1.4, boss: 1, gem: 40, xp: 25, m2: gob(2.1, 1) },
     lord: { n: '枯木魔王', el: 'wood', hp: 3800, dmg: 32, sp: 1.7, r: 1.9, boss: 2, gem: 0, xp: 0, m: mk([['cyl', { height: 3.4, diameterTop: 1.5, diameterBottom: 2.4 }, [0, 2, 0], '#4a3448'], ['cyl', { height: 2.6, diameterTop: .15, diameterBottom: .5 }, [0, 4.4, .9], '#5d4460', [.5, 0, 0]], ['cyl', { height: 2.6, diameterTop: .15, diameterBottom: .5 }, [0, 4.4, -.9], '#5d4460', [-.5, 0, 0]], ['cyl', { height: 1.4, diameterTop: .1, diameterBottom: .3 }, [.2, 5, 1.9], '#5d4460', [1.2, 0, 0]], ['cyl', { height: 1.4, diameterTop: .1, diameterBottom: .3 }, [.2, 5, -1.9], '#5d4460', [-1.2, 0, 0]], ['cyl', { height: 2.8, diameterTop: .7, diameterBottom: .3 }, [.8, 2, 1.6], '#5d4460', [.4, 0, .5]], ['cyl', { height: 2.8, diameterTop: .7, diameterBottom: .3 }, [.8, 2, -1.6], '#5d4460', [-.4, 0, .5]], ['sph', { diameter: .5 }, [.85, 2.9, .4], '#ff4ad0'], ['sph', { diameter: .5 }, [.85, 2.9, -.4], '#ff4ad0'], ['box', { width: .3, height: .3, depth: 1 }, [.95, 2.1, 0], '#ff4ad0'], ['sph', { diameter: 1 }, [-.7, 3.6, .3], '#6a2a8a'], ['sph', { diameter: .8 }, [-.6, 3.5, -.6], '#8a3aa8']]) },
   };
-  for (const k in FOE) { hide(FOE[k].m); FOE[k].pool = []; }
+  for (const k in FOE) { if (FOE[k].m2) FOE[k].m2.forEach(hide); else hide(FOE[k].m); FOE[k].pool = []; }
+  function foeNode(f) { if (!f.m2) return f.m.createInstance('e'); const n = new B.TransformNode('e', scene); n.fr = f.m2.map(m => { const q = m.createInstance('q'); q.position.setAll(0); q.parent = n; return q; }); return n; }
   const gem0 = hide(mk([['cyl', { height: .34, diameterTop: 0, diameterBottom: .4, tessellation: 5 }, [0, .17, 0], '#8af4ff'], ['cyl', { height: .34, diameterTop: .4, diameterBottom: 0, tessellation: 5 }, [0, -.17, 0], '#4ab0ff']]));
 
   // ---------- 特效 (物件池; 透明度用 visibility) ----------
@@ -248,16 +294,16 @@ button{font:inherit;color:inherit;cursor:pointer}
   const WAVES = 10, WT = 30, MAXF = 60;
   let S = null, run = false, joy = null, jv = { x: 0, z: 0 }; const keys = {};
   const ALT = [
-    { k: 'sum', n: '召喚祭壇', i: '🔯', c: '#c98bff', x: 0, z: 0, cost: n => [15, 30, 50, 75][n] || 60 + (n - 3) * 12 },
+    { k: 'sum', n: '召喚祭壇', i: '🔯', c: '#c98bff', x: 0, z: 0, cost: n => [10, 22, 38, 55][n] || 60 + (n - 3) * 12 },
     { k: 'pow', n: '戰鬥祭壇', i: '⚔️', c: '#ff8a6a', x: 0, z: 0, cost: n => 25 + n * 15 },
     { k: 'mag', n: '魔法祭壇', i: '📖', c: '#6fb8ff', x: 0, z: 0, cost: n => 25 + n * 13 },
   ];
   [90, 210, 330].forEach((a, i) => { const r = a * Math.PI / 180; ALT[i].x = Math.cos(r) * 22; ALT[i].z = Math.sin(r) * 22; });
   for (const A of ALT) {
-    A.pr = 2.3; const ox = A.x * 1.17, oz = A.z * 1.17; obst.push({ x: ox, z: oz, r: 1.3 });
+    A.pr = 2.3; const ox = A.x * 1.2, oz = A.z * 1.2; obst.push({ x: ox, z: oz, r: 1.9 });
     const st = mk([['cyl', { height: .5, diameter: 3, tessellation: 6 }, [0, .25, 0], '#6d6890'], ['cyl', { height: .4, diameter: 2.3, tessellation: 6 }, [0, .65, 0], '#837ea8'], ['box', { width: .5, height: 2.6, depth: .5 }, [0, 1.7, 1.15], '#6d6890', [-.12, 0, 0]], ['box', { width: .5, height: 2.6, depth: .5 }, [0, 1.7, -1.15], '#6d6890', [.12, 0, 0]], ['box', { width: .12, height: 1.6, depth: .14 }, [.27, 1.7, 1.15], A.c, [-.12, 0, 0]], ['box', { width: .12, height: 1.6, depth: .14 }, [.27, 1.7, -1.15], A.c, [.12, 0, 0]]]);
-    st.position.set(ox, 0, oz); st.rotation.y = -Math.atan2(-oz, -ox); st.freezeWorldMatrix();
-    A.cry = MB.CreatePolyhedron('c', { type: 1, size: .55 }, scene); A.cry.material = umat(A.c, .92); A.cry.position.set(ox, 2.2, oz); A.cry.isPickable = false;
+    st.scaling.setAll(1.45); st.position.set(ox, 0, oz); st.rotation.y = -Math.atan2(-oz, -ox); st.freezeWorldMatrix();
+    A.cry = MB.CreatePolyhedron('c', { type: 1, size: .75 }, scene); A.cry.material = umat(A.c, .92); A.cry.position.set(ox, 3.2, oz); A.cry.isPickable = false;
     const rg = MB.CreateTorus('t', { diameter: A.pr * 2, thickness: .14, tessellation: 40 }, scene); rg.position.set(A.x, .08, A.z); rg.material = umat(A.c); rg.isPickable = false;
     const ds = MB.CreateDisc('ds', { radius: A.pr, tessellation: 40 }, scene); ds.rotation.x = Math.PI / 2; ds.position.set(A.x, .05, A.z); ds.material = umat(A.c, .22); ds.isPickable = false;
     A.fill = MB.CreateDisc('fl', { radius: A.pr, tessellation: 40 }, scene); A.fill.rotation.x = Math.PI / 2; A.fill.position.set(A.x, .06, A.z); A.fill.material = umat(A.c, .5); A.fill.isPickable = false;
@@ -266,9 +312,9 @@ button{font:inherit;color:inherit;cursor:pointer}
   const later = (t, f) => S.q.push({ t, f });
 
   function newHero(cls, rar, lead) {
-    const c = CLS[cls], n = new B.TransformNode('h', scene), b = HM[cls].b.createInstance('b'), w = HM[cls].w.createInstance('w');
-    b.position.setAll(0); w.position.set(.2, .85, .55 * (cls === 'rog' ? 1 : 1)); if (cls === 'rog') w.position.z = -.55; b.parent = n; w.parent = n;
-    const m = RAR[rar].m, h = { cls, rar, lead, n, b, w, sh: shadow0.createInstance('s'), x: 0, z: 0, a: 0, mhp: c.hp * m * (lead ? 1.5 : 1), atk: c.atk * m, as: 1, sk: [1, 0, 0, 0, 0], cd: [0, 2, 3], mana: 0, sld: 0, down: 0, swing: 0, rage: 0, casts: 0, inv: 0, bob: rnd(0, 6), burst: null };
+    const c = CLS[cls], n = new B.TransformNode('h', scene), pt = HM[cls].map(m => { const q = m.createInstance('p'); q.parent = n; return q; }), wd = cls === 'war' || cls === 'kni' ? .34 : .29;
+    pt[0].position.setAll(0); pt[1].position.set(0, 1, .12); pt[2].position.set(0, 1, -.12); pt[3].position.set(0, 1.56, -wd); pt[4].position.set(0, 1.56, wd);
+    const m = RAR[rar].m, h = { cls, rar, lead, n, pt, sh: shadow0.createInstance('s'), x: 0, z: 0, a: 0, mhp: c.hp * m * (lead ? 1.9 : 1.25), atk: c.atk * m, as: 1, sk: [1, 0, 0, 0, 0], cd: [0, 2, 3], mana: 0, sld: 0, down: 0, swing: 0, rage: 0, casts: 0, inv: 0, bob: rnd(0, 6), burst: null };
     // 隊長開局會普攻, 技能 A 和絕招 (不然整局按不到絕招); 隊員依等級會 1~4 招
     if (lead) { h.sk[1] = 1; h.sk[4] = 1; } else for (let i = 0; i <= rar; i++) h.sk[i] = 1;
     h.hp = h.mhp; h.sh.scaling.setAll(1.2);
@@ -276,41 +322,43 @@ button{font:inherit;color:inherit;cursor:pointer}
     return h;
   }
   const lm = l => 1 + (l - 1) * .28;                       // 技能等級的傷害倍率
+  const TANK = { war: 1, kni: 1 }, HEAL = { cle: 1, dru: 1 }, isF = h => CLS[h.cls].front || h.bear > 0, spd = () => S.b.sp * (S.song.sp > 0 ? 1.3 : 1);
   const alive = () => S.hs.filter(h => !h.down);
   const has = (cls, i) => { const h = S.hs.find(q => q.cls === cls && !q.down); return h ? h.sk[i] : 0; };
   function atkOf(h) {
-    let a = h.atk * S.b.atk; if (h.cls === 'war' && h.sk[3]) a *= 1 + (1 - h.hp / h.mhp) * .6 * lm(h.sk[3]); if (h.rage > 0) a *= 1.2;
+    let a = h.atk * S.b.atk; if (h.cls === 'war' && h.sk[3]) a *= 1 + (1 - h.hp / h.mhp) * .6 * lm(h.sk[3]); if (h.rage > 0) a *= 1.2; if (h.bear > 0) a *= 1.6; if (S.song.atk > 0) a *= S.song.av;
     if (S.syn) a *= 1.12; return a;
   }
   function start(cls) {
     if (S) clearAll();
-    S = { hs: [], fs: [], gs: [], ps: [], zs: [], q: [], t: 0, wave: 0, wt: 0, spT: 0, gem: 0, xp: 0, lv: 1, kills: 0, b: { atk: 1, crit: .06, sp: 1, mag: 1, gem: 1, mana: 1, pay: 1 }, still: 0, syn: false, boss: null, pend: [], paid: 0 };
+    S = { hs: [], ms: [], song: { atk: 0, av: 1, sp: 0 }, inv: 0, fs: [], gs: [], ps: [], zs: [], q: [], t: 0, wave: 0, wt: 0, spT: 0, gem: 0, xp: 0, lv: 1, kills: 0, b: { atk: 1, crit: .06, sp: 1, mag: 1, gem: 1, mana: 1, pay: 1 }, still: 0, syn: false, boss: null, pend: [], paid: 0 };
     for (const A of ALT) { A.p = 0; A.num = 0; }
     const h = newHero(cls, 1, true); S.hs.push(h); S.L = h;
     cam.target.set(0, 0, 0); run = true; $('hud').hidden = false; $('party').hidden = false; for (const s of ['startScr', 'endScr', 'menuScr', 'pickScr']) $(s).hidden = true;
     nextWave(); party(); toast('打怪撿 💎，再站進祭壇的光圈召集隊員！', 4);
   }
-  function rmHero(h) { h.n.dispose(); h.sh.dispose(); h.el.remove(); }
+  const rmPet = m => { m.n.dispose(); m.sh.dispose(); m.el.remove(); };
+  function rmHero(h) { if (h.dome) freeFx(h.dome); h.n.dispose(); h.sh.dispose(); h.el.remove(); }
   function rmFoe(e) { e.n.setEnabled(false); e.sh.setEnabled(false); FOE[e.k].pool.push([e.n, e.sh]); }
-  function clearAll() { S.hs.forEach(rmHero); S.fs.forEach(rmFoe); S.gs.forEach(g => g.m.dispose()); S.ps.forEach(p => freeFx(p.m)); live.splice(0).forEach(f => freeFx(f.m)); S.zs.forEach(z => z.m && freeFx(z.m)); $('boss').hidden = true; }
+  function clearAll() { S.hs.forEach(rmHero); S.ms.forEach(rmPet); S.fs.forEach(rmFoe); S.gs.forEach(g => g.m.dispose()); S.ps.forEach(p => freeFx(p.m)); live.splice(0).forEach(f => freeFx(f.m)); S.zs.forEach(z => z.m && freeFx(z.m)); $('boss').hidden = true; }
 
   // ---------- 波次和生怪 ----------
   function nextWave() {
     S.wave++; S.wt = WT;
     if (S.wave === 5) spawnBoss('king'); else if (S.wave === WAVES) spawnBoss('lord'); else if (S.wave > 1) toast(`第 ${S.wave} 波`);
   }
-  function spawnBoss(k) { const e = foe(k); S.boss = e; toast(k === 'king' ? '⚠️ 巨菇王來了！' : '⚠️ 枯木魔王現身！打倒牠就贏了！', 3.5); snd('down'); }
+  function spawnBoss(k) { const e = foe(k); S.boss = e; toast(k === 'king' ? '⚠️ 哥布林王來了！' : '⚠️ 枯木魔王現身！打倒牠就贏了！', 3.5); snd('down'); }
   function foe(k, x, z) {
     const f = FOE[k], L = S.L;
     if (x == null) { let a, i = 0; do { a = rnd(0, 6.283); x = L.x + Math.cos(a) * 19; z = L.z + Math.sin(a) * 19; } while (Math.hypot(x, z) > R - 1 && ++i < 40); const d = Math.hypot(x, z); if (d > R - 1) { x *= (R - 1) / d; z *= (R - 1) / d; } }
-    const [n, sh] = f.pool.pop() || [f.m.createInstance('e'), shadow0.createInstance('s')]; n.setEnabled(true); sh.setEnabled(true); sh.scaling.setAll(f.r * 2.4);
-    const m = f.boss ? 1 : 1 + .2 * (S.wave - 1), e = { k, f, n, sh, x, z, a: 0, hp: f.hp * m, mhp: f.hp * m, dmg: f.dmg * .72 * (1 + .07 * (S.wave - 1)), cd: rnd(.3, 1), kx: 0, kz: 0, slow: 0, stun: 0, burn: 0, bt: 0, mk: null, mt: 0, pop: 0, ph: rnd(0, 6), sp: f.sp * rnd(.9, 1.1), bc: 4 };
+    const [n, sh] = f.pool.pop() || [foeNode(f), shadow0.createInstance('s')]; n.setEnabled(true); if (n.fr) n.fv = -1; sh.setEnabled(true); sh.scaling.setAll(f.r * 2.4);
+    const m = f.boss ? 1 : 1 + .17 * (S.wave - 1), e = { k, f, n, sh, x, z, a: 0, hp: f.hp * m, mhp: f.hp * m, dmg: f.dmg * .46 * (1 + .06 * (S.wave - 1)), cd: rnd(.3, 1), kx: 0, kz: 0, slow: 0, stun: 0, burn: 0, bt: 0, cor: 0, tau: 0, tby: null, mk: null, mt: 0, pop: 0, ph: rnd(0, 6), sp: f.sp * rnd(.9, 1.1), bc: 4 };
     S.fs.push(e); return e;
   }
   function spawn(dt) {
     S.spT -= dt; if (S.spT > 0) return; S.spT = .5;
-    const w = S.wave, want = Math.min(MAXF, 9 + w * 5) * (S.boss ? .6 : 1); if (S.fs.length >= want) return;
-    const ks = ['slime', 'slime', 'shroom']; if (w >= 2) ks.push('bat', 'bat'); if (w >= 3) ks.push('ember', 'shroom'); if (w >= 4) ks.push('ember'); if (w >= 6) ks.push('golem');
+    const w = S.wave, want = Math.min(MAXF, 6 + w * 4.5) * (S.boss ? .6 : 1); if (S.fs.length >= want) return;
+    const ks = ['slime', 'slime', 'goblin']; if (w >= 2) ks.push('bat', 'bat'); if (w >= 3) ks.push('ember', 'goblin'); if (w >= 4) ks.push('ember'); if (w >= 6) ks.push('golem');
     for (let i = 0; i < 1 + Math.floor(w / 2.5); i++) foe(pickOne(ks));
   }
 
@@ -320,6 +368,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     if (e.dead) return;
     const cr = o.crit || Math.random() < S.b.crit; if (cr) d *= 2;
     if (o.el && e.f.el) d *= WIN[o.el] === e.f.el ? 1.25 : WIN[e.f.el] === o.el ? .75 : 1;
+    if (e.cor > 0) d *= 1.3;
     d *= rnd(.9, 1.1); e.hp -= d; e.pop = .12;
     if (o.kb && !e.f.boss) { const a = Math.atan2(e.z - o.kz, e.x - o.kx); e.kx += Math.cos(a) * o.kb; e.kz += Math.sin(a) * o.kb; }
     if (cr) float(e.x, e.z, Math.round(d) + '!', '#ffd05a'); snd('hit');
@@ -329,7 +378,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   const near = (x, z, r) => S.fs.filter(e => !e.dead && Math.hypot(e.x - x, e.z - z) < r + e.f.r);
   // 屬性反應: 兩種屬性先後打中同一隻
   function react(e, a, b, d) {
-    const s = [a, b].sort().join('+'), base = Math.max(8, d * .7) + S.wave * 1.5;
+    const s = [a, b].sort().join('+'), ct = has('alc', 3), base = (Math.max(8, d * .7) + S.wave * 1.5) * (ct ? 1 + .5 * lm(ct) : 1);
     if (s === 'thunder+water') { float(e.x, e.z, '感電', '#ffe85a', 2.3); let p = e; for (const t of near(e.x, e.z, 6).filter(q => q !== e).slice(0, 4)) { beam(p.x, p.z, t.x, t.z, .25, '#ffe85a'); hit(t, base, { el: 'thunder', re: 1 }); p = t; } }
     else if (s === 'fire+wood') { float(e.x, e.z, '燃燒', '#ff8a3a', 2.3); e.burn = base * .5; e.bt = 4; }
     else if (s === 'fire+water') { float(e.x, e.z, '蒸氣爆發', '#e0f0ff', 2.3); boom(e.x, e.z, 2.6, '#e0f0ff'); for (const t of near(e.x, e.z, 2.6)) hit(t, base, { re: 1 }); }
@@ -342,17 +391,41 @@ button{font:inherit;color:inherit;cursor:pointer}
     let g = e.f.gem || (Math.random() < .7 ? 1 : 0); const st = has('rog', 3); if (st && Math.random() < .3 * lm(st)) g++; if (Math.random() < S.b.gem - 1) g++;
     for (let i = 0; i < Math.min(g, 10); i++) dropGem(e.x + rnd(-.6, .6) * (e.f.boss ? 4 : 1), e.z + rnd(-.6, .6) * (e.f.boss ? 4 : 1), g > 10 ? g / 10 : 1);
     ring(e.x, e.z, e.f.r * 2, '#ffffff', .25);
-    if (e.f.boss) { snd('boom'); boom(e.x, e.z, 5, '#ffcf5c', .8); if (S.boss === e) S.boss = null; if (e.k === 'lord') { S.won = true; for (const q of S.fs) if (!q.dead) { q.dead = true; ring(q.x, q.z, 1, '#fff'); } later(1.6, () => end(true)); } else toast('打倒巨菇王了！'); }
+    if (e.f.boss) { snd('boom'); boom(e.x, e.z, 5, '#ffcf5c', .8); if (S.boss === e) S.boss = null; if (e.k === 'lord') { S.won = true; for (const q of S.fs) if (!q.dead) { q.dead = true; ring(q.x, q.z, 1, '#fff'); } later(1.6, () => end(true)); } else toast('打倒哥布林王了！'); }
   }
   function dropGem(x, z, v) { if (S.gs.length > 130) { S.gs[Math.floor(Math.random() * S.gs.length)].v += v; return; } const d = Math.hypot(x, z); if (d > R - 1) { x *= (R - 1) / d; z *= (R - 1) / d; } const m = gem0.createInstance('g'); m.position.set(x, .4, z); S.gs.push({ x, z, v, m }); }
   function hurt(h, d) {
-    if (h.down || h.inv > 0 || S.won) return; if (S.syn) d *= .9;
+    if (h.pet) { h.hp -= d; return; }
+    if (h.down || h.inv > 0 || S.inv > 0 || S.won) return; if (S.syn) d *= .9;
+    if (h.guard > 0) d *= .4;
+    const kg = has('kni', 3); if (kg && h.cls !== 'kni') { const k = S.hs.find(q => q.cls === 'kni'); d *= .8; k.hp = Math.max(1, k.hp - d * .25 * .6 / lm(kg)); }
     if (h.sld > 0) { const s = Math.min(h.sld, d); h.sld -= s; d -= s; }
     h.hp -= d; if (h.lead && d > 0) snd('hurt');
     if (h.hp <= 0) {
-      h.hp = 0; h.burst = null; snd('down');
-      if (h.lead) { h.down = 999; h.n.rotation.z = 1.4; S.won = 'x'; later(1.2, () => end(false)); }
+      unbear(h); h.hp = 0; h.burst = null; snd('down');
+      if (h.lead && !S.used) { S.used = 1; h.hp = h.mhp * .6; h.inv = 3; ring(h.x, h.z, 7, '#ffe58a', .8); boom(h.x, h.z, 6, '#ffe58a', .6); snd('done'); for (const e of near(h.x, h.z, 7)) { e.stun = Math.max(e.stun, 1.5); hit(e, 25, { kb: 14, kx: h.x, kz: h.z }); } toast('🪶 鳳凰羽毛燃燒了，隊長重新站起來！（每局一次）', 3.5); }
+      else if (h.lead) { h.down = 999; h.n.rotation.z = 1.4; S.won = 'x'; later(1.2, () => end(false)); }
       else { const p = has('cle', 3); h.down = 20 * (p ? .5 / Math.sqrt(lm(p)) : 1); toast(`${CLS[h.cls].n}倒下了，等一下會復活`); }
+    }
+  }
+  function unbear(h) { if (!h.be) return; h.be.dispose(); h.be = null; h.bear = 0; h.mhp /= 3; h.hp = Math.min(h.mhp, h.hp / 3 + h.mhp * .3); h.pt.forEach(q => q.setEnabled(true)); }
+  // 召喚物: 狼會追咬, 石像兵擋在隊長前面吸引敵人, 巨像範圍重擊. 不佔隊伍名額
+  function pet(k, h, l) {
+    const n = PET[k].createInstance('pet'), m = { pet: 1, k, own: h, n, sh: shadow0.createInstance('s'), x: h.x + rnd(-1.2, 1.2), z: h.z + rnd(-1.2, 1.2), a: h.a, cd: 0, ph: 0, sw: 0, atk: atkOf(h) * lm(l) * S.b.mag, t: { wolf: 13, garg: 14, colo: 15 }[k] };
+    m.mhp = m.hp = h.mhp * { wolf: .5, garg: 2.4, colo: 6 }[k] * Math.sqrt(lm(l)); m.r = { wolf: .4, garg: .65, colo: 1.3 }[k]; m.sh.scaling.setAll(m.r * 2.6);
+    m.el = document.createElement('div'); m.el.className = 'hb'; m.el.innerHTML = '<i style="background:#d08aff"></i><u></u>'; lab.appendChild(m.el);
+    S.ms.push(m); ring(m.x, m.z, 1.8, '#d08aff'); return m;
+  }
+  function stepPets(dt) {
+    for (let i = S.ms.length - 1; i >= 0; i--) {
+      const m = S.ms[i], L = S.L; m.t -= dt; m.cd -= dt; m.ph += dt * 10; m.sw = Math.max(0, m.sw - dt * 4);
+      if (m.t <= 0 || m.hp <= 0) { const c = m.own.sk[3]; boom(m.x, m.z, c ? 2.6 : 1.2, '#d08aff'); if (c) { snd('boom'); for (const e of near(m.x, m.z, 2.6)) hit(e, m.atk * 1.6 * lm(c), { kb: 6, kx: m.x, kz: m.z }); } rmPet(m); S.ms.splice(i, 1); continue; }
+      let t = null, bd = 1e9; for (const e of S.fs) if (!e.dead) { const d = D(m, e) - e.f.r; if (d < bd && D(e, L) < 11) { bd = d; t = e; } }
+      const rg = { wolf: 1, garg: 1.4, colo: 2.6 }[m.k]; let tx = L.x, tz = L.z, stop = 2.2;
+      if (m.k === 'garg') { const a = L.ma ?? L.a, u = S.ms.filter(q => q.k === 'garg').indexOf(m); tx = L.x + Math.cos(a + u * .8) * 2.4; tz = L.z + Math.sin(a + u * .8) * 2.4; stop = .3; } else if (t) { tx = t.x; tz = t.z; stop = rg * .8 + t.f.r; }
+      const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz); m.mv = d > stop; if (m.mv) { const v = Math.min(d, { wolf: 7, garg: 5.5, colo: 3.6 }[m.k] * dt); m.x += dx / d * v; m.z += dz / d * v; m.a = Math.atan2(dz, dx); }
+      if (t && bd < rg) { m.a = Math.atan2(t.z - m.z, t.x - m.x); if (m.cd <= 0) { m.sw = 1; if (m.k === 'wolf') { m.cd = .7; hit(t, m.atk * .5); } else if (m.k === 'garg') { m.cd = 1.4; hit(t, m.atk * .5, { kb: 5, kx: m.x, kz: m.z }); } else { m.cd = 1.2; const x = m.x + Math.cos(m.a) * 2, z = m.z + Math.sin(m.a) * 2; boom(x, z, 3.2, '#ffe07a'); snd('boom'); for (const e of near(x, z, 3.2)) hit(e, m.atk * 2.6, { kb: 7, kx: m.x, kz: m.z }); } } }
+      push(m, m.r);
     }
   }
   const heal = (h, v) => { if (h.down) return; h.hp = Math.min(h.mhp, h.hp + v); };
@@ -365,7 +438,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       const p = S.ps[i]; p.t -= dt; let gone = p.t <= 0;
       if (p.home && !p.home.dead) p.a += clamp(angd(Math.atan2(p.home.z - p.z, p.home.x - p.x), p.a), -dt * 9, dt * 9);
       p.x += Math.cos(p.a) * p.v * dt; p.z += Math.sin(p.a) * p.v * dt; p.m.position.set(p.x, p.y, p.z);
-      if (p.foe) { for (const h of S.hs) if (!h.down && Math.hypot(h.x - p.x, h.z - p.z) < .65) { hurt(h, p.d); gone = true; break; } }
+      if (p.foe) { for (const h of [...S.hs, ...S.ms]) if (!h.down && Math.hypot(h.x - p.x, h.z - p.z) < (h.guard > 0 ? 2 : h.r || .65)) { if (h.guard > 0) { ring(p.x, p.z, .8, '#c4cfe6'); gone = true; break; } hurt(h, p.d); gone = true; break; } }
       else for (const e of S.fs) if (!e.dead && !p.hits.has(e) && Math.hypot(e.x - p.x, e.z - p.z) < e.f.r + .35) { p.hits.add(e); p.on(e, p); if (!p.pierce) { gone = true; break; } }
       if (gone) { freeFx(p.m); S.ps.splice(i, 1); }
     }
@@ -400,9 +473,33 @@ button{font:inherit;color:inherit;cursor:pointer}
       (h, t, p, l) => { const e = dense(h.x, h.z, 10, 3); if (!e) return 0; const x = e.x, z = e.z, r = 2.8 + l * .15; snd('cast'); zone(x, z, r, '#7ff0c0', 1.6); for (let i = 0; i < 6; i++) later(.2 + i * .22, () => { for (let j = 0; j < 3; j++) { const a = rnd(0, 6.28), q = rnd(0, r); drop(x + Math.cos(a) * q, z + Math.sin(a) * q, '#eafff4', .18, .14); } for (const u of near(x, z, r)) hit(u, p * .55); }); return 1; },
       (h, t, p, l) => { const e = dense(h.x, h.z, 7, 2.4); if (!e) return 0; const r = 2.4 + l * .15; ring(e.x, e.z, r, '#ffe85a', .6); for (const u of near(e.x, e.z, r)) { u.stun = Math.max(u.stun, u.f.boss ? .4 : 2 + l * .15); hit(u, p * .7, { el: 'thunder' }); } return 1; }],
   };
+  const ELS = ['fire', 'water', 'wood', 'thunder'], songT = l => { const e = has('bar', 3); return 6 * (e ? 1 + .4 * lm(e) : 1) * (1 + (l - 1) * .05); };
+  const swipe = (h, r, w, p, o) => { for (const e of near(h.x, h.z, r)) if (Math.abs(angd(Math.atan2(e.z - h.z, e.x - h.x), h.a)) < w) hit(e, p, { kx: h.x, kz: h.z, ...o }); };
+  Object.assign(ACT, {
+    kni: [
+      (h, t, p) => { h.swing = 1; slash(h, 2.6, '#d8e4ff'); for (const e of near(h.x, h.z, 2.5)) if (Math.abs(angd(Math.atan2(e.z - h.z, e.x - h.x), h.a)) < .9) { hit(e, p * .95, { kb: 2, kx: h.x, kz: h.z }); if (!e.f.boss) e.stun = Math.max(e.stun, .35); } return 1; },
+      (h, t, p, l) => { const r = 6 + l * .4, n = near(h.x, h.z, r); if (n.length < 2) return 0; ring(h.x, h.z, r, '#ff5a5a', .6); snd('cast'); for (const e of n) { e.tau = 3 + l * .3; e.tby = h; hit(e, p * .5); } h.sld = Math.max(h.sld, h.mhp * .12 * lm(l)); return 1; },
+      (h, t, p, l) => { if (!near(h.x, h.z, 6).length) return 0; h.guard = 4 + (l - 1) * .4; ring(h.x, h.z, 2, '#c4cfe6', .6); return 1; }],
+    sum: [
+      (h, t, p) => { h.swing = 1; shot({ x: h.x, z: h.z, a: h.a, v: 13, c: '#d08aff', s: .42, home: t, on: e => hit(e, p * 1.05) }); return 1; },
+      (h, t, p, l) => { if (S.ms.filter(m => m.k === 'wolf').length > 2) return 0; pet('wolf', h, l); pet('wolf', h, l); snd('cast'); return 1; },
+      (h, t, p, l) => { if (S.ms.some(m => m.k === 'garg')) return 0; pet('garg', h, l); snd('cast'); return 1; }],
+    dru: [
+      (h, t, p) => { h.swing = 1; if (h.bear > 0) { slash(h, 3.2, '#ffd0a0'); swipe(h, 3.1, 1.3, p * 1.1, { kb: 4 }); return 1; } beam(h.x, h.z, t.x, t.z, .22, '#8ee05a'); for (const e of near(t.x, t.z, 1.3)) hit(e, p * .9, { el: 'wood' }); return 1; },
+      (h, t, p, l) => { const e = dense(h.x, h.z, 8, 2.8); if (!e) return 0; const r = 2.8 + l * .15; zone(e.x, e.z, r, '#5aa03a', 2); ring(e.x, e.z, r, '#8ee05a', .6); snd('cast'); for (const u of near(e.x, e.z, r)) { u.stun = Math.max(u.stun, u.f.boss ? .4 : 1.8 + l * .15); hit(u, p * .8, { el: 'wood' }); } return 1; },
+      (h, t, p, l) => { const q = lowest(); if (q.hp > q.mhp * .85) return 0; const x = q.x, z = q.z, r = 2.8, v = .035 * lm(l) * S.b.mag; zone(x, z, r, '#8affa0', 6, dt => { for (const k of S.hs) if (!k.down && Math.hypot(k.x - x, k.z - z) < r) heal(k, k.mhp * v * dt); }); ring(x, z, r, '#8affa0'); snd('heal'); return 1; }],
+    alc: [
+      (h, t, p) => { h.swing = 1; const el = pickOne(ELS), c = EC[el]; shot({ x: h.x, z: h.z, a: h.a, v: 12, c, s: .45, home: t, on: e => { boom(e.x, e.z, 1.5, c, .25); for (const u of near(e.x, e.z, 1.2)) hit(u, p * .85, { el }); } }); return 1; },
+      (h, t, p, l) => { const e = dense(h.x, h.z, 8, 2.8); if (!e) return 0; const r = 2.8 + l * .15; zone(e.x, e.z, r, '#c8ff3a', 1.2); snd('cast'); for (const u of near(e.x, e.z, r)) { u.cor = 5; hit(u, p * .8); } return 1; },
+      (h, t, p, l) => { const e = dense(h.x, h.z, 8, 2.8); if (!e) return 0; const x = e.x, z = e.z, r = 3 + l * .15; zone(x, z, r, '#ff9ad0', .9); later(.9, () => { boom(x, z, r, '#ff9ad0', .45); snd('boom'); for (const u of near(x, z, r)) hit(u, p * 2.7, { kb: 6, kx: x, kz: z }); }); return 1; }],
+    bar: [
+      (h, t, p) => { h.swing = 1; for (let i = 0; i < 3; i++) fx('arc', '#ff9ad0', h.x, .8, h.z, .3 + i * .08, (m, k) => { m.rotation.y = -h.a; m.scaling.setAll((1.6 + i * 1.6) * (.6 + .4 * k)); m.visibility = .45 * (1 - k); }); swipe(h, 5, .75, p * .85, { kb: 2.5 }); return 1; },
+      (h, t, p, l) => { S.song.atk = songT(l); S.song.av = 1 + .22 * lm(l); for (const q of alive()) ring(q.x, q.z, 1.5, '#ff8a6a', .6); float(h.x, h.z, '♪ 戰歌', '#ffb09a', 2.6); snd('lv'); return 1; },
+      (h, t, p, l) => { S.song.sp = songT(l); for (const q of alive()) ring(q.x, q.z, 1.5, '#8af4ff', .6); float(h.x, h.z, '♪ 疾行曲', '#8af4ff', 2.6); snd('lv'); return 1; }],
+  });
   function arrow(h, a, d, el) { const x0 = h.x, z0 = h.z, eg = h.sk[3]; shot({ x: x0, z: z0, a, v: 24, t: .5, c: el ? '#ffe85a' : '#eafff4', bm: 1, pierce: 1, on: e => hit(e, d * (eg ? 1 + Math.min(1, Math.hypot(e.x - x0, e.z - z0) / 10) * .4 * lm(eg) : 1), { el }) }); }
   const drop = (x, z, c, s, d = .3) => fx('ball', c, x, 8, z, d, (m, k) => { m.position.y = 8 * (1 - k) + .3; m.scaling.setAll(s); });
-  function zone(x, z, r, c, t) { const m = getFx('disc', c); m.position.set(x, .09, z); m.scaling.setAll(r); m.visibility = .28; S.zs.push({ m, t }); }
+  function zone(x, z, r, c, t, f) { const m = getFx('disc', c); m.position.set(x, .09, z); m.scaling.setAll(r); m.visibility = .28; S.zs.push({ m, t, f }); }
   const ULT = {
     war: (h, l) => { h.rage = 8 + l * .5; ring(h.x, h.z, 4, '#ff5a3a', .6); },
     rog: (h, l) => { h.inv = 1.8; for (let i = 0; i < 12; i++) later(i * .13, () => { const n = near(h.x, h.z, 10); if (!n.length || h.down) return; const e = pickOne(n); beam(h.x, h.z, e.x, e.z, .5, '#b6e36a'); if (!h.lead) { h.x = e.x - .8; h.z = e.z; } hit(e, atkOf(h) * 2.3 * lm(l), { crit: i % 3 === 0 }); }); },
@@ -410,60 +507,68 @@ button{font:inherit;color:inherit;cursor:pointer}
     mag: (h, l) => { for (let i = 0; i < 16; i++) later(i * .16, () => { const e = Math.random() < .75 && pickOne(near(h.x, h.z, 11)), a = rnd(0, 6.28), r = rnd(2, 9), x = e ? e.x : h.x + Math.cos(a) * r, z = e ? e.z : h.z + Math.sin(a) * r; drop(x, z, '#ff8a3a', 1.1, .3); later(.3, () => { boom(x, z, 2.5, '#ff6a2a'); snd('boom'); for (const u of near(x, z, 2.5)) hit(u, atkOf(h) * 2.1 * lm(l) * S.b.mag, { el: 'fire' }); }); }); },
     ran: (h, l) => { for (let i = 0; i < 40; i++) later(i * .125, () => { const n = near(h.x, h.z, 12); if (!n.length || h.down) return; const e = pickOne(n); face(h, e); arrow(h, h.a, atkOf(h) * .9 * lm(l) * S.b.mag, 'thunder'); }); },
   };
+  Object.assign(ULT, {
+    kni: (h, l) => { S.inv = 5 + (l - 1) * .4; for (const q of alive()) ring(q.x, q.z, 2.2, '#ffe58a', .8); boom(h.x, h.z, 4, '#c4cfe6', .6); },
+    sum: (h, l) => { const m = pet('colo', h, l); boom(m.x, m.z, 4, '#d08aff', .6); snd('boom'); },
+    dru: (h, l) => { if (h.be) return; h.bear = 10 + (l - 1) * .8; h.mhp *= 3; h.hp = Math.min(h.mhp, h.hp * 3 + h.mhp * .2); h.be = PET.bear.createInstance('bear'); h.be.position.setAll(0); h.be.parent = h.n; h.pt.forEach(q => q.setEnabled(false)); boom(h.x, h.z, 3, '#8ee05a', .5); },
+    alc: (h, l) => { const e = dense(h.x, h.z, 10, 4) || h, x = e.x, z = e.z, r = 4.6; let k = 0; zone(x, z, r, '#ff6a2a', 10, dt => { if ((k -= dt) > 0) return; k = .5; boom(x + rnd(-3, 3), z + rnd(-3, 3), 1.3, '#ffb03a', .4); for (const u of near(x, z, r)) hit(u, atkOf(h) * .8 * lm(l) * S.b.mag, { el: 'fire' }); }); snd('boom'); },
+    bar: (h, l) => { for (const q of S.hs) if (q !== h) { q.mana = Math.min(100, q.mana + 50 + (l - 1) * 8); ring(q.x, q.z, 2, '#ff9ad0', .7); } heal(h, h.mhp * .3); S.song.atk = Math.max(S.song.atk, 6); S.song.av = Math.max(S.song.av, 1.22); snd('lv'); },
+  });
   function ult(i) { const h = S && S.hs[i]; if (!run || !h || h.down || !h.sk[4] || h.mana < 100 || S.won) return; h.mana = 0; snd('ult'); float(h.x, h.z, CLS[h.cls].sk[4][0] + '！', CLS[h.cls].c, 2.8); ULT[h.cls](h, h.sk[4]); }
 
   // ---------- 更新 ----------
   function push(o, r) { for (const c of obst) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), m = c.r + r; if (d < m && d > 1e-4) { o.x = c.x + dx / d * m; o.z = c.z + dz / d * m; } } const d = Math.hypot(o.x, o.z), m = R - r; if (d > m) { o.x *= m / d; o.z *= m / d; } }
   function update(dt) {
-    S.t += dt; S.wt -= dt; const L = S.L;
+    S.t += dt; S.wt -= dt; S.inv -= dt; S.song.atk -= dt; S.song.sp -= dt; const L = S.L;
     if (S.wt <= 0 && S.wave < WAVES) nextWave();
     if (!S.won) spawn(dt);
     for (let i = S.q.length - 1; i >= 0; i--) { const q = S.q[i]; q.t -= dt; if (q.t <= 0) { S.q.splice(i, 1); q.f(); if (!run) return; } }
     // 隊長
     let mx = jv.x + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), mz = jv.z + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } S.still = ml > .15 ? 0 : S.still + dt;
-    L.mv = !L.down && ml > .15; if (L.mv) { L.x += mx * 5.2 * S.b.sp * dt; L.z += mz * 5.2 * S.b.sp * dt; L.ma = Math.atan2(mz, mx); }
-    // 隊伍加成: 前排 + 治療 + 其他輸出
-    const al = alive(); S.syn = al.some(h => h.cls === 'war') && al.some(h => h.cls === 'cle') && al.length >= 3;
+    L.mv = !L.down && ml > .15; if (L.mv) { L.x += mx * 5.2 * spd() * dt; L.z += mz * 5.2 * spd() * dt; L.ma = Math.atan2(mz, mx); }
+    // 隊伍加成: 坦克 (戰士, 騎士) + 治療 (牧師, 德魯伊) + 其他隊員
+    const al = alive(); S.syn = al.some(h => TANK[h.cls]) && al.some(h => HEAL[h.cls]) && al.length >= 3;
+    const dn = has('dru', 3); if (dn) for (const h of al) heal(h, h.mhp * .009 * lm(dn) * dt);
     S.hs.forEach((h, i) => stepHero(h, i, dt));
     for (let i = 0; i < S.hs.length; i++) for (let j = i + 1; j < S.hs.length; j++) { const a = S.hs[i], b = S.hs[j]; if (a.down || b.down) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < .95 && d > 1e-4) { const k = (.95 - d) / d * (a.lead ? 1 : .5); b.x += dx * k; b.z += dz * k; if (!a.lead) { a.x -= dx * k; a.z -= dz * k; } } }
-    stepFoes(dt); stepShots(dt); altars(dt);
-    for (let i = S.zs.length - 1; i >= 0; i--) if ((S.zs[i].t -= dt) <= 0) { freeFx(S.zs[i].m); S.zs.splice(i, 1); }
+    stepPets(dt); stepFoes(dt); stepShots(dt); altars(dt);
+    for (let i = S.zs.length - 1; i >= 0; i--) { if (S.zs[i].f) S.zs[i].f(dt); if ((S.zs[i].t -= dt) <= 0) { freeFx(S.zs[i].m); S.zs.splice(i, 1); } }
     // 結晶
     for (let i = S.gs.length - 1; i >= 0; i--) { const g = S.gs[i], d = Math.hypot(g.x - L.x, g.z - L.z); if (d < 2.4 * (S.b.pick || 1) || g.f) { g.f = 1; const v = Math.min(d, 15 * dt); if (d > 1e-3) { g.x += (L.x - g.x) / d * v; g.z += (L.z - g.z) / d * v; } if (d < .6) { S.gem += g.v; g.m.dispose(); S.gs.splice(i, 1); snd('gem'); continue; } } g.m.position.set(g.x, .5 + Math.sin(S.t * 4 + g.x) * .1, g.z); g.m.rotation.y = S.t * 2; }
     const need = 10 + S.lv * 9; if (run && S.xp >= need && !S.won) { S.xp -= need; S.lv++; snd('lv'); levelUp(); }
   }
   function stepHero(h, i, dt) {
-    const c = CLS[h.cls], L = S.L; h.inv -= dt; h.rage -= dt; h.swing = Math.max(0, h.swing - dt * 5); h.bob += dt * 11;
+    const c = CLS[h.cls], L = S.L, fr = isF(h); h.inv -= dt; h.guard = (h.guard || 0) - dt; if (h.bear > 0 && (h.bear -= dt) <= 0) unbear(h); h.rage -= dt; h.swing = Math.max(0, h.swing - dt * 5); h.bob += dt * 11;
     if (h.down) { if (!h.lead && (h.down -= dt) <= 0) revive(h, .6); return; }
     if (h.dash) { h.x += h.dash.vx * dt; h.z += h.dash.vz * dt; if ((h.dash.t -= dt) <= 0) h.dash = null; }
     let t = null, bd = 1e9; for (const e of S.fs) { if (e.dead) continue; const d = D(h, e) - e.f.r; if (d < bd) { bd = d; t = e; } }
-    const rg = c.rg + (h.lead && c.front ? .5 : 0);
+    const rg = h.bear > 0 ? 2.8 : c.rg + (h.lead && c.front ? .5 : 0);
     if (!h.lead) {
       // 隊員: 前排會衝出去打 (離隊長 6 以內), 後排跟在後面
-      const la = L.ma || 0, sl = i - 1, ang = la + (c.front ? (sl % 2 ? .9 : -.9) : Math.PI + (sl - 1.5) * .6), dist = c.front ? 1.7 : 2.1; let tx = L.x + Math.cos(ang) * dist, tz = L.z + Math.sin(ang) * dist, eng = false;
-      if (c.front && t && bd > rg * .6 && D(t, L) < 6.5 && S.still > -1 && D(h, L) < 7.5 && !(L.mv && D(h, L) > 5)) { tx = t.x; tz = t.z; eng = true; } else if (c.front && t && bd <= rg && D(h, L) < 6) { tx = h.x; tz = h.z; }
-      const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz); h.mv = d > .35; if (d > 20) { h.x = L.x; h.z = L.z; } else if (h.mv) { const v = Math.min(d, (eng ? 5 : clamp(d * 3, 3, 8.5 * S.b.sp)) * dt); h.x += dx / d * v; h.z += dz / d * v; h.ma = Math.atan2(dz, dx); }
+      const la = L.ma || 0, gp = S.hs.filter(q => !q.lead && !!isF(q) === !!fr), sl = gp.indexOf(h), ang = la + (fr ? [-.9, .9, 0, -1.6][sl] || 0 : Math.PI + (sl - (gp.length - 1) / 2) * .7), dist = fr ? 1.8 : 2.1; let tx = L.x + Math.cos(ang) * dist, tz = L.z + Math.sin(ang) * dist, eng = false;
+      if (fr && t && bd > rg * .6 && D(t, L) < 6.5 && S.still > -1 && D(h, L) < 7.5 && !(L.mv && D(h, L) > 5)) { tx = t.x; tz = t.z; eng = true; } else if (fr && t && bd <= rg && D(h, L) < 6) { tx = h.x; tz = h.z; }
+      const dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz); h.mv = d > .35; if (d > 20) { h.x = L.x; h.z = L.z; } else if (h.mv) { const v = Math.min(d, (eng ? 5 : clamp(d * 3, 3, 8.5 * spd())) * dt); h.x += dx / d * v; h.z += dz / d * v; h.ma = Math.atan2(dz, dx); }
     }
     push(h, .45); heal(h, h.mhp * .006 * dt);   // 慢慢自己回血
     if (t && bd < rg + 1) face(h, t); else if (h.mv && h.ma != null) h.a += angd(h.ma, h.a) * Math.min(1, dt * 12);
     // 技能: 普攻要在射程內, A 和 B 冷卻好就放
-    const p = atkOf(h), hs = (h.rage > 0 ? 2 : 1) * h.as; for (let k = 0; k < 3; k++) h.cd[k] -= dt * (k ? 1 : hs);
+    const p = atkOf(h), hs = (h.rage > 0 ? 2 : 1) * h.as * (S.song.sp > 0 ? 1.2 : 1); for (let k = 0; k < 3; k++) h.cd[k] -= dt * (k ? 1 : hs);
     if (h.sk[4]) h.mana = Math.min(100, h.mana + dt * 3.4 * S.b.mana);
     if (S.won) return;
     if (t && bd < 11 || h.cls === 'cle') for (let k = 2; k >= 1; k--) if (h.sk[k] && h.cd[k] <= 0) { if ((t || h.cls === 'cle') && ACT[h.cls][k](h, t, p * lm(h.sk[k]) * S.b.mag, h.sk[k])) h.cd[k] = CDS[h.cls][k] * (1 - (h.sk[k] - 1) * .06); else h.cd[k] = .4; }
     if (t && bd < rg && h.cd[0] <= 0) { face(h, t); ACT[h.cls][0](h, t, p * lm(h.sk[0]), h.sk[0]); h.cd[0] = CDS[h.cls][0]; }
   }
   function stepFoes(dt) {
-    const F = S.fs, al = alive(); if (!al.length) al.push(S.L);
+    const F = S.fs, al = [...alive(), ...S.ms]; if (!al.length) al.push(S.L);
     for (const e of F) {
-      if (e.dead) continue; e.mt -= dt; e.slow -= dt; e.pop -= dt; e.ph += dt * 8;
+      if (e.dead) continue; e.mt -= dt; e.cor -= dt; e.tau -= dt; e.slow -= dt; e.pop -= dt; e.ph += dt * 8;
       if (e.bt > 0) { e.bt -= dt; e.hp -= e.burn * dt; if (e.hp <= 0) { die(e); continue; } if (Math.random() < dt * 3) fx('ball', '#ff8a3a', e.x + rnd(-.3, .3), .8, e.z, .4, (m, k) => { m.position.y = .8 + k; m.scaling.setAll(.25 * (1 - k)); }); }
       e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= 1 - Math.min(1, dt * 7); e.kz *= 1 - Math.min(1, dt * 7);
       if (e.stun > 0) { e.stun -= dt; push(e, e.f.r); continue; }
-      let t = al[0], bd = 1e9; for (const h of al) { const d = D(h, e) * (h.cls === 'war' ? .8 : 1); if (d < bd) { bd = d; t = h; } }
+      let t = al[0], bd = 1e9; for (const h of al) { const d = D(h, e) * (h.cls === 'war' ? .8 : h.cls === 'kni' || h.k === 'garg' ? .65 : 1); if (d < bd) { bd = d; t = h; } } if (e.tau > 0 && !e.tby.down) t = e.tby;
       const d = D(t, e), a = Math.atan2(t.z - e.z, t.x - e.x); e.a += angd(a, e.a) * Math.min(1, dt * 6); e.cd -= dt;
-      const reach = e.f.rg || e.f.r + .75;
+      const reach = e.f.rg || e.f.r + .75 + (t.r ? t.r - .4 : 0);
       if (d > reach * .92) { const v = e.sp * (e.slow > 0 ? .45 : 1) * dt; e.x += Math.cos(a) * v; e.z += Math.sin(a) * v; }
       if (d < reach && e.cd <= 0 && !S.won) { if (e.f.rg) { e.cd = 2.4; shot({ x: e.x, z: e.z, a, v: 6.5, t: 2, c: '#ff5a3a', s: .42, foe: 1, d: e.dmg }); } else { e.cd = 1; hurt(t, e.dmg); e.pop = .15; } }
       if (e.f.boss) bossAct(e, dt, t);
@@ -473,10 +578,10 @@ button{font:inherit;color:inherit;cursor:pointer}
     for (let i = F.length - 1; i >= 0; i--) if (F[i].dead) { rmFoe(F[i]); F.splice(i, 1); }
   }
   // 頭目招式: 先在地上亮紅圈, 1.1 秒後才打, 可以走開
-  function warn(x, z, r, d, t = 1.1) { const m = getFx('disc', '#ff3a4a'); m.position.set(x, .12, z); m.scaling.setAll(r); m.visibility = .35; S.zs.push({ m, t }); later(t, () => { boom(x, z, r, '#ff5a6a'); snd('boom'); for (const h of S.hs) if (!h.down && Math.hypot(h.x - x, h.z - z) < r) hurt(h, d); }); }
+  function warn(x, z, r, d, t = 1.1) { const m = getFx('disc', '#ff3a4a'); m.position.set(x, .12, z); m.scaling.setAll(r); m.visibility = .35; S.zs.push({ m, t }); later(t, () => { boom(x, z, r, '#ff5a6a'); snd('boom'); for (const h of [...S.hs, ...S.ms]) if (!h.down && Math.hypot(h.x - x, h.z - z) < r) hurt(h, d); }); }
   function bossAct(e, dt, t) {
     e.bc -= dt; if (e.bc > 0) return; const L = S.L, n = e.n0 = (e.n0 || 0) + 1;
-    if (e.k === 'king') { e.bc = 4.5; if (n % 2) { warn(e.x, e.z, 4.2, e.dmg * 1.3); e.stun = 1.1; } else for (let i = 0; i < 4 && S.fs.length < MAXF; i++) foe('shroom', e.x + rnd(-2, 2), e.z + rnd(-2, 2)); }
+    if (e.k === 'king') { e.bc = 4.5; if (n % 2) { warn(e.x, e.z, 4.2, e.dmg * 1.3); e.stun = 1.1; } else for (let i = 0; i < 4 && S.fs.length < MAXF; i++) foe('goblin', e.x + rnd(-2, 2), e.z + rnd(-2, 2)); }
     else { const rage = e.hp < e.mhp * .4; e.bc = rage ? 2.8 : 4; if (n % 3 === 1) { warn(L.x, L.z, 2.8, e.dmg); for (let i = 0; i < 4; i++) { const a = rnd(0, 6.28); warn(L.x + Math.cos(a) * 4.5, L.z + Math.sin(a) * 4.5, 2.3, e.dmg); } } else if (n % 3 === 2) { const k = rage ? 20 : 14; for (let i = 0; i < k; i++) shot({ x: e.x, z: e.z, a: i / k * 6.283, v: 6, t: 3, c: '#ff4ad0', s: .5, foe: 1, d: e.dmg * .6 }); } else { const p = Math.atan2(t.z - e.z, t.x - e.x); for (let i = 1; i <= 5; i++) warn(e.x + Math.cos(p) * i * 2.6, e.z + Math.sin(p) * i * 2.6, 1.7, e.dmg, .7 + i * .13); } }
   }
 
@@ -486,7 +591,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       const need = A.cost(A.num), inn = Math.hypot(S.L.x - A.x, S.L.z - A.z) < A.pr;
       if (inn && S.still > .15 && S.gem > 0 && !S.L.down && !S.won) {
         const v = Math.min(S.gem, 16 * S.b.pay * dt, need - A.p); S.gem -= v; A.p += v; snd('pay');
-        if (Math.random() < dt * 14) fx('ball', '#8af4ff', S.L.x, 1.4, S.L.z, .35, (m, k) => { m.position.set(S.L.x + (A.x * 1.17 - S.L.x) * k, 1.4 + Math.sin(k * 3.14) * 1.5 + k * .6, S.L.z + (A.z * 1.17 - S.L.z) * k); m.scaling.setAll(.28); });
+        if (Math.random() < dt * 14) fx('ball', '#8af4ff', S.L.x, 1.4, S.L.z, .35, (m, k) => { m.position.set(S.L.x + (A.x * 1.2 - S.L.x) * k, 1.4 + Math.sin(k * 3.14) * 1.5 + k * .6, S.L.z + (A.z * 1.2 - S.L.z) * k); m.scaling.setAll(.28); });
         if (A.p >= need - 1e-6) { A.p = 0; A.num++; snd('done'); boom(A.x, A.z, 3.5, A.c, .6); ({ sum: summon, pow: power, mag: magic })[A.k](A.num); return; }
       }
     }
@@ -502,7 +607,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   function rollRar(n) { const b = Math.min(n - 1, 8), w = [55 - b * 5, 30 + b, 12 + b * 2.5, 3 + b * 1.5]; let r = rnd(0, w.reduce((a, c) => a + c)); for (let i = 0; i < 4; i++) if ((r -= w[i]) < 0) return i; return 0; }
   const nextSk = h => [0, 1, 2, 3, 4].find(i => !h.sk[i]);
   function summon(n) {
-    let ks = shuf(Object.keys(CLS)); const fresh = ks.filter(k => !S.hs.some(h => h.cls === k)); if (fresh.length) ks = [...new Set([fresh[0], ...ks])];   // 還沒滿隊時一定有一張新職業
+    // 還沒滿隊: 兩張新職業 + 一張已有的 (覺醒); 滿隊: 只剩覺醒
+    const own = shuf(S.hs.map(h => h.cls)), fresh = shuf(Object.keys(CLS).filter(k => !own.includes(k))), ks = S.hs.length < 5 ? [fresh[0], fresh[1], Math.random() < .6 ? own[0] : fresh[2]] : own;
     choose('🔯 召喚祭壇', S.hs.length < 5 ? `選一位夥伴（隊伍 ${S.hs.length}／5）` : '隊伍滿了，選一位覺醒', shuf(ks.slice(0, 3)).map(k => {
       const h = S.hs.find(q => q.cls === k), c = CLS[k];
       if (h) { const s = nextSk(h); return { i: c.i, t: c.n, g: '覺醒', c: '#ffcf5c', d: s != null ? `學會「${c.sk[s][0]}」：${c.sk[s][1]}` : '攻擊和血量提升 25%', f: () => { if (s != null) h.sk[s] = 1; else { h.atk *= 1.25; h.mhp *= 1.25; } h.hp = h.mhp; if (h.down) revive(h, 1); toast(`${c.n}覺醒了！`); } }; }
@@ -545,22 +651,30 @@ button{font:inherit;color:inherit;cursor:pointer}
     for (let i = 0; i < 5; i++) { const h = S.hs[i], b = document.createElement(h ? 'button' : 'div'); b.className = 'pt' + (h ? '' : ' em'); if (h) { b.type = 'button'; b.setAttribute('aria-label', CLS[h.cls].n + '絕招'); b.style.setProperty('--c', RAR[h.rar].c); b.innerHTML = `<span class="ch"></span><span class="ic">${CLS[h.cls].i}</span><span class="hp"><i></i></span><span class="tx"></span>`; b.addEventListener('pointerdown', e => { e.preventDefault(); ult(i); }); ptEls.push({ h, b, ch: b.children[0], hp: b.children[2].firstChild, tx: b.children[3] }); } else b.innerHTML = '<span class="ic" style="top:24px">＋</span>'; P.appendChild(b); }
   }
   function team() {
-    $('team').innerHTML = S.hs.map(h => `<h2 style="color:${CLS[h.cls].c}">${CLS[h.cls].i} ${CLS[h.cls].n}${h.lead ? '（隊長）' : ''}<em class="tag" style="font-style:normal;--c:${RAR[h.rar].c}">${RAR[h.rar].n}</em></h2>` + CLS[h.cls].sk.map((s, i) => `<div class="sk${h.sk[i] ? '' : ' no'}"><b>${['普攻', '技能', '技能', '被動', '絕招'][i]}・${s[0]}</b> ${h.sk[i] ? h.sk[i] + ' 級' : '未學會'}：${s[1]}</div>`).join('')).join('') + `<p>${S.syn ? '✅ 隊伍加成生效中：攻擊 +12%，受傷 −10%' : '隊伍加成：有戰士、牧師和至少一位其他隊員時，攻擊 +12%，受傷 −10%'}</p>`;
+    $('team').innerHTML = S.hs.map(h => `<h2 style="color:${CLS[h.cls].c}">${CLS[h.cls].i} ${CLS[h.cls].n}${h.lead ? '（隊長）' : ''}<em class="tag" style="font-style:normal;--c:${RAR[h.rar].c}">${RAR[h.rar].n}</em></h2>` + CLS[h.cls].sk.map((s, i) => `<div class="sk${h.sk[i] ? '' : ' no'}"><b>${['普攻', '技能', '技能', '被動', '絕招'][i]}・${s[0]}</b> ${h.sk[i] ? h.sk[i] + ' 級' : '未學會'}：${s[1]}</div>`).join('')).join('') + `<p>${S.syn ? '✅ 隊伍加成生效中：攻擊 +12%，受傷 −10%' : '隊伍加成：有坦克（戰士或騎士）、治療（牧師或德魯伊）和至少一位其他隊員時，攻擊 +12%，受傷 −10%'}</p>`;
   }
   const scr = (x, y, z) => { const p = B.Vector3.Project(V(x, y, z), B.Matrix.IdentityReadOnly, scene.getTransformMatrix(), cam.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight())), k = engine.getHardwareScalingLevel(); return [p.x * k, p.y * k]; };
   let uiT = 0;
   function draw(dt) {
     const L = S.L, t = performance.now() / 1000; cam.target.x += (L.x - cam.target.x) * Math.min(1, dt * 6); cam.target.z += (L.z - .8 - cam.target.z) * Math.min(1, dt * 6);
     for (const h of S.hs) {
-      h.n.position.set(h.x, h.mv && !h.down ? Math.abs(Math.sin(h.bob)) * .16 : 0, h.z); h.n.rotation.y = -h.a; h.n.rotation.z += ((h.down ? 1.45 : 0) - h.n.rotation.z) * Math.min(1, dt * 8);
-      const mel = CLS[h.cls].front; h.w.rotation.y = mel ? 1.1 - h.swing * 2.4 : 0; h.w.rotation.z = mel ? .5 - h.swing * .5 : -h.swing * .6; h.n.scaling.setAll(h.lead ? 1.15 : 1);
-      h.sh.position.set(h.x, .04, h.z); const [x, y] = scr(h.x, 2.7, h.z); h.el.style.transform = `translate(${x}px,${y}px)`; h.el.hidden = !!h.down; h.el.firstChild.style.width = h.hp / h.mhp * 100 + '%'; h.el.firstChild.style.background = h.lead ? '#ffd05a' : '#6ee06a'; h.el.lastChild.style.width = Math.min(100, h.sld / h.mhp * 100) + '%';
+      h.n.position.set(h.x, h.mv && !h.down ? Math.abs(Math.sin(h.bob)) * .07 : 0, h.z); h.n.rotation.y = -h.a; h.n.rotation.z += ((h.down ? 1.45 : 0) - h.n.rotation.z) * Math.min(1, dt * 8);
+      // 手腳: 走路時交叉擺動; 近戰揮砍 (右手由上往下), 遠程往前舉; 盜賊兩手輪流
+      const P = h.pt, mv = h.mv && !h.down, rb = /cle|mag|sum/.test(h.cls), sw = mv ? Math.sin(h.bob) * (rb ? .2 : .72) : 0, q = h.swing, mel = CLS[h.cls].front, id = Math.sin(t * 2 + h.bob * .001) * .04;
+      P[1].rotation.z = sw; P[2].rotation.z = -sw; P[0].rotation.y = mel ? (q > 0 ? .5 - q : 0) : 0; P[0].rotation.z = mv ? -.06 : 0;
+      const R0 = mel ? .15 : .1, up = mel ? Math.sin(Math.min(1, q * 1.15) * Math.PI) * 2.1 : q * .9;
+      P[3].rotation.z = R0 + id + up - sw * .45; P[3].rotation.y = mel ? -q * .5 : 0;
+      P[4].rotation.z = h.cls === 'ran' ? .55 + q * .5 : h.cls === 'kni' ? .35 + (h.guard > 0 ? .5 : 0) : h.cls === 'rog' ? R0 + Math.sin(Math.min(1, (q > 0 ? 1 - q : 0) * 1.1) * Math.PI) * 1.6 : h.cls === 'bar' ? .25 + Math.sin(t * 9) * .06 : R0 - id + sw * .5;
+      h.n.scaling.setAll(h.lead ? 1.28 : 1.15);
+      h.sh.position.set(h.x, .04, h.z); const [x, y] = scr(h.x, h.bear > 0 ? 4.6 : 3.2, h.z); h.el.style.transform = `translate(${x}px,${y}px)`; h.el.hidden = !!h.down; h.el.firstChild.style.width = h.hp / h.mhp * 100 + '%'; h.el.firstChild.style.background = h.lead ? '#ffd05a' : '#6ee06a'; h.el.lastChild.style.width = Math.min(100, h.sld / h.mhp * 100) + '%';
     }
-    for (const e of S.fs) { const s = 1 + (e.pop > 0 ? .18 : 0), b = e.f.fly ? 1.5 + Math.sin(e.ph) * .2 : e.stun > 0 ? 0 : Math.abs(Math.sin(e.ph * .7)) * .14; e.n.position.set(e.x, b, e.z); e.n.rotation.y = -e.a; e.n.rotation.z = e.stun > 0 ? Math.sin(t * 30) * .08 : 0; e.n.scaling.set(s, e.k === 'slime' ? s * (1 + Math.sin(e.ph) * .14) : s, s); e.sh.position.set(e.x, .03, e.z); }
+    for (const m of S.ms) { m.n.position.set(m.x, m.mv ? Math.abs(Math.sin(m.ph)) * (m.k === 'wolf' ? .25 : .08) : 0, m.z); m.n.rotation.y = -m.a; m.n.rotation.z = -m.sw * .3; m.sh.position.set(m.x, .035, m.z); const [x, y] = scr(m.x, m.k === 'colo' ? 5 : m.k === 'garg' ? 2.4 : 1.6, m.z); m.el.style.transform = `translate(${x}px,${y}px) scale(.8)`; m.el.firstChild.style.width = Math.max(0, m.hp / m.mhp * 100) + '%'; }
+    const gd = S.inv > 0 || S.hs.some(h => h.guard > 0); for (const h of S.hs) { const on = !h.down && gd && (S.inv > 0 || h.guard > 0); if (on && !h.dome) { h.dome = getFx('ball', S.inv > 0 ? '#ffe58a' : '#c4cfe6'); } else if (!on && h.dome) { freeFx(h.dome); h.dome = null; } if (h.dome) { h.dome.position.set(h.x, 1.2, h.z); h.dome.scaling.setAll(h.bear > 0 ? 4.2 : 3.2); h.dome.visibility = .22; } }
+    for (const e of S.fs) { const s = 1 + (e.pop > 0 ? .18 : 0), b = e.f.fly ? 1.5 + Math.sin(e.ph) * .2 : e.stun > 0 ? 0 : Math.abs(Math.sin(e.ph * .7)) * .14; e.n.position.set(e.x, b, e.z); if (e.n.fr) { const v = Math.sin(e.ph * .8) > 0 ? 1 : 0; if (v !== e.n.fv) { e.n.fv = v; e.n.fr[0].setEnabled(!v); e.n.fr[1].setEnabled(!!v); } } e.n.rotation.y = -e.a; e.n.rotation.z = e.stun > 0 ? Math.sin(t * 30) * .08 : 0; e.n.scaling.set(s, e.k === 'slime' ? s * (1 + Math.sin(e.ph) * .14) : s, s); e.sh.position.set(e.x, .03, e.z); }
     const W = innerWidth, H = innerHeight, top = 128, bot = H - 118;
     for (const A of ALT) {
-      A.cry.rotation.y = t; A.cry.position.y = 2.2 + Math.sin(t * 2) * .15; const need = A.cost(A.num), k = A.p / need; A.fill.scaling.setAll(Math.max(.001, k));
-      let [x, y] = scr(A.x * 1.17, 4, A.z * 1.17); const w = A.el.offsetWidth / 2 + 6, off = x < w || x > W - w || y < top || y > bot; x = clamp(x, w, W - w); y = clamp(y, top, bot);
+      A.cry.rotation.y = t; A.cry.position.y = 3.2 + Math.sin(t * 2) * .15; const need = A.cost(A.num), k = A.p / need; A.fill.scaling.setAll(Math.max(.001, k));
+      let [x, y] = scr(A.x * 1.2, 5.2, A.z * 1.2); const w = A.el.offsetWidth / 2 + 6, off = x < w || x > W - w || y < top || y > bot; x = clamp(x, w, W - w); y = clamp(y, top, bot);
       A.el.classList.toggle('off', off); A.el.textContent = `${A.i} ${Math.floor(A.p)}／${need}`; A.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; A.el.hidden = false;
     }
     for (const f of fls) if (f.t > 0) { f.t -= dt; const [x, y] = scr(f.x, f.y + (1 - f.t) * 1.2, f.z); f.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; f.e.style.opacity = Math.min(1, f.t * 3); if (f.t <= 0) f.e.hidden = true; }
@@ -594,7 +708,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   engine.runRenderLoop(() => { const n = performance.now(), dt = Math.min(.05, (n - last) / 1000); last = n; if (run) update(dt); if (S) draw(run ? dt : 0); scene.render(); });
   addEventListener('resize', () => { engine.resize(); fit(); }); fit();
   // 測試用
-  window.__rn = { get S() { return S; }, get run() { return run; }, update, start, ult, ALT, CLS, FOE, foe: (...a) => foe(...a), keys, setMove: (x, z) => { jv = { x, z }; }, engine, scene };
+  window.__rn = { newHero, draw, pet, get S() { return S; }, get run() { return run; }, update, start, ult, ALT, CLS, FOE, foe: (...a) => foe(...a), keys, setMove: (x, z) => { jv = { x, z }; }, engine, scene };
 })();
 </script>
 </body></html>
