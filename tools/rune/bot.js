@@ -1,12 +1,11 @@
-// 符文遠征隊平衡測試: BABYLON=路徑 node tools/rune/bot.js war,mag,kni 1 30 all  (隊長代號, 每位幾局, 波數 30 或 10, 加 all 表示十種職業全解鎖). 機器人邊躲邊撿結晶, 夠了就去祭壇
-// 先準備 Babylon: 在任一個暫存資料夾 npm pack babylonjs@6.49.0, 解開後把 package/babylon.js 的路徑放進環境變數 BABYLON
+// 符文遠征隊平衡測試: node tools/rune/bot.js war,mag,kni 1 30 all  (隊長代號, 每位幾局, 波數 30 或 10, 加 all 表示十種職業全解鎖). 機器人邊躲邊撿結晶, 夠了就去祭壇
 const { chromium } = require('playwright'); const PAGE = 'file://' + require('path').resolve(__dirname, '../../rune.html');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const N = +(process.argv[3] || 3), leads = (process.argv[2] || 'war').split(',');
   await Promise.all(leads.map(async c => {
     const p = await b.newPage({ viewport: { width: 390, height: 664 } }); p.on('pageerror', e => console.log('ERR', c, e.message, (e.stack || '').split('\n')[1]));
-    await p.route('**/babylon.js', r => r.fulfill({ path: process.env.BABYLON, contentType: 'text/javascript' })); await p.route('**/fonts.g*/**', r => r.abort());
+    await p.route('**/fonts.g*/**', r => r.abort());
     await p.goto(PAGE); await p.waitForTimeout(500);
     for (let g = 0; g < N; g++) {
       const r = await p.evaluate(([c, M, un]) => {
