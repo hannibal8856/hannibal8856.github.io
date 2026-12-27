@@ -70,8 +70,8 @@ li{margin:5px 0}
 'use strict';
 const $=id=>document.getElementById(id),vid=$('vid'),cv=$('cv'),D=Math.PI/180;
 const DEF={fov:90,sep:0,lens:.24},set={...DEF};
-try{Object.assign(set,JSON.parse(localStorage.getItem('vr360')||'{}'))}catch(e){}
-for(const k in DEF){$(k).value=set[k];$(k).oninput=()=>{set[k]=+$(k).value;try{localStorage.setItem('vr360',JSON.stringify(set))}catch(e){}}}
+try{Object.assign(set,JSON.parse(localStorage.getItem('vr360-2')||'{}'))}catch(e){}
+for(const k in DEF){$(k).value=set[k];$(k).oninput=()=>{set[k]=+$(k).value;try{localStorage.setItem('vr360-2',JSON.stringify(set))}catch(e){}}}
 
 // ---- 畫面: 每隻眼睛各算一次視線方向, 到上下排列的 360 影片取色 (上半左眼, 下半右眼) ----
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:false});let U={};
@@ -108,11 +108,13 @@ addEventListener('deviceorientation',e=>{if(e.beta==null||e.gamma==null)return;c
 
 function draw(){
   if(!running)return;requestAnimationFrame(draw);
-  const r=Math.min(devicePixelRatio||1,2.5),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);
+  const r=Math.min(devicePixelRatio||1,3),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
   if(vid.readyState>=2&&(fresh||!vid.requestVideoFrameCallback)){fresh=false;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,vid)}
   let m=head();m=mul(RY((ori?drag[0]:0)-yaw0),m);
-  gl.viewport(0,0,w,h);gl.uniformMatrix3fv(U.M,true,m);gl.uniform1f(U.asp,w/2/h);gl.uniform1f(U.tf,Math.tan(set.fov/2*D));gl.uniform1f(U.sep,set.sep);gl.uniform1f(U.k,set.lens);gl.uniform1f(U.h,.5/(vid.videoHeight||2880));
+  // 每眼寬度照手機播放器的 16:9 排法, 不攤滿螢幕. 原因: 攤滿時兩眼畫面中心相距 70 mm 以上, 超過眼距, 會合不起來而模糊
+  const ew=Math.min(w/2,Math.round(Math.min(screen.width,screen.height)*r*8/9));
+  gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT);gl.viewport(Math.round(w/2-ew),0,Math.round(ew*2),h);gl.uniformMatrix3fv(U.M,true,m);gl.uniform1f(U.asp,ew/h);gl.uniform1f(U.tf,Math.tan(set.fov/2*D));gl.uniform1f(U.sep,set.sep);gl.uniform1f(U.k,set.lens);gl.uniform1f(U.h,.5/(vid.videoHeight||2880));
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
 const onFrame=()=>{fresh=true;if(running)vid.requestVideoFrameCallback(onFrame)};
@@ -123,8 +125,9 @@ const label=()=>{$('play').textContent=vid.paused?'播放':'暫停'};vid.onplay=
 let url=null;
 $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;$('msg').textContent='';$('go').disabled=true;$('name').textContent=f.name+' 讀取中…';
   if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);vid.src=url;vid.load();
-  vid.onloadedmetadata=()=>{const a=vid.videoWidth/vid.videoHeight;$('name').textContent=f.name;
+  vid.onloadedmetadata=()=>{const a=vid.videoWidth/vid.videoHeight;$('name').textContent=f.name+' ('+vid.videoWidth+' x '+vid.videoHeight+')';
     if(!vid.videoWidth||Math.abs(a-1)>.05){$('msg').textContent='這不是上下排列的 360 立體影片. 左右眼分割的影片請直接用手機播放器全螢幕播放.';return}
+    if(vid.videoWidth<2800)$('msg').textContent='這支影片只有 '+vid.videoWidth+' x '+vid.videoHeight+', 可能已被手機壓縮, 看起來會模糊. 請把原檔存到「檔案」, 再從「檔案」選取.';
     $('pickT').textContent='換一支影片';$('go').disabled=!gl};
   vid.onerror=()=>{$('name').textContent=f.name;$('msg').textContent='這支影片無法播放. 請確認是 mp4 檔, 並已完整下載到手機.'}};
 $('go').onclick=async()=>{
