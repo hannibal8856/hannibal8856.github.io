@@ -81,12 +81,12 @@ export function init(W2,H2){const P=pipeline(W2,H2),sc=new THREE.Scene(),SK=sky(
    CAT.set({path:cq,d:1.62,still:true,lift:.5+.2*Math.sin(t*1.3),yaw:.7+.25*Math.sin(t*.9),look:V(.2,.3,1),blink:blinkAt(t,[29.5,32.2,35.1,38.6])});
    const stemP=lf.clone().add(V(-1.85,.05,.03)),away=V(-4.9,11.4,-12.6);const hy=V(.80,-.42,-.42).normalize(),hz0=V(-.25,-1,.1),hx0=V().crossVectors(hy,hz0).normalize(),hz=V().crossVectors(hx0,hy),hq=basis(hx0,hy,hz);
    const hr=stemP.clone().addScaledVector(hy,-.72).addScaledVector(hz,-.42).lerp(away,rel*(1-ss(35.2,36.2,t)));
-   const LY=mix(14.2,TR.lidY+tx.y,ss(35.9,38.1,t));TR.lid.position.set(0,LY-tx.y,mix(1.6,0,ss(36.2,37.8,t)));TR.lid.rotation.set(.25*(1-ss(36.6,38,t)),0,0);TR.lid.visible=t>35.6;
+   const LY=mix(14.2,TR.lidY+tx.y,ss(35.9,38.1,t));TR.lid.position.set(0,LY-tx.y+7*(1-ss(35.0,36.1,t)),mix(1.6,0,ss(36.2,37.8,t)));TR.lid.rotation.set(.25*(1-ss(36.6,38,t)),0,0);TR.lid.visible=t>35;
    const up=ss(38.4,39.2,t),lz=tx.z+TR.lid.position.z,gr=ss(35.2,36.1,t);
    const RH=V(tx.x-2.62,LY-.55+up*.9,lz+.25+up),LH=V(tx.x+2.62,LY-.55+up*.9,lz+.25+up);
    const q1=basis(V(0,.1,-1),V(.25,.9,-.3),V(1,0,.1)).normalize(),q2=basis(V(0,.1,1),V(-.25,.9,-.3),V(-1,0,.1)).normalize();
-   if(gr<.5)G.aR.world(hr,hq,'pinch',V(.8,-.6,-.4));else G.aR.world(away.clone().lerp(RH,ss(35.65,36.1,t)),q1,'cup',V(.9,-.5,-.3));
-   G.aL.world(V(1.6,8.6,-11.6).lerp(LH,ss(35.2,36.1,t)),t<35.3?Q(-.5,PI,0):q2,'cup',V(-.9,-.5,-.3));
+   G.aR.world(hr.clone().lerp(RH,ss(35.4,36.1,t)),hq.clone().slerp(q1,ss(34.9,36.0,t)),gr<.5?'pinch':'cup',V(mix(.8,.9,gr),mix(-.6,-.5,gr),mix(-.4,-.3,gr)));
+   G.aL.world(V(1.6,8.6,-11.6).lerp(LH,ss(35.2,36.1,t)),Q(-.5,PI,0).slerp(q2,ss(34.9,36.0,t)),'cup',V(-.9,-.5,-.3));
    G.hd.rotation.set(.26+.03*Math.sin(t*1.1),.10-.12*ss(34,36,t),.06*Math.sin(t*.7));G.set({smile:.85,open:.35+.4*ss(37.6,38.6,t),brow:.4,blink:blinkAt(t,[30.2,33.6,37.1]),gaze:V(0,-.30,1)});
    E({...DAY,hs:'#f6f1ec',hg:'#e6d6c4',hi:1.6,sun:{c:'#ffe3b4',i:3.9,d:[-5,8.5,-9],t:[-2,9,-13],r:13,far:60},ex:.92,bl:.32});
    pos=kf([[28,V(-1.2,11.7,-20.0)],[34,V(-1.7,10.8,-19.5)],[40,V(-2.6,10.5,-19.7)]],t);look=kf([[28,V(-2.4,11.0,-13)],[34,V(-2.8,9.9,-13.6)],[40,V(-2.9,10.2,-13.2)]],t);ip=.19;

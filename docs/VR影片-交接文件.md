@@ -76,7 +76,7 @@ ffmpeg -framerate 30 -i fr6/f%05d.jpg -i a6.wav \
   -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
   -c:v libx264 -preset medium -crf 18 -maxrate 20M -bufsize 30M -aq-mode 3 \
   -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
-  -c:a aac -b:a 192k -movflags +faststart -shortest caterpillar-journey-vr-sbs.mp4
+  -af volume=-1.5dB -c:a aac -b:a 192k -movflags +faststart -shortest caterpillar-journey-vr-sbs.mp4
 ```
 
 - 其他支換掉場景檔名, 總秒數和音軌. 音軌輸出檔名: `audio1.py` 是 `a.wav`, 其餘是 `a2.wav`, `a3.wav`.
@@ -85,7 +85,7 @@ ffmpeg -framerate 30 -i fr6/f%05d.jpg -i a6.wav \
 
 ## 六, 環境限制
 
-- 沒有顯示卡, 全靠 CPU 算. 毛毛蟲每格約 2.5 到 5 秒, 3 個程序算完 3600 格約 1 到 1.5 小時.
+- 沒有顯示卡, 全靠 CPU 算. 毛毛蟲每格約 2.5 到 7 秒 (花園段最慢), 3 個程序算完 3600 格約 1 小時 15 分.
 - 背景指令最長 2 小時, 到時會被停掉, 重跑同一行續算.
 - 算圖期間不要修改場景檔. 原因: 程序重啟時會讀到新內容, 前後畫面會不一致.
 - 容器會被回收, 算好的影片要馬上傳給使用者.
@@ -96,6 +96,8 @@ ffmpeg -framerate 30 -i fr6/f%05d.jpg -i a6.wav \
 - **東西不能太靠近鏡頭**. 原因: 兩眼影像差太多, 戴上裝置會看不清楚, 眼睛不舒服. 毛毛蟲片的花園段有把蝴蝶推離鏡頭的處理.
 - 兩眼間距 (`ipd`) 要跟著鏡頭遠近調整: 拍小東西要小, 拍大場景才大.
 - 鏡頭移動要慢而平順, 避免快速旋轉和閃爍. 原因: 容易暈.
+- 道具出現和換手勢要有過程, 不能在某一秒直接切換. 原因: 毛毛蟲片的飼養箱蓋子曾突然出現在畫面上, 靠逐格比對才找到.
+- 只改一小段時, 用單張模式重算那幾格, 再換掉原本的檔案, 不必整支重算. 檔名要從 `t秒數.jpg` 改成 `f格號.jpg`.
 - 手和葉子的方向錯亂, 通常是座標軸順序錯 (x 叉乘 y 必須等於 z).
 - 顏色交給 ffmpeg 時要指定 bt709 和 tv range, 否則手機上會偏灰或偏色.
 
@@ -112,6 +114,7 @@ ffmpeg -framerate 30 -i fr6/f%05d.jpg -i a6.wav \
 
 使用者從手機選取影片, 網頁把上下排列的畫面轉成左右眼, 並跟著轉頭移動. 影片只在手機裡讀取, 不會上傳.
 
+- 網址: https://hannibal8856.github.io/vr360.html , 大廳的 "開車與小遊戲" 最後一張卡片也能進入.
 - 單一 HTML 檔, 沒有用外部程式庫.
 - 只接受上下排列的 360 立體影片 (寬高相同). 左右眼分割的影片會提示改用手機播放器.
 - 按開始後倒數 8 秒, 再把當下的方向設為正前方. 原因: 使用者需要時間把手機放進裝置.
