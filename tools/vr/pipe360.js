@@ -2,7 +2,7 @@
 import {THREE,V,PI} from './lib.js';
 import {mergeVertices} from './node_modules/three/examples/jsm/utils/BufferGeometryUtils.js';
 import {TessellateModifier} from './node_modules/three/examples/jsm/modifiers/TessellateModifier.js';
-const OU={uI:{value:0},uUp:{value:V(0,1,0)}};
+export const OU={uI:{value:0},uUp:{value:V(0,1,0)}};
 const ODS=`uniform float uI;uniform vec3 uUp;vec3 ods(vec3 p){float y=dot(p,uUp);vec3 h=p-uUp*y;float r=max(length(h),1e-4);float i=uI*smoothstep(0.,1.,r/(abs(y)*.75+1e-3));i=clamp(i,-r*.7,r*.7);float s=sqrt(r*r-i*i);vec3 a=h/r,b=cross(a,uUp);vec3 d=a*(s/r)-b*(i/r);return d*s+uUp*y;}\n`;
 // 讓場景裡所有材質支援全向立體. 房間的大三角形要先切小, 否則位移只作用在頂點, 深度會錯
 export function prepare(sc,big=[]){const S=THREE.ShaderChunk;
