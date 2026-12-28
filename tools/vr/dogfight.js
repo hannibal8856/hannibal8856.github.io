@@ -1,4 +1,4 @@
-// F-14 對 MiG-29 空戰 (scene7). 場景, 座艙, 雲和 360 輸出沿用 scene3.js, 這裡只放: 飛行路徑, 敵機, 飛彈, 熱焰彈, 爆炸, 字幕, 雷達與 HUD 標示
+// F-14 對 MiG-29 空戰 (scene7). 場景, 座艙, 雲和 360 輸出沿用 scene3.js, 這裡只放: 飛行路徑, 敵機, 飛彈, 熱焰彈, 爆炸, 雷達與 HUD 標示 (對話用語音, 見 voice7.py)
 // 每格只由時間 t 決定
 const D2=Math.PI/180,PI=Math.PI,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
 const key=(t,k)=>{if(t<=k[0][0])return k[0][1];for(let i=1;i<k.length;i++)if(t<=k[i][0])return mix(k[i-1][1],k[i][1],ss(k[i-1][0],k[i][0],t));return k[k.length-1][1]};
@@ -14,14 +14,13 @@ export const path={
  gam:t=>key(t,[[0,0],[104,0],[110,-3],[122,1],[133,2],[140,-1.5],[150,2],[160,-1],[172,1.5],[186,0],[200.5,0],[203,-3],[208,1],[216,2.5],[228,0]])*D2,
  aoa:t=>(2.2+key(t,[[104,0],[108,5],[127,5],[133,2],[180,2],[190,0],[201,0],[202,3],[206,0]]))*D2,
  rol:t=>(key(t,[[0,0],[12,0],[18,2],[26,-1.5],[34,0],[103.6,0],[107,-72],[127,-72],[133,-28],[138,48],[143,50],[148.5,-52],[154,-52],[159.5,44],[164,42],[169.5,-46],[175,-38],[181,14],[187,0],[200.7,0],[202.6,-46],[205,-46],[208.5,-12],[214,0]]))*D2};
-// ---- 字幕 ----
-export const SUB=[[20.5,25,'雷達接觸! 正前方, 距離 40 浬'],[27,31,'高速接近中, 速度 1.2 馬赫'],[40,44,'IFF 識別詢問... 沒有回應'],[47,52,'影像放大: 雙垂尾, 是 MiG-29!'],[53.5,57.5,'確認敵機, 准許接戰'],[59.5,63.5,'雷達鎖定!'],[72.6,76.5,'Fox 3! 鳳凰飛彈發射'],[79,82.5,'飛彈接近目標...'],[85,89,'脫靶! 沒有命中!'],[93,97.5,'敵機正面接近, 準備錯身!'],[101,105,'錯身! 往右急轉!'],[112,116.5,'抬頭! 他在我們上方'],[128.5,132.5,'咬住他了, 在正前方'],[147,151.5,'他想甩開我們, 跟緊!'],[172,176,'距離拉開, 響尾蛇備便'],[183,187.5,'鎖定音穩定!'],[191.2,193.9,'Fox 2!'],[194.1,195.8,'Fox 2! 第二枚!'],[195.9,198.9,'熱焰彈! 第一枚被騙走了'],[199.9,201.6,'命中!'],[201.7,205,'小心火球, 往右閃!'],[211,215.5,'Splash one! 擊落一架'],[222,227,'空域淨空, 繼續巡航']];
+// 對話改用英文語音, 不放字幕: 內容與時間在 voice7.py
 
 export function makeFight(c){const {THREE,V,C,B,K,X,U,body,foil,mrg,box,cyl,sph,planeMat,pm,puffT,tex,st,quatAt,rd}=c;
 const q0=new THREE.Quaternion(),up0=V(0,1,0),own=t=>{const s=st(t);return V(s[0],s[1],s[2])};
 // ================= MiG-29: 依公開三視圖, 單位公尺, s = 距機鼻, z = s-9 =================
-const mig=new THREE.Group();{const L=[],TP=C('#7f8f99'),BT=C('#93a4ae'),skin=(x,y,z)=>TP.clone().lerp(BT,ss(-.05,-.40,y)),DK='#2b2f32',M=s=>(x,y,z)=>[s*x,y,z];
- const nose=(x,y,z)=>z<-7.35?C('#6d767b'):skin(x,y,z);
+const mig=new THREE.Group();{const L=[],TP=C('#b3bcbc'),BT=C('#a9b9c4'),skin=(x,y,z)=>TP.clone().lerp(BT,ss(-.05,-.40,y)),DK='#2b2f32',M=s=>(x,y,z)=>[s*x,y,z];
+ const nose=(x,y,z)=>z<-7.35?C('#50565b'):skin(x,y,z);
  L.push(body([[0,0,-.36,.01,.01],[.5,0,-.33,.20,.20],[1.3,0,-.27,.38,.38],[2.3,0,-.19,.51,.53],[3.3,0,-.10,.59,.64],[4.6,0,-.02,.64,.70],[6,0,.04,.70,.66],[7.5,0,.07,.85,.52],[9.5,0,.09,1.05,.42,2.2],[12,0,.09,1.1,.36,2.5],[14.5,0,.05,.95,.24,3],[16,0,0,.7,.11,3],[16.9,0,-.02,.5,.05,3]],nose));
  L.push(body([[5.5,0,.50,.34,.34],[6.6,0,.52,.40,.34],[8.5,0,.42,.44,.28],[11,0,.32,.42,.20],[13.6,0,.20,.22,.08]],skin));
  L.push(body([[6.2,0,.02,1.2,.12,3],[8,0,.03,2.0,.22,3.2],[11,0,.03,2.2,.25,3.2],[14.4,0,0,2.15,.20,3.2],[15.7,0,-.02,1.7,.12,3]],skin));
@@ -35,14 +34,32 @@ const mig=new THREE.Group();{const L=[],TP=C('#7f8f99'),BT=C('#93a4ae'),skin=(x,
   L.push(foil([[1.9,7.85,12.75,.04,.30],[3.5,9.35,12.75,-.03,.20],[5.35,11.05,12.7,-.13,.10],[5.60,11.45,12.6,-.145,.06],[5.68,11.9,12.4,-.15,.03]],skin,M(s)));
   // 尾桁, 垂尾 (外傾 6 度), 水平尾翼
   L.push(body([[11,s*1.80,.02,.12,.12],[13.5,s*1.86,.0,.27,.20],[15.8,s*1.88,-.04,.25,.15],[17,s*1.88,-.06,.10,.05]],skin));
-  L.push(foil([[0,10.7,15.6,0,.24],[.30,12.0,15.65,0,.22],[.6,12.65,15.7,0,.19],[1.5,13.6,15.85,0,.13],[2.55,14.72,16.0,0,.07],[2.72,15.05,15.95,0,.04]],(x,y,z)=>y>2.62?C('#5a656b'):TP,(h,t,z)=>[s*(1.76+h*.105)+t,.10+h,z]));
+  L.push(foil([[0,10.7,15.6,0,.24],[.30,12.0,15.65,0,.22],[.6,12.65,15.7,0,.19],[1.5,13.6,15.85,0,.13],[2.55,14.72,16.0,0,.07],[2.72,15.05,15.95,0,.04]],()=>TP,(h,t,z)=>[s*(1.76+h*.105)+t,.10+h,z]));
   L.push(foil([[1.95,14.1,16.75,-.05,.16],[2.4,14.6,17.0,-.06,.15],[3.65,16.0,17.35,-.10,.07],[3.89,16.45,17.3,-.11,.03]],skin,M(s)));
   // 掛架與飛彈
   for(const [x,z0,l] of[[3.05,.35,3.6],[4.25,1.6,2.9]]){L.push(box(.07,.24,1.7,s*x,-.22,z0+1.3,'#7d8a92'),cyl(V(s*x,-.42,z0-.5),V(s*x,-.42,z0-.5+l),.095,.095,'#d9dcd8',12),cyl(V(s*x,-.42,z0-.95),V(s*x,-.42,z0-.5),.02,.095,'#c4c8c4',12));for(const a of[.8,2.35,3.93,5.5])L.push(box(.02,.36,.34,s*x+Math.cos(a)*.16,-.42+Math.sin(a)*.16,z0+l-.75,'#c9cdc9',[0,0,a+PI/2]))}
  }
  // 座艙
  L.push(box(.5,.05,1.9,0,.48,-4.4,DK),box(.40,.62,.14,0,.62,-3.75,DK,[-.25,0,0]),sph(.15,0,.86,-4.05,'#dfe1dc'),sph(.125,0,.84,-4.1,'#0f1215',1,.75,1),sph(.24,0,.52,-4.0,'#49503a',1,.75,.7),box(.45,.18,.3,0,.60,-5.1,DK));
- const mm=planeMat(),o=mm.onBeforeCompile;mm.shininess=26;mm.onBeforeCompile=(s,r)=>{o(s,r);s.fragmentShader=s.fragmentShader.replace('{float w=max(max(','{float cn=fb(vec2(vOP.x*.42+3.1,vOP.z*.30))+.35*fb(vec2(vOP.x*.9,vOP.z*.8+vOP.y));float tp=smoothstep(-.42,-.10,vOP.y)*step(-7.3,vOP.z);diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.36,.42,.50),vec3(1.02),smoothstep(.62,.66,cn)),tp);}\n{float w=max(max(')};mm.customProgramCacheKey=()=>'mig';
+ const mm=planeMat(),o=mm.onBeforeCompile;mm.shininess=26;
+ // 塗裝參考 1988 年范堡羅航展的蘇聯空軍 MiG-29 照片: 淺灰底, 灰綠色塊, 深灰垂尾尖與前緣板, 黑色防眩板, 紅星. 編號 37 是虛構的
+ const nT=tex(256,160,x=>{x.clearRect(0,0,256,160);x.font='bold 150px "Liberation Sans",Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';x.lineWidth=14;x.strokeStyle='#eef2f4';x.strokeText('37',128,86);x.fillStyle='#1c3f9a';x.fillText('37',128,86)});
+ mm.onBeforeCompile=(s,r)=>{o(s,r);s.uniforms.nT={value:nT};s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+uniform sampler2D nT;
+float star5(vec2 p,float r){float a=atan(p.x,p.y),k=6.2831853/5.;a=abs(mod(a+k*.5,k)-k*.5);vec2 q=length(p)*vec2(sin(a),cos(a)),A=vec2(0.,r),B=.382*r*vec2(sin(k*.5),cos(k*.5)),e=B-A;return dot(q-A,normalize(vec2(-e.y,e.x)));}
+vec3 star(vec3 c,vec2 p,float r){float d=star5(p,r),w=fwidth(d)+.004;c=mix(vec3(.62,.02,.025),c,smoothstep(-w,w,d-r*.17));c=mix(vec3(.88),c,smoothstep(-w,w,d-r*.12));return mix(vec3(.62,.02,.025),c,smoothstep(-w,w,d));}`).replace('{float w=max(max(',`{vec3 q=vOP;float ax=abs(q.x),sx=sign(q.x);vec3 c=diffuseColor.rgb;
+ if(q.z>-7.3&&(q.z<6.5||ax>1.5||q.y>.0)&&!(q.y<-.2&&ax>1.8)){
+  float cn=fb(vec2(q.z*.36+q.y*.25+2.3,q.x*.42+q.y*.55*clamp(q.x*1.2,-1.,1.)+7.1))+.18*fb(vec2(q.z*1.1,q.x*1.2+q.y));
+  float tp=smoothstep(-.55,-.25,q.y);c*=mix(vec3(1.),vec3(.45,.57,.51),smoothstep(.605,.645,cn)*tp);
+  if(q.y>2.30+.16*(q.z-5.5)&&ax>1.5)c=vec3(.075,.088,.10);
+  if(q.z<-6.0&&ax<.42&&q.y>mix(.12,.34,(q.z+7.3)/1.3))c=vec3(.016,.018,.02);
+  float le=q.z<-3.3?mix(.78,1.25,(q.z+4.7)/1.4):mix(1.25,1.75,(q.z+3.3)/1.2);
+  if(q.y>-.12&&q.y<.3&&ax>le-.30&&((q.z>-3.35&&q.z<-2.85)||(q.z>-2.6&&q.z<-1.95)))c=vec3(.085,.10,.115);
+  if(ax>1.6&&q.y>.5)c=star(c,vec2(q.z-5.15,q.y-1.42),.40);
+  if(ax>2.6&&ax<4.6&&q.y>-.2&&q.z<3.3)c=star(c,vec2(ax-3.55,1.95-q.z),.62);
+  if(ax>1.25&&ax<1.8&&q.y<-.12){vec2 u=vec2((q.z+.75)/.98*(sx<0.?1.:-1.),(q.y+.56)/.61)+.5;if(all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.)))){vec4 n=texture2D(nT,u);c=mix(c,n.rgb,n.a);}}
+ }diffuseColor.rgb=c;}
+{float w=max(max(`)};mm.customProgramCacheKey=()=>'mig';
  mig.add(new THREE.Mesh(mrg(L),mm));
  const cn=new THREE.Mesh(body([[2.75,0,.36,.05,.02],[3.2,0,.44,.33,.26],[3.8,0,.50,.43,.48],[4.6,0,.54,.46,.56],[5.4,0,.56,.42,.46],[6.1,0,.60,.34,.28]],()=>C('#26343a'),{n:40}),new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.45,shininess:190,specular:0xffffff,depthWrite:false}));cn.renderOrder=3;mig.add(cn);
  const fl=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{T:U.T,a:{value:1}},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;uniform float T,a;void main(){float z=(p.z-7.6)/5.;float k=pow(max(1.-z,0.),1.8);float d=.6+.4*cos(z*30.);gl_FragColor=vec4(mix(vec3(1.,.55,.2),vec3(.45,.45,1.),clamp(z,0.,1.)*.8)*k*d*2.4*a*(.9+.1*sin(T*57.)),1.);}'});
@@ -86,9 +103,6 @@ const rnd=()=>{const a=R()*2*PI,z=RR(-1,1),s=Math.sqrt(1-z*z);return V(Math.cos(
 const EX=[...Array(320)].map((_,i)=>({d:rnd(),r:Math.pow(R(),.5),s:RR(.7,1.4),l:RR(.7,1.6),b:R(),g:RR(0,1)})),SM=[...Array(150)].map((_,i)=>({te:i/150*7,d:rnd(),s:RR(.7,1.4)}));
 const DB=[...Array(26)].map((_,i)=>{const s=i<3?RR(1.2,2.6):RR(.15,.8),m=new THREE.Mesh(mrg([box(s,s*RR(.08,.3),s*RR(.5,1.4),0,0,0,i%3?'#3a4146':'#7d8a92')]),pm);m.visible=false;B.add(m);return{m,d:rnd(),v:RR(16,46),a:rnd(),w:RR(3,11)}});
 const fxL=new THREE.DirectionalLight(0xff9a48,0);B.add(fxL,fxL.target);
-// ================= 字幕 =================
-const SW=2048,SH=224,sbT=tex(SW,SH,()=>{}),sbM=new THREE.Mesh(new THREE.PlaneGeometry(.76,.76*SH/SW,X?16:1,X?2:1),new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{m:{value:sbT},a:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform sampler2D m;uniform float a;void main(){vec4 c=texture2D(m,v);gl_FragColor=vec4(c.rgb*.85,c.a*a);}'}));sbM.position.set(0,-.262,-.84);sbM.rotation.x=-.28;sbM.renderOrder=12;K.add(sbM);let last=null;
-const subt=t=>{const q=SUB.find(s=>t>=s[0]&&t<s[1]);sbM.material.uniforms.a.value=q?ss(q[0],q[0]+.25,t)*(1-ss(q[1]-.3,q[1],t)):0;sbM.visible=!!q;if(q&&q!==last){last=q;const x=sbT.ctx;x.clearRect(0,0,SW,SH);x.font='bold 104px "WenQuanYi Zen Hei","Noto Sans CJK TC",sans-serif';const w=x.measureText(q[2]).width+110;x.fillStyle='rgba(4,8,6,.72)';x.beginPath();x.roundRect((SW-w)/2,18,w,SH-36,40);x.fill();x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffe9a8';x.fillText(q[2],SW/2,SH/2+4);sbT.needsUpdate=true}};
 // ================= 每格更新 =================
 let cur={};
 const update=(t,p,att)=>{FL=[];GLW=[];PC=0;const m=mst(t),rel=m.p.clone().sub(p),dist=rel.length(),alive=t<T.hit+.12;mig.visible=alive&&dist<9000;mig.position.copy(rel);mig.quaternion.copy(m.q);mig.flame.uniforms.a.value=.35+.65*ss(100,103,t);
@@ -114,7 +128,7 @@ const update=(t,p,att)=>{FL=[];GLW=[];PC=0;const m=mst(t),rel=m.p.clone().sub(p)
   for(const q of SM){if(q.te>e)continue;const b=e-q.te,w=2.6+b*2.2;const k=hpos(T.hit+q.te).sub(p).addScaledVector(q.d,w*.6);k.y-=2;puff(k,w*2.1*q.s,.075,.075,.08,.42*Math.exp(-b/6)*(q.te<2.6?1:.5))}
   li=5.5*heat*cl(1.5-c0.length()/330,.15,1.4);fxL.position.copy(c0).normalize().multiplyScalar(5);fxL.target.position.set(0,0,0)}
  fxL.intensity=li;for(const q of DB){q.m.visible=e>0&&e<9;if(!q.m.visible)continue;const k=1.7*(1-Math.exp(-e/1.7));q.m.position.copy(hpos(t)).addScaledVector(q.d,q.v*k).addScaledVector(up0,-1.6*e*e).sub(p);q.m.quaternion.setFromAxisAngle(q.a,q.w*e);if(e<3.2)for(let j=0;j<5;j++){const te=Math.max(0,e-j*.09),kk=1.7*(1-Math.exp(-te/1.7));puff(hpos(T.hit+te).addScaledVector(q.d,q.v*kk).addScaledVector(up0,-1.6*te*te).sub(p),.9+j*.35,mix(.1,4,Math.exp(-e*1.3)/(1+j)),mix(.1,1.7,Math.exp(-e*1.3)/(1+j)),.1,.5*(1-j/6))}}
- flush(FL,fx,NF);flush(GLW,gl,NG);subt(t)};
+ flush(FL,fx,NF);flush(GLW,gl,NG)};
 // 座艙震動: 公尺
 const shake=t=>.0011*ss(105,108,t)*(1-ss(126,132,t))+.0006*ss(136,139,t)*(1-ss(172,178,t))+.0012*Math.exp(-Math.abs(t-T.phx-.6)*3)+.0010*(Math.exp(-Math.abs(t-T.a1-.1)*5)+Math.exp(-Math.abs(t-T.a2-.1)*5))+.0032*Math.exp(-Math.abs(t-T.hit-3)*1.3)+.0016*Math.exp(-Math.max(0,t-T.merge)*3)*(t>=T.merge?1:0);
 // 雷達顯示用的距離 (浬), 與畫面距離分開: 前段距離遠, 用表列
