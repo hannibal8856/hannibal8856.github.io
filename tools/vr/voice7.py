@@ -9,7 +9,7 @@ LINES = [
  (40.0, 'R', "Interrogating... No response. Negative friendly.", 1.08),
  (47.0, 'R', "I've got him on the camera. Twin tails... It's a MiG twenty nine!", 1.12),
  (53.4, 'P', "Confirmed hostile. We are cleared to engage.", 1.08),
- (59.4, 'R', "Good lock! Good lock! He's all yours.", 1.12),
+ (59.4, 'R', "Radar locked! Radar locked! He's all yours.", 1.12),
  (72.2, 'P', "Fox three!", 1.05),
  (74.4, 'R', "Phoenix away!", 1.1),
  (79.0, 'R', "Tracking... Five seconds.", 1.1),
