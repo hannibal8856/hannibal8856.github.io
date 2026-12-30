@@ -1,0 +1,408 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#1f5fb8">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;opacity:.55;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>水果搶鈴</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+/* Layout: a bright fruit-market table — computer players across the top, the big bell in the middle, your card and deck at the bottom. One deliberate sunny theme. */
+:root {
+  color-scheme: light;
+  --sky: #2f7fe0; --sky2: #1f5fb8; --ink: #1e2a3a; --muted: #5b6b80; --paper: #ffffff; --line: #d7e2f0;
+  --good: #23a35a; --bad: #e0453a; --gold: #ffcc33;
+  --ui: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body { font-family: var(--ui); color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, #3d8ae6 0 10deg, #2f7fe0 10deg 20deg); min-height: 100dvh; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.app { max-width: 640px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(12px, env(safe-area-inset-left, 0px)); }
+.top { display: flex; align-items: center; gap: 6px; }
+.top h1 { margin: 0; font-size: 1.35rem; font-weight: 900; color: #fff; letter-spacing: .08em; text-shadow: 0 2px 0 #174a8f; }
+.top .grow { flex: 1; }
+.tb { background: #ffffffe6; border: 0; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: .85rem; box-shadow: 0 2px 0 #174a8f; }
+
+/* players */
+.bots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bots.n1 { grid-template-columns: minmax(0, 150px); justify-content: center; }
+.bots.n2 { grid-template-columns: repeat(2, minmax(0, 150px)); justify-content: center; }
+.seat { background: #ffffffd9; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 3px 0 #174a8f55; position: relative; transition: box-shadow .15s; }
+.seat.turn { box-shadow: 0 0 0 3px var(--gold), 0 3px 0 #174a8f55; }
+.seat.out { opacity: .45; }
+.seat .who { display: flex; align-items: center; gap: 4px; font-weight: 900; font-size: .9rem; white-space: nowrap; }
+.seat .who .av { font-size: 1.2rem; }
+.seat .cnt { font-size: .76rem; color: var(--muted); font-weight: 700; }
+.seat .rang { position: absolute; top: -8px; right: -6px; font-size: 1.4rem; animation: pop .3s ease; }
+
+/* cards */
+.card { --cw: 72px; width: var(--cw); height: calc(var(--cw) * 1.38); border-radius: 10px; background: #fff; box-shadow: 0 0 0 2px #e3e9f2, 0 3px 6px #0003; display: grid; place-items: center; position: relative; }
+.card svg { width: 100%; height: 100%; }
+.card.empty { background: #ffffff55; box-shadow: inset 0 0 0 2px #ffffff99; }
+.card.flip { animation: flip .22s ease-out; }
+@keyframes flip { from { transform: rotateY(90deg) scale(.9); } to { transform: none; } }
+.card.hl { box-shadow: 0 0 0 4px var(--good), 0 0 18px var(--good); }
+.card.hlbad { box-shadow: 0 0 0 4px var(--bad), 0 0 18px var(--bad); }
+.back { background: repeating-linear-gradient(45deg, #e0453a 0 8px, #c9362c 8px 16px); box-shadow: 0 0 0 3px #fff, 0 3px 6px #0004; color: #fff; font-weight: 900; font-size: 1.2rem; text-shadow: 0 1px 2px #0008; border: 0; padding: 0; }
+.back.go { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 3px #fff, 0 0 0 9px #ffcc33aa, 0 3px 6px #0004; } }
+
+/* bell */
+.mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 190px; }
+.bell { width: 150px; height: 150px; border-radius: 50%; border: 0; padding: 0; position: relative; background: none; touch-action: none; }
+.bell svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 0 #174a8f88); transition: transform .05s; }
+.bell:active svg, .bell.hit svg { transform: translateY(5px) scale(.97); }
+.msg { min-height: 52px; background: #ffffffe6; border-radius: 14px; padding: 7px 14px; font-weight: 700; text-align: center; line-height: 1.45; max-width: 100%; box-shadow: 0 3px 0 #174a8f55; }
+.msg b { color: var(--sky2); } .msg .ok { color: var(--good); } .msg .no { color: var(--bad); }
+
+/* me */
+.me { background: #ffffffe6; border-radius: 18px; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 18px; box-shadow: 0 3px 0 #174a8f55; position: relative; }
+.me.turn { box-shadow: 0 0 0 3px var(--gold), 0 3px 0 #174a8f55; }
+.me .card { --cw: 96px; }
+.me .col { display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 700; font-size: .84rem; color: var(--muted); }
+.me .stat { font-size: .78rem; color: var(--muted); text-align: center; line-height: 1.5; }
+
+/* screens */
+.screen { position: fixed; inset: 0; z-index: 30; background: #0d2a5299; display: grid; place-items: center; padding: 16px; overflow: auto; }
+.dlg { width: min(440px, 100%); background: #fff; border-radius: 20px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 10px 30px #0006; }
+.dlg h2 { margin: 0; text-align: center; font-size: 1.6rem; font-weight: 900; color: var(--sky2); letter-spacing: .08em; }
+.dlg p { margin: 0; line-height: 1.65; color: var(--muted); text-align: center; }
+.opt { display: grid; gap: 6px; }
+.opt > small { font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.seg button { background: #f1f5fb; border: 2px solid var(--line); border-radius: 12px; padding: 8px 4px; font-weight: 900; display: grid; gap: 2px; justify-items: center; }
+.seg button small { font-weight: 500; font-size: .72rem; color: var(--muted); }
+.seg button[aria-pressed="true"] { border-color: var(--sky); background: #e3efff; }
+.go { background: var(--gold); border: 0; border-radius: 14px; padding: 13px; font-weight: 900; font-size: 1.15rem; letter-spacing: .1em; box-shadow: 0 4px 0 #c99a10; }
+.ghost { background: #f1f5fb; border: 2px solid var(--line); border-radius: 12px; padding: 10px; font-weight: 700; }
+details { color: var(--muted); line-height: 1.7; font-size: .9rem; }
+details summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+details ul { margin: 6px 0 0; padding-left: 1.2em; }
+.rank { display: grid; gap: 6px; }
+.rank > div { display: flex; justify-content: space-between; background: #f1f5fb; border-radius: 10px; padding: 7px 12px; font-weight: 700; }
+.rank > div.win { background: #fff4cc; }
+.fruits { display: flex; justify-content: center; gap: 6px; }
+.fruits .card { --cw: 52px; }
+@keyframes pop { from { transform: scale(.3); } 70% { transform: scale(1.15); } to { transform: none; } }
+@media (min-width: 560px) { .card { --cw: 84px; } .me .card { --cw: 110px; } .bell { width: 170px; height: 170px; } }
+@media (prefers-reduced-motion: reduce) { .card.flip, .back.go, .seat .rang { animation: none; } }
+</style>
+<body>
+<div class="app">
+  <div class="top"><h1>水果搶鈴</h1><div class="grow"></div><button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button><button class="tb" id="rulesBtn" type="button">規則</button><button class="tb" id="quitBtn" type="button">結束</button></div>
+  <div class="bots" id="bots"></div>
+  <div class="mid">
+    <button class="bell" id="bell" type="button" aria-label="拍鈴（剛好 5 顆同樣的水果時）">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <ellipse cx="80" cy="128" rx="70" ry="20" fill="#1b1f26"/>
+        <rect x="10" y="108" width="140" height="20" fill="#1b1f26"/>
+        <ellipse cx="80" cy="108" rx="70" ry="20" fill="#2c323c"/>
+        <path d="M22 106 C22 52 44 34 80 34 C116 34 138 52 138 106 Z" fill="#d9dee6"/>
+        <path d="M22 106 C22 52 44 34 80 34 C116 34 138 52 138 106 Z" fill="url(#shine)"/>
+        <ellipse cx="80" cy="106" rx="58" ry="10" fill="#aeb6c2"/>
+        <rect x="74" y="20" width="12" height="18" rx="3" fill="#2c323c"/>
+        <ellipse cx="80" cy="18" rx="22" ry="8" fill="#1b1f26"/>
+        <ellipse cx="80" cy="15" rx="20" ry="6" fill="#3a414d"/>
+        <defs><linearGradient id="shine" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".28" stop-color="#fff" stop-opacity=".85"/><stop offset=".42" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#5a6573" stop-opacity=".35"/></linearGradient></defs>
+      </svg>
+    </button>
+    <div class="msg" id="msg" aria-live="polite"></div>
+  </div>
+  <div class="me" id="me"></div>
+</div>
+
+<div class="screen" id="setup">
+  <div class="dlg">
+    <h2>水果搶鈴</h2>
+    <p>大家輪流翻牌。桌上同一種水果加起來<b style="color:var(--ink)">剛好 5 顆</b>，就趕快拍鈴！</p>
+    <div class="fruits" id="demo"></div>
+    <div class="opt"><small>電腦對手</small><div class="seg" id="optN">
+      <button type="button" data-v="1">1 位</button><button type="button" data-v="2">2 位</button><button type="button" data-v="3">3 位</button><button type="button" data-v="4">4 位</button><button type="button" data-v="5">5 位</button>
+    </div></div>
+    <div class="opt"><small>電腦反應</small><div class="seg" id="optLv">
+      <button type="button" data-v="1">慢慢來<small>適合小朋友</small></button>
+      <button type="button" data-v="2">普通<small>一般大人</small></button>
+      <button type="button" data-v="3">快手<small>要很專心</small></button>
+    </div></div>
+    <details id="rulesBox"><summary>規則說明</summary><ul>
+      <li>56 張水果牌：草莓、香蕉、萊姆、李子，每張有 1～5 顆同一種水果。開局平均發給每個人，蓋成一疊。</li>
+      <li>輪到你就翻開自己那疊最上面一張，蓋在自己翻開的牌上。大家只看<b>每個人最上面那張</b>。</li>
+      <li>只要桌上某一種水果加起來<b>剛好 5 顆</b>，就搶著拍鈴。4 顆、6 顆都不算。</li>
+      <li>最快拍對的人，收走桌上全部翻開的牌，放到自己那疊下面，接著由他翻牌。</li>
+      <li>拍錯了（沒有剛好 5 顆）要罰牌：給其他每個人各一張。</li>
+      <li>牌用完就出局；但面前還有翻開的牌時，可以繼續搶拍，拍對就能把牌收回來。最後還有牌的人贏。</li>
+      <li>操作：點自己那疊牌翻牌，點中間的鈴拍鈴。用電腦玩時，空白鍵拍鈴、Enter 翻牌。</li>
+    </ul></details>
+    <button class="go" id="startBtn" type="button">開始</button>
+    <button class="ghost" id="backBtn" type="button" hidden>回到這一局</button>
+  </div>
+</div>
+
+<div class="screen" id="endScr" hidden>
+  <div class="dlg">
+    <h2 id="endTitle">你贏了！</h2>
+    <p id="endText"></p>
+    <div class="rank" id="endRank"></div>
+    <div class="seg"><button class="ghost" id="againBtn" type="button">再玩一局</button><button class="ghost" id="setBtn" type="button">換設定</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+// 水果搶鈴: 德國心臟病 (Halli Galli) 的玩法, 名字和牌面圖案自製.
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const rand = (a, b) => a + Math.random() * (b - a);
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+const FRUITS = ['s', 'b', 'l', 'p'];
+const FNAME = { s: '草莓', b: '香蕉', l: '萊姆', p: '李子' };
+const COPIES = { 1: 5, 2: 3, 3: 3, 4: 2, 5: 1 };   // 每種水果 14 張
+const BOTS = [{ name: '小明', av: '👦' }, { name: '阿嬤', av: '👵' }, { name: '小美', av: '👧' }, { name: '阿伯', av: '👴' }, { name: '小狗', av: '🐶' }];
+// 電腦程度: 看到 5 顆後多久拍 (秒), 沒注意到的機率, 每次翻牌後亂拍的機率, 翻牌間隔
+const LV = {
+  1: { react: [1.5, 2.6], miss: .25, wrong: .025, gap: 1.9 },
+  2: { react: [0.95, 1.6], miss: .12, wrong: .015, gap: 1.45 },
+  3: { react: [0.55, 1.0], miss: .05, wrong: .006, gap: 1.1 },
+};
+
+// ---------- 牌面 (自己畫的水果) ----------
+const POS = { 1: [[30, 42]], 2: [[19, 24], [41, 60]], 3: [[17, 20], [30, 42], [43, 64]], 4: [[18, 22], [42, 22], [18, 62], [42, 62]], 5: [[17, 19], [43, 19], [30, 42], [17, 65], [43, 65]] };
+function fruitSVG(f, x, y, s) {
+  const g = `transform="translate(${x} ${y}) scale(${s})"`;
+  if (f === 's') return `<g ${g}><path d="M0 -6 C7 -8 11 -3 10 3 C9 9 3 13 0 14 C-3 13 -9 9 -10 3 C-11 -3 -7 -8 0 -6Z" fill="#e8343a" stroke="#a51e24" stroke-width="1"/><g fill="#ffe27a"><circle cx="-4" cy="0" r=".9"/><circle cx="3" cy="-1" r=".9"/><circle cx="0" cy="5" r=".9"/><circle cx="-5" cy="6" r=".9"/><circle cx="5" cy="5" r=".9"/><circle cx="0" cy="10" r=".9"/></g><path d="M0 -6 L-7 -10 L-3 -6 L-5 -12 L0 -7 L5 -12 L3 -6 L7 -10 Z" fill="#2f9a3e"/></g>`;
+  if (f === 'b') return `<g ${g}><path d="M-11 -6 C-8 8 6 12 12 4 C6 7 -4 4 -7 -7 Z" fill="#ffd43b" stroke="#c99a10" stroke-width="1.1" stroke-linejoin="round"/><path d="M-11 -6 L-12 -9 L-9 -9 L-7 -7Z" fill="#6b4a14"/><circle cx="12" cy="4" r="1.2" fill="#6b4a14"/></g>`;
+  if (f === 'l') return `<g ${g}><ellipse cx="0" cy="0" rx="10" ry="9" fill="#7ccf3b" stroke="#4a9a1e" stroke-width="1.1"/><ellipse cx="-3" cy="-3" rx="3.5" ry="2.4" fill="#c9f29a" opacity=".85"/><path d="M10 -1 l3 0 l0 2 l-3 0z" fill="#4a9a1e"/></g>`;
+  return `<g ${g}><circle cx="0" cy="1" r="10" fill="#7a3fa6" stroke="#4f2470" stroke-width="1.1"/><path d="M0 -8 C-2 -4 -2 4 0 10" stroke="#5a2c80" stroke-width="1" fill="none"/><ellipse cx="-4" cy="-3" rx="2.8" ry="2" fill="#c9a4e6" opacity=".8"/><path d="M0 -9 L1 -13" stroke="#5b3a14" stroke-width="1.6"/><path d="M1 -12 C5 -15 9 -13 9 -11 C6 -10 3 -10 1 -12Z" fill="#2f9a3e"/></g>`;
+}
+function cardSVG(c) {
+  const s = c.n >= 4 ? .86 : c.n === 3 ? .95 : c.n === 2 ? 1.15 : 1.5;
+  return `<svg viewBox="0 0 60 84" aria-hidden="true">${POS[c.n].map(([x, y]) => fruitSVG(c.f, x, y, s)).join('')}</svg>`;
+}
+const cardLabel = c => `${c.n} 顆${FNAME[c.f]}`;
+
+// ---------- 聲音 ----------
+let AC = null, muted = store.get('fb-mute') === '1';
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function ding() {
+  const a = ac(); if (!a || muted) return; const t = a.currentTime;
+  for (const [f, v, d] of [[1760, .35, 1.4], [2640, .14, .9], [4180, .06, .5]]) { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d); }
+}
+function flipSnd() {
+  const a = ac(); if (!a || muted) return; const t = a.currentTime, n = Math.floor(a.sampleRate * .06), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const s = a.createBufferSource(); s.buffer = buf; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500; const g = a.createGain(); g.gain.value = .35; s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
+}
+function tones(list) { const a = ac(); if (!a || muted) return; let t = a.currentTime; for (const [f, d] of list) { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02); t += d * .8; } }
+$('muteBtn').textContent = muted ? '🔇' : '🔊';
+$('muteBtn').onclick = () => { muted = !muted; store.set('fb-mute', muted ? '1' : '0'); $('muteBtn').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 遊戲狀態 ----------
+let S = null, SPEED = 1;
+const timers = new Set();
+function later(fn, sec) { const id = setTimeout(() => { timers.delete(id); fn(); }, sec * 1000 * SPEED); timers.add(id); return id; }
+function clearAll() { timers.forEach(clearTimeout); timers.clear(); }
+const ME = 0;
+const P = i => S.players[i];
+const top = p => p.pile.length ? p.pile[p.pile.length - 1] : null;
+const alive = p => !p.out;
+function totals() { const t = { s: 0, b: 0, l: 0, p: 0 }; S.players.forEach(p => { const c = top(p); if (c && !p.out) t[c.f] += c.n; }); return t; }
+const fiveFruit = () => { const t = totals(); return FRUITS.find(f => t[f] === 5) || null; };
+const nearMiss = () => { const t = totals(); return FRUITS.some(f => t[f] === 4 || t[f] === 6); };
+
+function newGame(nBots, lv) {
+  clearAll();
+  const deck = []; for (const f of FRUITS) for (const n of [1, 2, 3, 4, 5]) for (let k = 0; k < COPIES[n]; k++) deck.push({ f, n });
+  shuffle(deck);
+  const players = [{ name: '你', av: '🙂', human: true }, ...BOTS.slice(0, nBots)].map(p => ({ ...p, deck: [], pile: [], out: false, rang: 0 }));
+  deck.forEach((c, i) => players[i % players.length].deck.push(c));
+  S = { players, cur: Math.floor(Math.random() * players.length), lv, phase: 'play', fiveAt: 0, flipped: -1, hl: null, msg: '', best: null, rings: 0, rightRings: 0, over: false, gid: Math.random() };
+  S.msg = `${S.cur === ME ? '你先翻牌，點自己那疊牌' : P(S.cur).name + '先翻牌'}。看到同一種水果<b>剛好 5 顆</b>就拍鈴！`;
+  render();
+  later(nextTurn, .8);
+}
+function nextFlipper(from) {   // 下一個還有牌可以翻的人
+  const n = S.players.length;
+  for (let k = 1; k <= n; k++) { const i = (from + k) % n; const p = P(i); if (!p.out && p.deck.length) return i; }
+  return -1;
+}
+function nextTurn() {
+  if (!S || S.phase !== 'play') return;
+  const p = P(S.cur);
+  if (p.out || !p.deck.length) {
+    const j = nextFlipper(S.cur);
+    if (j < 0) return stuck();
+    S.cur = j;
+  }
+  render();
+  if (S.cur === ME) { S.myTurnAt = performance.now(); S.autoFlip = later(() => { if (S.cur === ME && S.phase === 'play') flip(ME, true); }, 7); }
+  else later(() => { if (S.phase === 'play') flip(S.cur); }, LV[S.lv].gap * rand(.85, 1.15));
+}
+function stuck() {
+  // 大家的牌都翻完了 (很少見): 每個人把自己翻開的牌洗一洗收回去
+  S.players.forEach(p => { if (!p.out) { p.deck = shuffle(p.pile.splice(0)); } });
+  S.msg = '大家的牌都翻完了，各自把翻開的牌收回去重新開始。';
+  checkOut(); if (S.over) return;
+  S.cur = nextFlipper(S.cur - 1 + S.players.length) ; if (S.cur < 0) return finish();
+  render(); later(nextTurn, 1.2);
+}
+function flip(i, auto) {
+  if (!S || S.phase !== 'play' || S.cur !== i) return;
+  const p = P(i); if (!p.deck.length) return;
+  if (S.autoFlip) { clearTimeout(S.autoFlip); timers.delete(S.autoFlip); S.autoFlip = null; }
+  p.pile.push(p.deck.shift());
+  S.flipped = i; S.hl = null; flipSnd();
+  const five = fiveFruit();
+  S.fiveAt = five ? performance.now() : 0;
+  if (i === ME && auto) S.msg = '你太久沒翻，自動幫你翻了一張。';
+  else if (!five) S.msg = '';
+  S.cur = nextFlipper(i);
+  render();
+  botsReact(five);
+  if (S.cur < 0) { later(stuck, 2.5); return; }
+  later(nextTurn, .15);
+}
+function botsReact(five) {
+  const L = LV[S.lv], gid = S.gid, fiveAt = S.fiveAt;
+  S.players.forEach((p, i) => {
+    if (p.human || p.out) return;
+    if (five) {
+      if (Math.random() < L.miss) return;
+      later(() => { if (S && S.gid === gid && S.phase === 'play' && S.fiveAt === fiveAt) ring(i); }, rand(...L.react));
+    } else if (nearMiss() && Math.random() < L.wrong * 4 || Math.random() < L.wrong) {
+      later(() => { if (S && S.gid === gid && S.phase === 'play' && !fiveFruit()) ring(i); }, rand(...L.react) * 1.1);
+    }
+  });
+}
+function ring(i) {
+  if (!S || S.phase !== 'play') return;
+  const p = P(i); if (p.out) return;
+  clearAll(); S.autoFlip = null;
+  S.phase = 'resolve'; p.rang = Date.now();
+  ding(); bellHit();
+  const five = fiveFruit();
+  if (i === ME) S.rings++;
+  if (five) {
+    // 牌先留在桌上亮框 2 秒, 讓大家看清楚是哪幾張湊成 5 顆, 再收走
+    const got = S.players.reduce((a, q) => a + q.pile.length, 0);
+    S.collect = i;
+    S.hl = { ok: true, f: five };
+    let rt = '';
+    if (i === ME) { const t = (performance.now() - S.fiveAt) / 1000; S.rightRings++; if (!S.best || t < S.best) S.best = t; rt = `（反應 ${t.toFixed(2)} 秒）`; tones([[660, .1], [880, .1], [1175, .2]]); }
+    else tones([[520, .1], [440, .16]]);
+    S.msg = `<span class="ok">${esc(p.name)}拍對了！</span>${FNAME[five]}剛好 5 顆，收走桌上 ${got} 張牌${rt}`;
+    S.cur = i;
+  } else {
+    S.hl = { ok: false };
+    const others = S.players.filter((q, k) => k !== i && !q.out);
+    let given = 0;
+    for (const q of others) { if (!p.deck.length) break; q.deck.push(p.deck.shift()); given++; }
+    const t = totals(), desc = FRUITS.filter(f => t[f]).map(f => `${FNAME[f]} ${t[f]}`).join('、') || '桌上沒有牌';
+    S.msg = `<span class="no">${esc(p.name)}拍錯了！</span>沒有剛好 5 顆（${desc}），罰給其他人${given ? '各 1 張' : '，但已經沒牌可以罰'}`;
+    if (i === ME) tones([[330, .18], [262, .3]]);
+  }
+  render();
+  later(() => {
+    if (!S) return;
+    if (S.collect != null) { const w = P(S.collect); S.players.forEach(q => w.deck.push(...q.pile.splice(0))); S.collect = null; }
+    S.hl = null; checkOut(); if (S.over) return;
+    S.phase = 'play';
+    if (P(S.cur).out || !P(S.cur).deck.length) { const j = nextFlipper(S.cur); if (j < 0) return stuck(); S.cur = j; }
+    render(); later(nextTurn, .3);
+  }, 2.2);
+}
+function checkOut() {
+  S.players.forEach(p => { if (!p.out && !p.deck.length && !p.pile.length) { p.out = true; p.outAt = Date.now(); S.msg += `<br>${p.human ? '你' : esc(p.name)}的牌用完，出局了。`; } });
+  const left = S.players.filter(alive);
+  if (left.length <= 1 || P(ME).out) finish();
+}
+function finish() {
+  clearAll(); S.over = true; S.phase = 'over';
+  const me = P(ME);
+  const order = S.players.map((p, i) => ({ p, i, n: p.deck.length + p.pile.length })).sort((a, b) => (a.p.out - b.p.out) || b.n - a.n || (b.p.outAt || 0) - (a.p.outAt || 0));
+  const win = !me.out && S.players.filter(alive).length === 1;
+  $('endTitle').textContent = win ? '你贏了！🎉' : me.out ? '你出局了' : '遊戲結束';
+  $('endText').innerHTML = (win ? '全部的牌都被你收走了！' : me.out ? `你的牌用完了。${order[0].p.name}目前牌最多。` : '') + `<br>你拍了 ${S.rings} 次，拍對 ${S.rightRings} 次${S.best ? `，最快 ${S.best.toFixed(2)} 秒` : ''}。`;
+  $('endRank').innerHTML = order.map((o, k) => `<div class="${k === 0 ? 'win' : ''}"><span>${k === 0 ? '🏆' : k + 1 + '.'} ${o.p.av} ${o.p.human ? '你' : esc(o.p.name)}</span><span>${o.p.out ? '出局' : o.n + ' 張'}</span></div>`).join('');
+  if (win) tones([[523, .15], [659, .15], [784, .15], [1047, .35]]); else tones([[440, .2], [349, .3]]);
+  render();
+  const gid = S.gid; setTimeout(() => { if (S && S.gid === gid && S.over) $('endScr').hidden = false; }, 1200);
+}
+
+// ---------- 畫面 ----------
+function cardHTML(c, extra = '') { return c ? `<div class="card ${extra}" role="img" aria-label="${cardLabel(c)}">${cardSVG(c)}</div>` : `<div class="card empty" aria-label="還沒翻牌"></div>`; }
+function hlFor(p) { if (!S.hl) return ''; const c = top(p); if (!c || p.out) return ''; if (!S.hl.ok) return 'hlbad'; return c.f === S.hl.f ? 'hl' : ''; }
+function render() {
+  if (!S) return;
+  const bots = S.players.slice(1);
+  $('bots').className = 'bots n' + Math.min(3, bots.length);
+  $('bots').innerHTML = bots.map((p, k) => {
+    const i = k + 1, c = top(p);
+    return `<div class="seat ${S.cur === i && S.phase === 'play' ? 'turn' : ''} ${p.out ? 'out' : ''}"><div class="who"><span class="av">${p.av}</span>${esc(p.name)}</div>
+      ${cardHTML(c, (S.flipped === i ? 'flip ' : '') + hlFor(p))}<div class="cnt">${p.out ? '出局' : `剩 ${p.deck.length} 張`}</div>${Date.now() - p.rang < 2000 ? '<span class="rang">🔔</span>' : ''}</div>`;
+  }).join('');
+  const me = P(ME), myTurn = S.cur === ME && S.phase === 'play' && me.deck.length > 0;
+  $('me').className = 'me' + (myTurn ? ' turn' : '');
+  $('me').innerHTML = `<div class="col">${cardHTML(top(me), (S.flipped === ME ? 'flip ' : '') + hlFor(me))}<span>你翻開的牌</span></div>
+    <div class="col"><button class="card back ${myTurn ? 'go' : ''}" id="deckBtn" type="button" ${myTurn ? '' : 'disabled'} aria-label="翻牌，剩 ${me.deck.length} 張">${me.deck.length}</button><span>${myTurn ? '<b style="color:var(--sky2)">點這裡翻牌</b>' : me.out ? '出局' : '你的牌'}</span></div>
+    ${Date.now() - me.rang < 2000 ? '<span class="rang" style="position:absolute;top:-8px;right:4px;font-size:1.4rem">🔔</span>' : ''}`;
+  $('deckBtn').onclick = () => { ac(); flip(ME); };
+  $('msg').innerHTML = S.msg || (S.phase === 'play' ? (myTurn ? '輪到你翻牌' : `${esc(P(S.cur) ? P(S.cur).name : '')}翻牌中…`) : '');
+  S.flipped = -1;
+}
+function bellHit() { const b = $('bell'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); }
+$('bell').addEventListener('pointerdown', e => { e.preventDefault(); ac(); if (S && S.phase === 'play' && !P(ME).out) ring(ME); else { ding(); bellHit(); } });
+document.addEventListener('keydown', e => {
+  if (!S || !$('setup').hidden || !$('endScr').hidden) return;
+  if (e.code === 'Space') { e.preventDefault(); ac(); if (S.phase === 'play' && !P(ME).out) ring(ME); }
+  else if (e.key === 'Enter') { e.preventDefault(); ac(); flip(ME); }
+});
+
+// ---------- 開始畫面 ----------
+const cfg = { n: +(store.get('fb-n') || 3), lv: +(store.get('fb-lv') || 1) };
+function seg(id, k) {
+  const box = $(id), upd = () => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === cfg[k])));
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { cfg[k] = +b.dataset.v; upd(); }); upd();
+}
+seg('optN', 'n'); seg('optLv', 'lv');
+$('demo').innerHTML = [{ f: 'b', n: 2 }, { f: 's', n: 1 }, { f: 'b', n: 3 }].map(c => cardHTML(c)).join('') + '<span style="align-self:center;font-weight:900;color:var(--good)">→ 香蕉 5 顆，拍！</span>';
+function start() { ac(); $('backBtn').hidden = true; if (S) S.paused = false; store.set('fb-n', cfg.n); store.set('fb-lv', cfg.lv); $('setup').hidden = true; $('endScr').hidden = true; newGame(cfg.n, cfg.lv); }
+$('startBtn').onclick = start;
+$('againBtn').onclick = start;
+$('setBtn').onclick = () => { $('endScr').hidden = true; $('setup').hidden = false; $('rulesBox').open = false; $('startBtn').textContent = '開始'; };
+$('rulesBtn').onclick = () => { const on = S && !S.over; $('rulesBox').open = true; $('backBtn').hidden = !on; $('setup').hidden = false; $('startBtn').textContent = on ? '重新開始' : '開始'; };
+$('backBtn').onclick = () => { $('backBtn').hidden = true; $('setup').hidden = true; };
+$('quitBtn').onclick = () => { if (S && !S.over && !confirm('結束這一局？')) return; clearAll(); S = null; $('bots').innerHTML = ''; $('me').innerHTML = ''; $('msg').innerHTML = ''; $('setup').hidden = false; $('startBtn').textContent = '開始'; };
+// 開始畫面打開時暫停: 按 "規則" 不會讓電腦趁機拍鈴
+const pauseObs = new MutationObserver(() => {
+  if (!S || S.over) return;
+  if (!$('setup').hidden) { clearAll(); S.paused = true; }
+  else if (S.paused) { S.paused = false; if (S.phase === 'resolve') { if (S.collect != null) { const w = P(S.collect); S.players.forEach(q => w.deck.push(...q.pile.splice(0))); S.collect = null; } S.phase = 'play'; S.hl = null; checkOut(); if (S.over) return; } render(); later(nextTurn, .6); }
+});
+pauseObs.observe($('setup'), { attributes: true, attributeFilter: ['hidden'] });
+
+window.__fb = { get S() { return S; }, newGame, flip, ring, fiveFruit, totals, speed: v => { SPEED = v; } };
+})();
+</script>
+</html>
