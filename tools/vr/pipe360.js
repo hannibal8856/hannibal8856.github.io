@@ -15,9 +15,10 @@ export function prepare(sc,big=[]){const S=THREE.ShaderChunk;
   else{const f=m.onBeforeCompile;m.onBeforeCompile=(s,r)=>{f.call(m,s,r);Object.assign(s.uniforms,OU)}}}});
  const E=1.7;for(const g of big)g.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;const p=o.geometry.attributes.position,ix=o.geometry.index,n=ix?ix.count:p.count,q=i=>V().fromBufferAttribute(p,ix?ix.getX(i):i);let mx=0;for(let i=0;i<n;i+=3){const a=q(i),b=q(i+1),c=q(i+2);mx=Math.max(mx,a.distanceTo(b),b.distanceTo(c),c.distanceTo(a))}
   if(mx>E*1.3)o.geometry=new TessellateModifier(E,12).modify(o.geometry)})}
-export function pipeline360(W,H){const E3=H/2,rd=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});rd.setSize(W,H,false);document.body.appendChild(rd.domElement);rd.toneMapping=THREE.NoToneMapping;rd.shadowMap.enabled=true;rd.shadowMap.type=THREE.PCFSoftShadowMap;
+// NR, FAR: 最近與最遠可見距離 (1 = 10 公分). 場景很大時兩個都要調大, 只調大 FAR 遠處會閃爍
+export function pipeline360(W,H,{NR=.08,FAR=900}={}){const E3=H/2,rd=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});rd.setSize(W,H,false);document.body.appendChild(rd.domElement);rd.toneMapping=THREE.NoToneMapping;rd.shadowMap.enabled=true;rd.shadowMap.type=THREE.PCFSoftShadowMap;
  // 每面多算 6%, 讓環境遮蔽在接縫兩側取得到相同的鄰近畫面
- const FT=1.06,NR=.08,FAR=900,FS=Math.round(W/PI*FT/8)*8,cam=new THREE.PerspectiveCamera(90,1,NR,FAR);cam.projectionMatrix.makePerspective(-FT*NR,FT*NR,FT*NR,-FT*NR,NR,FAR);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();cam.updateProjectionMatrix=()=>{};
+ const FT=1.06,FS=Math.round(W/PI*FT/8)*8,cam=new THREE.PerspectiveCamera(90,1,NR,FAR);cam.projectionMatrix.makePerspective(-FT*NR,FT*NR,FT*NR,-FT*NR,NR,FAR);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();cam.updateProjectionMatrix=()=>{};
  const HT=THREE.HalfFloatType,wr={type:HT,depthBuffer:false,wrapS:THREE.RepeatWrapping},eq=new THREE.WebGLRenderTarget(W,E3,wr),b1=new THREE.WebGLRenderTarget(W>>3,E3>>3,wr),b2=b1.clone();
  // 四周四面用全解析度, 天頂與地面用 2/3 (很少直視, 省算圖時間)
  const mkF=n=>({rt:new THREE.WebGLRenderTarget(n,n,{type:HT,samples:4,depthTexture:new THREE.DepthTexture(n,n,THREE.UnsignedIntType)}),a1:new THREE.WebGLRenderTarget(n>>1,n>>1,{type:HT,depthBuffer:false}),a2:new THREE.WebGLRenderTarget(n>>1,n>>1,{type:HT,depthBuffer:false})}),B0=mkF(FS),B1=mkF(Math.round(FS*.66/8)*8);
