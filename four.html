@@ -1,0 +1,382 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#5fb33a">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;opacity:.55;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>四子連線</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+/* Layout: a toy-box table — players and score on top, the blue upright board in the middle, actions below. One deliberate bright green-and-orange theme. */
+:root {
+  color-scheme: light;
+  --g1: #8fd14f; --g2: #5fb33a; --o1: #ff9f2e; --board: #3e5bd6; --board2: #2c44b0; --ink: #23324a; --muted: #5d6b82;
+  --red: #e8392f; --red2: #b3231b; --yel: #ffd21f; --yel2: #d9a800; --good: #1f9d55;
+  --ui: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body { font-family: var(--ui); color: var(--ink); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  background: linear-gradient(160deg, var(--g1), var(--g2) 55%, #ffb347); min-height: 100dvh; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(12px, env(safe-area-inset-left, 0px)); }
+.top { display: flex; align-items: center; gap: 6px; }
+.top h1 { margin: 0; font-size: 1.35rem; font-weight: 900; color: #fff; letter-spacing: .08em; text-shadow: 0 2px 0 #3d7a22; }
+.top .grow { flex: 1; }
+.tb { background: #ffffffe6; border: 0; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: .85rem; box-shadow: 0 2px 0 #3d7a22; }
+.players { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.pl { background: #ffffffe0; border-radius: 14px; padding: 7px 10px; display: flex; align-items: center; gap: 8px; box-shadow: 0 3px 0 #3d7a2255; border: 3px solid transparent; transition: border-color .15s; min-width: 0; }
+.pl.on { border-color: #fff; box-shadow: 0 0 0 3px var(--o1), 0 3px 0 #3d7a2255; }
+.pl .nm { font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .sc { margin-left: auto; font-weight: 900; font-size: 1.3rem; }
+.vs { color: #fff; font-weight: 900; text-shadow: 0 2px 0 #3d7a22; }
+.chip { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+.chip.r, .disc.r { background: radial-gradient(circle at 35% 30%, #ff7b6e, var(--red) 55%, var(--red2)); }
+.chip.y, .disc.y { background: radial-gradient(circle at 35% 30%, #fff3a6, var(--yel) 55%, var(--yel2)); }
+.msg { background: #ffffffe6; border-radius: 14px; padding: 8px 14px; font-weight: 700; text-align: center; min-height: 40px; box-shadow: 0 3px 0 #3d7a2255; }
+.msg b { color: #c55a00; }
+
+/* board */
+.wrap { position: relative; }
+.hover { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; padding: 0 10px; height: 34px; }
+.hover span { display: grid; place-items: center; }
+.hover .disc { width: 70%; aspect-ratio: 1; opacity: .9; }
+.board { position: relative; background: linear-gradient(var(--board), var(--board2)); border-radius: 18px; padding: 10px; box-shadow: 0 6px 0 #1d2f80, 0 10px 20px #0004; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(6, 1fr); aspect-ratio: 7 / 6; gap: 0; }
+.cell { position: relative; display: grid; place-items: center; }
+.hole { width: 84%; aspect-ratio: 1; border-radius: 50%; background: #c9e9ff; box-shadow: inset 0 4px 6px #0005; position: relative; overflow: visible; }
+.disc { width: 100%; height: 100%; border-radius: 50%; position: absolute; inset: 0; box-shadow: inset 0 -3px 0 #0003; }
+.disc::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(12px, 4.2vw, 22px); color: #ffffff88; }
+.disc.y::after { color: #ffffffcc; }
+.disc.drop { animation: drop var(--t, .35s) cubic-bezier(.5, 0, 1, 1); }
+@keyframes drop { from { transform: translateY(var(--from, -300%)); } 85% { transform: translateY(0); } 92% { transform: translateY(-6%); } to { transform: none; } }
+.disc.win { animation: glow 1s ease-in-out infinite; box-shadow: 0 0 0 4px #fff, 0 0 14px 4px #fff; }
+@keyframes glow { 50% { transform: scale(.88); } }
+.disc.last { box-shadow: inset 0 -3px 0 #0003, 0 0 0 3px #ffffffaa; }
+.cols { position: absolute; inset: 10px; display: grid; grid-template-columns: repeat(7, 1fr); }
+.cols button { border: 0; background: transparent; padding: 0; border-radius: 10px; }
+.cols button:hover:not(:disabled) { background: #ffffff1c; }
+.cols button:disabled { cursor: default; }
+.bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.bar button { background: #ffffffe6; border: 0; border-radius: 14px; padding: 11px 4px; font-weight: 900; box-shadow: 0 3px 0 #3d7a2255; }
+.bar button:disabled { opacity: .45; }
+.bar .main { background: var(--o1); color: #fff; box-shadow: 0 3px 0 #b86a10; }
+
+/* setup */
+.screen { position: fixed; inset: 0; z-index: 30; background: #1f3d1299; display: grid; place-items: center; padding: 16px; overflow: auto; }
+.dlg { width: min(430px, 100%); background: #fff; border-radius: 20px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 10px 30px #0006; }
+.dlg h2 { margin: 0; text-align: center; font-size: 1.6rem; font-weight: 900; color: var(--g2); letter-spacing: .08em; }
+.dlg p { margin: 0; color: var(--muted); line-height: 1.65; text-align: center; }
+.opt { display: grid; gap: 6px; }
+.opt > small { font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.seg button { background: #f2f7ee; border: 2px solid #dce8d2; border-radius: 12px; padding: 8px 4px; font-weight: 900; display: grid; gap: 2px; justify-items: center; }
+.seg button small { font-weight: 500; font-size: .72rem; color: var(--muted); }
+.seg button[aria-pressed="true"] { border-color: var(--g2); background: #e3f5d6; }
+.go { background: var(--o1); color: #fff; border: 0; border-radius: 14px; padding: 13px; font-weight: 900; font-size: 1.15rem; letter-spacing: .1em; box-shadow: 0 4px 0 #b86a10; }
+.ghost { background: #f2f7ee; border: 2px solid #dce8d2; border-radius: 12px; padding: 10px; font-weight: 700; }
+details { color: var(--muted); line-height: 1.7; font-size: .92rem; }
+details summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+details ul { margin: 6px 0 0; padding-left: 1.2em; }
+.names { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.names input { font: inherit; padding: 8px 10px; border-radius: 10px; border: 2px solid #dce8d2; width: 100%; -webkit-user-select: text; user-select: text; }
+@media (prefers-reduced-motion: reduce) { .disc.drop, .disc.win { animation: none; } }
+</style>
+<body>
+<div class="app">
+  <div class="top"><h1>四子連線</h1><div class="grow"></div><button class="tb" id="muteBtn" type="button" aria-label="聲音">🔊</button><button class="tb" id="setBtn" type="button">設定</button></div>
+  <div class="players">
+    <div class="pl" id="p0"><span class="chip r"></span><span class="nm" id="n0"></span><span class="sc" id="s0">0</span></div>
+    <span class="vs">VS</span>
+    <div class="pl" id="p1"><span class="chip y"></span><span class="nm" id="n1"></span><span class="sc" id="s1">0</span></div>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="wrap">
+    <div class="hover" id="hover" aria-hidden="true"></div>
+    <div class="board"><div class="grid" id="grid"></div><div class="cols" id="cols"></div></div>
+  </div>
+  <div class="bar"><button id="undoBtn" type="button">悔棋</button><button id="hintBtn" type="button">提示</button><button class="main" id="newBtn" type="button">再一局</button></div>
+</div>
+
+<div class="screen" id="setup">
+  <div class="dlg">
+    <h2>四子連線</h2>
+    <p>輪流把棋子投進直排，棋子會掉到最下面。先把 4 顆自己的棋子連成一線（橫、直、斜都可以）就贏了！</p>
+    <div class="opt"><small>對手</small><div class="seg" id="optMode">
+      <button type="button" data-v="cpu">電腦</button><button type="button" data-v="two">兩個人<small>同一支手機</small></button>
+    </div></div>
+    <div class="opt" id="lvBox"><small>電腦程度</small><div class="seg" id="optLv">
+      <button type="button" data-v="1">簡單<small>適合小朋友</small></button>
+      <button type="button" data-v="2">普通<small>會擋你</small></button>
+      <button type="button" data-v="3">厲害<small>想很多步</small></button>
+    </div></div>
+    <div class="opt" id="firstBox"><small>誰先下</small><div class="seg" id="optFirst">
+      <button type="button" data-v="me">我先</button><button type="button" data-v="cpu">電腦先</button><button type="button" data-v="alt">輪流</button>
+    </div></div>
+    <div class="opt" id="namesBox" hidden><small>名字（紅色先下，之後每局輪流先下）</small><div class="names"><input id="nm0" maxlength="6" placeholder="紅色"><input id="nm1" maxlength="6" placeholder="黃色"></div></div>
+    <details><summary>規則說明</summary><ul>
+      <li>棋盤有 7 個直排、6 層。紅黃兩方輪流，每次選一個直排投進 1 顆棋子，棋子會掉到那一排最下面的空位。</li>
+      <li>先讓 4 顆自己的棋子連成一直線（橫的、直的、斜的都算）就贏。</li>
+      <li>42 格都下滿了還沒有人連成 4 顆，就是平手。</li>
+      <li>操作：點棋盤上任何一個直排就會投在那一排。「悔棋」可以收回上一步（和電腦下時連電腦那步一起收回），「提示」會建議一個好位置。</li>
+    </ul></details>
+    <button class="go" id="startBtn" type="button">開始</button>
+    <button class="ghost" id="backBtn" type="button" hidden>回到這一局</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+// 四子連線: 經典的直立式四子棋 (7 排 × 6 層).
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const W = 7, H = 6, ORDER = [3, 2, 4, 1, 5, 0, 6];
+const COL = ['r', 'y'], CNAME = ['紅色', '黃色'];
+
+// ---------- 聲音 ----------
+let AC = null, muted = store.get('c4-mute') === '1';
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function clack(delay = 0) {
+  const a = ac(); if (!a || muted) return; const t = a.currentTime + delay, n = Math.floor(a.sampleRate * .07), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
+  const s = a.createBufferSource(); s.buffer = buf; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5; const g = a.createGain(); g.gain.value = .9; s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
+}
+function tones(list) { const a = ac(); if (!a || muted) return; let t = a.currentTime; for (const [f, d] of list) { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + .02); t += d * .8; } }
+$('muteBtn').textContent = muted ? '🔇' : '🔊';
+$('muteBtn').onclick = () => { muted = !muted; store.set('c4-mute', muted ? '1' : '0'); $('muteBtn').textContent = muted ? '🔇' : '🔊'; };
+
+// ---------- 規則 ----------
+// b[c][r]: 第 c 排, 第 r 層 (0 = 最下面); 值 -1 空, 0 紅, 1 黃
+const empty = () => Array.from({ length: W }, () => new Array(H).fill(-1));
+const height = (b, c) => { let r = 0; while (r < H && b[c][r] !== -1) r++; return r; };
+const canPlay = (b, c) => b[c][H - 1] === -1;
+const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+function lineAt(b, c, r) {   // 這顆棋子有沒有連成 4 顆; 有就回傳那 4 格以上
+  const p = b[c][r];
+  for (const [dc, dr] of DIRS) {
+    const cells = [[c, r]];
+    for (const s of [1, -1]) { let x = c + dc * s, y = r + dr * s; while (x >= 0 && x < W && y >= 0 && y < H && b[x][y] === p) { cells.push([x, y]); x += dc * s; y += dr * s; } }
+    if (cells.length >= 4) return cells;
+  }
+  return null;
+}
+
+// ---------- 電腦 (negamax + alpha-beta) ----------
+function scoreWindow(a, me) {
+  let m = 0, o = 0, e = 0; for (const v of a) { if (v === me) m++; else if (v === -1) e++; else o++; }
+  if (m && o) return 0;
+  if (m === 3 && e === 1) return 6; if (m === 2 && e === 2) return 2;
+  if (o === 3 && e === 1) return -7; if (o === 2 && e === 2) return -2;
+  return 0;
+}
+function evaluate(b, me) {
+  let s = 0;
+  for (let r = 0; r < H; r++) if (b[3][r] === me) s += 3; else if (b[3][r] === 1 - me) s -= 3;
+  for (let c = 0; c < W; c++) for (let r = 0; r < H; r++) for (const [dc, dr] of DIRS) {
+    const c3 = c + dc * 3, r3 = r + dr * 3; if (c3 < 0 || c3 >= W || r3 < 0 || r3 >= H) continue;
+    s += scoreWindow([b[c][r], b[c + dc][r + dr], b[c + 2 * dc][r + 2 * dr], b[c3][r3]], me);
+  }
+  return s;
+}
+let nodes = 0;
+function negamax(b, depth, alpha, beta, me, moves) {
+  nodes++;
+  if (moves === W * H) return 0;
+  if (depth === 0) return evaluate(b, me);
+  // 先看有沒有一步就贏
+  for (const c of ORDER) if (canPlay(b, c)) { const r = height(b, c); b[c][r] = me; const w = lineAt(b, c, r); b[c][r] = -1; if (w) return 100000 + depth; }
+  let best = -Infinity;
+  for (const c of ORDER) {
+    if (!canPlay(b, c)) continue;
+    const r = height(b, c); b[c][r] = me;
+    const v = -negamax(b, depth - 1, -beta, -alpha, 1 - me, moves + 1);
+    b[c][r] = -1;
+    if (v > best) best = v;
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+function bestMove(b, me, depth, moves) {
+  nodes = 0;
+  const scores = [];
+  for (const c of ORDER) {
+    if (!canPlay(b, c)) continue;
+    const r = height(b, c); b[c][r] = me;
+    const v = lineAt(b, c, r) ? 1e6 : -negamax(b, depth - 1, -Infinity, Infinity, 1 - me, moves + 1);
+    b[c][r] = -1; scores.push({ c, v });
+  }
+  const top = Math.max(...scores.map(s => s.v));
+  const good = scores.filter(s => s.v >= top - (depth >= 7 ? 0 : 1));   // 同分的位置隨機選一個, 每局不一樣
+  return good[Math.floor(Math.random() * good.length)].c;
+}
+function cpuMove(b, me, lv, moves) {
+  const legal = ORDER.filter(c => canPlay(b, c));
+  if (lv === 1) {
+    // 簡單: 會自己連成 4 顆, 一半機會擋你, 其他亂下 (偏中間)
+    for (const c of legal) { const r = height(b, c); b[c][r] = me; const w = lineAt(b, c, r); b[c][r] = -1; if (w) return c; }
+    if (Math.random() < .5) for (const c of legal) { const r = height(b, c); b[c][r] = 1 - me; const w = lineAt(b, c, r); b[c][r] = -1; if (w) return c; }
+    return Math.random() < .5 ? legal[Math.floor(Math.random() * legal.length)] : bestMove(b, me, 2, moves);
+  }
+  return bestMove(b, me, lv === 2 ? 4 : 8, moves);
+}
+
+// ---------- 狀態 ----------
+const cfg = { mode: store.get('c4-mode') || 'cpu', lv: +(store.get('c4-lv') || 1), first: store.get('c4-first') || 'alt' };
+let G = null;
+const score = [0, 0, 0];   // 紅贏, 黃贏, 平手 (這次打開網頁的累計)
+let gameNo = 0, busy = false, lastDrop = null;
+function names() {
+  if (G.mode === 'cpu') return G.human === 0 ? ['你', '電腦'] : ['電腦', '你'];
+  return [($('nm0').value.trim() || '紅色'), ($('nm1').value.trim() || '黃色')];
+}
+function newGame() {
+  gameNo++;
+  // 紅色永遠先下. 和電腦下時, 你是紅色就代表你先.
+  let human = 0;
+  if (cfg.mode === 'cpu') human = cfg.first === 'me' ? 0 : cfg.first === 'cpu' ? 1 : (gameNo % 2 ? 0 : 1);
+  G = { b: empty(), turn: 0, moves: [], over: false, win: null, mode: cfg.mode, lv: cfg.lv, human, gid: Math.random() };
+  if (cfg.mode === 'two' && gameNo > 1 && gameNo % 2 === 0) G.swap = true;   // 兩人模式每局輪流先下: 偶數局黃色先
+  if (G.swap) G.turn = 1;
+  lastDrop = null; busy = false;
+  render();
+  maybeCpu();
+}
+const isCpuTurn = () => G.mode === 'cpu' && G.turn !== G.human && !G.over;
+function play(c, who) {
+  if (!G || G.over || !canPlay(G.b, c)) return false;
+  const r = height(G.b, c), p = G.turn;
+  G.b[c][r] = p; G.moves.push(c);
+  lastDrop = { c, r };
+  const line = lineAt(G.b, c, r);
+  clack(.28 * (1 - r / H) + .05);
+  if (line) { G.over = true; G.win = { p, cells: line }; score[p]++; }
+  else if (G.moves.length === W * H) { G.over = true; G.win = { p: -1 }; score[2]++; }
+  else G.turn = 1 - p;
+  render();
+  if (G.over) setTimeout(() => {
+    const humanWon = G.mode === 'cpu' ? G.win.p === G.human : true;
+    if (G.win.p < 0) tones([[440, .2], [440, .2]]); else if (humanWon) tones([[523, .14], [659, .14], [784, .14], [1047, .32]]); else tones([[440, .2], [349, .3]]);
+  }, 380);
+  return true;
+}
+function maybeCpu() {
+  if (!isCpuTurn()) return;
+  busy = true; render();
+  const gid = G.gid;
+  setTimeout(() => {
+    if (!G || G.gid !== gid || G.over) return;
+    const b = G.b.map(col => col.slice());
+    const c = cpuMove(b, G.turn, G.lv, G.moves.length);
+    busy = false;
+    play(c);
+  }, 550);
+}
+function humanPlay(c) {
+  ac();
+  if (!G || G.over || busy || isCpuTurn()) return;
+  if (!canPlay(G.b, c)) { flash('這一排滿了，換一排'); return; }
+  hint = -1;
+  if (play(c)) maybeCpu();
+}
+function undo() {
+  if (!G || busy || !G.moves.length) return;
+  const n = G.mode === 'cpu' ? (G.over && G.win && G.win.p === G.human ? 1 : 2) : 1;
+  for (let k = 0; k < n && G.moves.length; k++) {
+    const c = G.moves.pop(), r = height(G.b, c) - 1; G.b[c][r] = -1;
+  }
+  G.turn = ((G.swap ? 1 : 0) + G.moves.length) % 2;
+  if (G.over) { if (G.win.p >= 0) score[G.win.p]--; else score[2]--; G.over = false; G.win = null; }
+  // 退到電腦該下的時候 (例如電腦先下的第一步): 讓電腦重下
+  lastDrop = null; hint = -1; render(); maybeCpu();
+}
+let hint = -1;
+function showHint() {
+  if (!G || G.over || busy || isCpuTurn()) return;
+  ac();
+  const b = G.b.map(col => col.slice());
+  hint = bestMove(b, G.turn, 6, G.moves.length);
+  render();
+  flash(`試試看第 ${hint + 1} 排（往下的箭頭）`);
+}
+let flashT = 0;
+function flash(t) { G.flash = t; render(); clearTimeout(flashT); flashT = setTimeout(() => { if (G) { G.flash = ''; render(); } }, 2200); }
+
+// ---------- 畫面 ----------
+const tag = (nm, i) => `<b>${esc(nm[i])}</b>${nm[i] === CNAME[i] ? '' : `（${CNAME[i]}）`}`;
+function render() {
+  if (!G) return;
+  const nm = names(), winSet = new Set(G.win && G.win.cells ? G.win.cells.map(([c, r]) => c + ',' + r) : []);
+  for (const i of [0, 1]) { $('n' + i).textContent = nm[i]; $('s' + i).textContent = score[i]; $('p' + i).classList.toggle('on', !G.over && G.turn === i); }
+  let h = '';
+  for (let r = H - 1; r >= 0; r--) for (let c = 0; c < W; c++) {
+    const v = G.b[c][r];
+    let disc = '';
+    if (v >= 0) {
+      const isLast = lastDrop && lastDrop.c === c && lastDrop.r === r;
+      const fall = H - r;   // 從棋盤上方掉下來的格數
+      disc = `<span class="disc ${COL[v]} ${isLast ? 'drop last' : ''} ${winSet.has(c + ',' + r) ? 'win' : ''}" style="${isLast ? `--from:-${fall * 119}%;--t:${.18 + fall * .045}s` : ''}"></span>`;
+    }
+    h += `<div class="cell"><div class="hole">${disc}</div></div>`;
+  }
+  $('grid').innerHTML = h;
+  if (lastDrop) lastDrop = { ...lastDrop, shown: true };
+  const blocked = G.over || busy || isCpuTurn();
+  $('cols').innerHTML = Array.from({ length: W }, (_, c) => `<button type="button" data-c="${c}" ${blocked || !canPlay(G.b, c) ? 'disabled' : ''} aria-label="投進第 ${c + 1} 排"></button>`).join('');
+  $('hover').innerHTML = Array.from({ length: W }, (_, c) => `<span>${c === hint && !blocked ? `<span style="font-size:1.6rem;color:#fff;text-shadow:0 2px 0 #3d7a22">⬇</span>` : ''}</span>`).join('');
+  let m;
+  if (G.over) m = G.win.p < 0 ? '平手！棋盤下滿了。按「再一局」繼續。' : G.mode === 'cpu' ? (G.win.p === G.human ? '🎉 你贏了！四顆連成一線！' : '電腦連成四顆了，再挑戰一次吧！') : `🎉 ${tag(nm, G.win.p)}贏了！`;
+  else if (G.flash) m = esc(G.flash);
+  else if (isCpuTurn()) m = '電腦想一下…';
+  else m = G.mode === 'cpu' ? (G.moves.length < 2 ? `你是<b>${CNAME[G.human]}</b>，點一個直排投下棋子` : '輪到你了') : `輪到 ${tag(nm, G.turn)}`;
+  $('msg').innerHTML = m;
+  $('undoBtn').disabled = !G.moves.length || busy || (G.mode === 'cpu' && G.moves.length === 1 && G.human === 1);
+  $('hintBtn').disabled = G.over || busy || isCpuTurn();
+}
+$('cols').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b && !b.disabled) humanPlay(+b.dataset.c); });
+$('undoBtn').onclick = undo;
+$('hintBtn').onclick = showHint;
+$('newBtn').onclick = () => { ac(); newGame(); };
+document.addEventListener('keydown', e => { if (!$('setup').hidden) return; const n = +e.key; if (n >= 1 && n <= 7) humanPlay(n - 1); });
+
+// ---------- 設定 ----------
+function seg(id, k) {
+  const box = $(id), upd = () => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(String(b.dataset.v) === String(cfg[k]))));
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { cfg[k] = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v; upd(); showOpts(); }); upd();
+}
+function showOpts() { const cpu = cfg.mode === 'cpu'; $('lvBox').hidden = !cpu; $('firstBox').hidden = !cpu; $('namesBox').hidden = cpu; }
+seg('optMode', 'mode'); seg('optLv', 'lv'); seg('optFirst', 'first'); showOpts();
+$('nm0').value = store.get('c4-n0') || ''; $('nm1').value = store.get('c4-n1') || '';
+$('startBtn').onclick = () => {
+  ac();
+  const changed = !G || G.mode !== cfg.mode;
+  store.set('c4-mode', cfg.mode); store.set('c4-lv', cfg.lv); store.set('c4-first', cfg.first); store.set('c4-n0', $('nm0').value.trim()); store.set('c4-n1', $('nm1').value.trim());
+  if (changed) { score[0] = score[1] = score[2] = 0; gameNo = 0; }
+  $('setup').hidden = true; newGame();
+};
+$('setBtn').onclick = () => { $('backBtn').hidden = !G; $('startBtn').textContent = G ? '用這個設定開新局' : '開始'; $('setup').hidden = false; };
+$('backBtn').onclick = () => { $('setup').hidden = true; };
+
+window.__c4 = { get G() { return G; }, play, humanPlay, cpuMove, bestMove, lineAt, height, get nodes() { return nodes; }, score };
+})();
+</script>
+</html>
