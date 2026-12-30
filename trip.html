@@ -1,0 +1,258 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#0a3542">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？進度會存起來，下次可以繼續。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;opacity:.55;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<title>環球旅行社</title>
+<meta name="description" content="環球旅行社：擲骰子環遊世界，在 18 座城市開店收過路費，2 到 4 人，可以和電腦玩，也可以同一支手機輪流玩。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+/* 舊旅行海報: 深海藍底, 米白車票, 珊瑚紅按鈕. --u 是一格的大小, 棋盤全部用它換算 */
+:root {
+  --sea: #0f4c5c; --deep: #0a3542; --paper: #fbf1dc; --ink: #2b2a33; --muted: #6f6a5e; --coral: #e8553d; --sun: #f6bd45; --line: #d9c9a4;
+  --f: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --u: min(calc((100vw - 12px) / 7.05), calc((100dvh - 284px) / 8.2), 78px);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; background: var(--deep); color: var(--paper); font-family: var(--f); -webkit-tap-highlight-color: transparent; }
+body { padding: calc(env(safe-area-inset-top, 0px) + 6px) max(6px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(6px, env(safe-area-inset-left, 0px)); user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+#app { display: grid; justify-content: center; justify-items: center; gap: 6px; } .top, #pl, #act { width: min(calc(100vw - 12px), 560px); }
+.top { display: flex; align-items: center; gap: 8px; } .top h1 { margin: 0; flex: 1; font-size: 18px; font-weight: 900; letter-spacing: .1em; } .top h1, .top h1 small { white-space: nowrap; } .top h1 small { font-size: 12.5px; font-weight: 700; letter-spacing: 0; color: #a9cdd2; margin-left: 6px; }
+.tb { background: rgba(255,255,255,.1); border: 0; border-radius: 9px; padding: 6px 11px; font-size: 13.5px; font-weight: 700; }
+#pl { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
+.p { border: 0; text-align: left; background: rgba(255,255,255,.09); border-radius: 10px; padding: 4px 7px; border-left: 5px solid var(--c); font-size: 12px; font-weight: 700; line-height: 1.3; min-width: 0; white-space: nowrap; overflow: hidden; } .p b { display: block; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; } .p.on { background: var(--paper); color: var(--ink); } .p.out { opacity: .4; }
+#board { position: relative; width: calc(var(--u) * 7.05); height: calc(var(--u) * 8.15); }
+#board svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 16px; }
+.s { position: absolute; width: calc(var(--u) * .86); height: calc(var(--u) * .86); transform: translate(-50%, -50%); padding: 0; border: 0; border-radius: calc(var(--u) * .17); background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #0006; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+.s i { font-style: normal; flex: 1; display: grid; place-items: center; font-size: calc(var(--u) * .36); line-height: 1; } .s span { width: 100%; background: var(--g, #57636b); color: #fff; font-size: calc(var(--u) * .205); font-weight: 900; line-height: 1.45; white-space: nowrap; } .s.l4 span { font-size: calc(var(--u) * .185); }
+.s.own { box-shadow: 0 0 0 calc(var(--u) * .055) var(--c), 0 3px 0 #0006; } .s em { position: absolute; top: 1px; right: 2px; font-style: normal; font-size: calc(var(--u) * .15); letter-spacing: -1px; color: var(--c); font-weight: 900; } .s .fs { position: absolute; left: 1px; top: 0; font-style: normal; font-size: calc(var(--u) * .2); }
+.s.hot { outline: 3px solid var(--sun); outline-offset: 1px; } .s.sel { outline: 4px solid var(--coral); outline-offset: 1px; } .s.dim { opacity: .45; }
+.tk { position: absolute; z-index: 4; width: calc(var(--u) * .52); height: calc(var(--u) * .52); margin: calc(var(--u) * -.26); border-radius: 50% 50% 50% 12%; background: var(--c); border: 2px solid #fff; display: grid; place-items: center; font-size: calc(var(--u) * .3); line-height: 1; box-shadow: 0 3px 5px #0008; transition: left .13s linear, top .13s linear; pointer-events: none; } .tk.on { z-index: 5; box-shadow: 0 0 0 3px var(--sun), 0 3px 6px #0009; }
+#mid { position: absolute; left: calc(var(--u) * 1.12); width: calc(var(--u) * 4.8); top: calc(var(--u) * 2.95); height: calc(var(--u) * 3.75); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .16); text-align: center; pointer-events: none; }
+#dice { display: flex; gap: 12px; } .d { width: calc(var(--u) * .95); height: calc(var(--u) * .95); border-radius: 22%; background: #fff; box-shadow: 0 4px 0 #0005; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: calc(var(--u) * .13); } .d i { border-radius: 50%; margin: calc(var(--u) * .025); } .d i.o { background: var(--ink); } .d.one i.o { background: var(--coral); margin: calc(var(--u) * -.03); }
+#msg { font-weight: 900; font-size: clamp(14px, calc(var(--u) * .33), 21px); line-height: 1.45; text-shadow: 0 1px 3px #0009; } #msg small { display: block; font-size: .8em; font-weight: 700; color: #d5ebe9; }
+#act { min-height: 164px; background: var(--paper); color: var(--ink); border-radius: 14px; padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 7px; }
+#info { font-size: 13.5px; line-height: 1.5; } #info h2 { margin: 0; font-size: 17px; line-height: 1.35; } #info h2 span { font-size: 12px; font-weight: 700; color: #fff; background: var(--g, #57636b); border-radius: 6px; padding: 2px 7px; margin-left: 6px; vertical-align: 2px; } #info .fee { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; } #info .fee b { color: var(--ink); } #info .now { color: var(--coral); }
+.bt { display: flex; gap: 8px; } .bt button { flex: 1; min-height: 46px; border: 2px solid var(--line); background: #fff8; border-radius: 12px; font-weight: 900; font-size: 16px; padding: 4px 6px; } .bt button.go { flex: 1.6; background: var(--coral); border-color: var(--coral); color: #fff; } .bt button:disabled { opacity: .4; }
+.scr { position: fixed; inset: 0; z-index: 20; background: rgba(6,28,36,.84); display: flex; padding: 12px; overflow: auto; } .dlg { margin: auto; width: min(440px, 100%); background: var(--paper); color: var(--ink); border-radius: 18px; padding: 16px; } .dlg h2 { margin: 0 0 4px; font-size: 25px; font-weight: 900; letter-spacing: .06em; } .dlg p { margin: 0 0 6px; font-size: 14px; line-height: 1.6; } .dlg h3 { margin: 12px 0 6px; font-size: 13.5px; color: var(--muted); } .dlg .bt { margin-top: 12px; } .dlg ul { margin: 6px 0; padding-left: 20px; font-size: 14.5px; line-height: 1.7; }
+.seat { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; } .seat > span { width: 40px; height: 40px; border-radius: 50% 50% 50% 12%; background: var(--c); display: grid; place-items: center; font-size: 22px; flex: none; } .seat > b { width: 5.2em; font-size: 14.5px; }
+.seg { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .seg button { border: 2px solid var(--line); background: #fff8; border-radius: 10px; min-height: 42px; padding: 2px; font-weight: 700; font-size: 14px; line-height: 1.25; } .seg button[aria-pressed="true"] { border-color: var(--coral); background: #fbdcd3; font-weight: 900; } .seg small { display: block; font-size: 11.5px; font-weight: 500; }
+.row { width: 100%; display: flex; align-items: center; gap: 8px; border: 2px solid var(--line); background: #fff8; border-radius: 10px; padding: 7px 10px; margin-bottom: 6px; font-weight: 700; font-size: 15px; text-align: left; } .row u { margin-left: auto; text-decoration: none; font-weight: 900; font-variant-numeric: tabular-nums; }
+@media (min-width: 740px) and (min-aspect-ratio: 11/10), (max-height: 520px) and (orientation: landscape) {
+  :root { --u: min(calc((100dvh - 18px) / 8.15), calc((100vw - 330px) / 7.05), 92px); }
+  .top h1 { font-size: 16px; letter-spacing: 0; } .tb { padding: 6px 9px; }
+  #app { grid-template-columns: auto minmax(300px, 340px); grid-template-rows: auto auto 1fr; column-gap: 12px; } #board { grid-row: 1 / 4; } .top, #pl, #act { grid-column: 2; } .top { order: -1; } .top, #pl, #act { width: 100%; } #act { align-self: start; min-height: 170px; } #pl { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .tk { transition: none; } }
+</style>
+<body>
+<div id="app">
+  <div class="top"><h1>環球旅行社<small id="rd"></small></h1><button class="tb" id="mute" type="button" aria-label="聲音">🔊</button><button class="tb" id="ruleBtn" type="button">玩法</button><button class="tb" id="newBtn" type="button">新局</button></div>
+  <div id="pl"></div>
+  <div id="board"><div id="mid"><div id="dice" hidden><div class="d"></div><div class="d"></div></div><div id="msg" aria-live="polite"></div></div></div>
+  <div id="act"><div id="info"></div><div class="bt" id="bt"></div></div>
+</div>
+<div class="scr" id="setup"><div class="dlg">
+  <h2>🧳 環球旅行社</h2><p>擲骰子環遊世界，在城市開店，對手來玩就要付過路費。最後最有錢的旅行社獲勝！</p>
+  <button class="row" id="cont" type="button" hidden></button>
+  <h3>誰要玩（真人可以好幾位，輪流用同一支手機）</h3><div id="seats"></div>
+  <h3>玩多久</h3><div class="seg" id="len"><button type="button" data-v="15">15 回合<small>比較短</small></button><button type="button" data-v="25">25 回合<small>標準</small></button><button type="button" data-v="999">打到最後<small>剩一家為止</small></button></div>
+  <div class="bt"><button id="ruleBtn2" type="button">玩法</button><button class="go" id="go" type="button">出發！</button></div>
+</div></div>
+<div class="scr" id="rule" hidden><div class="dlg"><h2>玩法</h2><ul>
+  <li>輪流擲兩顆骰子前進。經過或停在<b>總部</b>，領 2000 元。</li>
+  <li>停在沒人的<b>城市</b>或<b>機場</b>，可以買下來。</li>
+  <li>停在別人的地方要付過路費。停在<b>自己的城市</b>，可以升級：售票亭 → 民宿 → 飯店 → 度假村，過路費越來越高。</li>
+  <li>同一區（同顏色）的三座城市都是你的，過路費 ×1.5。機場越多座，過路費越高。</li>
+  <li>擲出一樣的點數，可以再擲一次；連續三次會被吹進颱風。</li>
+  <li>💌 明信片：抽一張，好事壞事都有。🌀 颱風：下次停一回合。🎈 包機：選一站飛過去。🎆 祭典：選自己的一座城市，過路費 ×2，直到下一次祭典。🛃 海關：付現金的一成。</li>
+  <li>錢不夠付時，要用半價賣掉店面。全部賣完還是不夠，就倒閉出局。</li>
+  <li>回合數到了，比<b>現金加店面價值</b>。第 20 回合起會漲價，過路費每回合多一成。</li>
+  <li>點地圖上任何一站，可以看價格和小知識。</li></ul><div class="bt"><button class="go" id="ruleOk" type="button">知道了</button></div></div></div>
+<div class="scr" id="box" hidden><div class="dlg" id="boxIn"></div></div>
+<script>
+// 環球旅行社 (2026-12-30): 使用者想要環遊世界的買地遊戲. 市售同類桌遊的名稱, 圖版, 角色和卡片都有版權, 所以名稱, 心形航線, 城市, 卡片, 規則細節都是自己設計的.
+// ---------- 規則核心 (不碰畫面, tools/trip/sim.js 也用這段) ----------
+const REG = [['南亞與東南亞', '#d9822b'], ['大洋洲', '#1f9e8f'], ['非洲', '#b8862f'], ['歐洲', '#5b6fc7'], ['美洲', '#c2476b'], ['東亞', '#7a4fa8']];
+const city = (n, e, g, c, f) => ({ k: 'city', n, e, g, c, f }), port = (n, e) => ({ k: 'port', n, e, c: 2000 }), card = { k: 'card', n: '明信片', e: '💌' };
+const MAP = [
+  { k: 'home', n: '總部', e: '🏠' },
+  city('曼谷', '🛺', 0, 1000, '曼谷的泰文全名非常長，是世界上最長的地名之一。'), city('孟買', '🎬', 0, 1200, '孟買是印度的電影大城，「寶萊塢」就在這裡。'), card, city('新加坡', '🌴', 0, 1400, '新加坡很小，一座城市就是一個國家。'),
+  port('海鷗機場', '🛫'), city('蘇瓦', '🏝️', 1, 1400, '蘇瓦是斐濟的首都，斐濟由三百多座島組成。'), { k: 'storm', n: '颱風', e: '🌀' }, city('奧克蘭', '⛵', 1, 1600, '奧克蘭蓋在一群火山上面，附近有五十幾座火山。'), city('雪梨', '🐨', 1, 1800, '雪梨歌劇院的屋頂貼了一百多萬片瓷磚。'), card,
+  city('奈洛比', '🦒', 2, 1800, '奈洛比市區旁邊就有國家公園，看得到長頸鹿和獅子。'), city('開普敦', '⛰️', 2, 2000, '開普敦的桌山山頂很平，看起來就像一張桌子。'), port('駱駝機場', '🛬'), city('開羅', '🐫', 2, 2200, '開羅附近的古夫金字塔，已經有四千五百多年歷史。'),
+  { k: 'fly', n: '包機', e: '🎈' }, city('雅典', '🏛️', 3, 2400, '第一屆現代奧運，1896 年在雅典舉行。'), card, city('巴黎', '🥐', 3, 2600, '巴黎鐵塔夏天會因為熱脹冷縮，長高十幾公分。'), city('倫敦', '☂️', 3, 2800, '倫敦地鐵 1863 年通車，是世界上最早的地鐵。'),
+  { k: 'tax', n: '海關', e: '🛃' }, city('里約', '🎭', 4, 2800, '里約每年都有熱鬧的嘉年華，跳森巴舞的人擠滿街道。'), city('墨西哥城', '🌮', 4, 3000, '墨西哥城蓋在古代的湖上面，所以地面一直慢慢下沉。'), port('飛魚機場', '✈️'), city('紐約', '🗽', 4, 3200, '紐約的自由女神像，是法國送給美國的禮物。'),
+  { k: 'fest', n: '祭典', e: '🎆' }, card, city('首爾', '🍲', 5, 3400, '漢江從首爾中間流過，把城市分成南北兩邊。'), city('臺北', '🧋', 5, 3600, '臺北 101 裡有一顆 660 公噸的大圓球，用來減少大樓搖晃。'), city('東京', '🍣', 5, 4000, '東京鐵塔高 333 公尺，比巴黎鐵塔還高一點點。')
+];
+const LVN = ['售票亭', '民宿', '飯店', '度假村'], RATE = [.25, .7, 1.4, 2.2], PAYDAY = 2000, CASH = 12000;
+const CARDS = [
+  ['🎁', '旅客寄來感謝卡，還附上小費。', { cash: 800 }], ['📸', '你拍的照片得了攝影獎。', { cash: 1200 }], ['📺', '電視台來採訪你的旅行社，訂單變多了。', { cash: 1500 }], ['🧳', '行李箱摔壞了，要賠給客人。', { cash: -600 }],
+  ['🤒', '導遊感冒，臨時請人代班。', { cash: -800 }], ['🚌', '遊覽車要做年度保養。', { cash: -1000 }], ['🎂', '今天是你的生日，每位對手送你 400 元。', { each: 400 }], ['🍜', '你請大家吃宵夜，每位對手分到 300 元。', { each: -300 }],
+  ['💨', '順風！再往前飛 3 站。', { step: 3 }], ['🎒', '忘了帶護照，退回 2 站去拿。', { step: -2 }], ['🏠', '總公司找你開會，直接飛回總部。', { go: 0 }], ['🌀', '遇到颱風，被困在颱風眼。', { go: 7 }],
+  ['🎈', '抽中熱氣球行程，飛到包機站。', { go: 15 }], ['🎟️', '得到一張免費招待券，可以抵一次過路費。', { pass: 1 }], ['🎟️', '老朋友送你一張免費招待券。', { pass: 1 }], ['🔨', '裝潢公司免費幫你升級一家店。', { up: 1 }], ['🏚️', '店面漏水，每家店付修理費 200 元。', { fix: 200 }], ['🌟', '你的店得到五星好評，每家店進帳 250 元。', { fix: -250 }]
+];
+class Dead extends Error {}
+function ENGINE(st, H, R = Math.random) {
+  const P = st.P, own = st.own, die = () => 1 + Math.floor(R() * 6), live = () => P.filter(p => !p.out), mine = p => Object.keys(own).map(Number).filter(i => own[i].p === p.i);
+  const ev = async (k, d) => { if (st.dead) throw new Dead(); await H.ev(k, d); if (st.dead) throw new Dead(); }, ask = async (p, k, d) => { const r = p.ai ? think(p, k, d) : await H.ask(p, k, d); if (st.dead) throw new Dead(); return r; };
+  const whole = (g, i) => MAP.every((m, j) => m.g !== g || (own[j] && own[j].p === i));
+  // 物價: 第 20 回合起過路費每回合多 10%, 不限回合時才打得完
+  const infl = () => 1 + Math.max(0, st.r - 19) * .1;
+  function fee(i, l = own[i].l, pi = own[i].p) { const m = MAP[i]; let f = m.k === 'port' ? 500 * 2 ** (mine(P[pi]).filter(j => MAP[j].k === 'port').length - 1) : m.c * RATE[l] * (whole(m.g, pi) ? 1.5 : 1); if (st.fest === i) f *= 2; return Math.round(f * infl() / 50) * 50; }
+  const upc = i => MAP[i].c * .5, worth = i => MAP[i].c + own[i].l * upc(i), sellv = i => Math.round(worth(i) / 2), total = p => p.out ? 0 : p.$ + mine(p).reduce((s, i) => s + worth(i), 0);
+  // ---------- 電腦 ----------
+  function think(p, k, d) {
+    const keep = Math.min(4000, 1200 + st.r * 120);
+    if (k === 'roll') return 1; if (k === 'pass') return d.fee >= 700 || p.pass > 1;
+    if (k === 'buy') { const m = MAP[d.i], g = m.k === 'city' ? MAP.map((x, j) => j).filter(j => MAP[j].g === m.g && j !== d.i) : [], hot = g.some(j => own[j]) && g.every(j => !own[j] || own[j].p === p.i), block = g.length && g.every(j => own[j]) && whole2(g); return p.$ - m.c >= (hot || block ? 500 : keep * .6); }
+    if (k === 'up') return p.$ - upc(d.i) >= keep * .7;
+    if (k === 'sell') { const l = mine(p), s = i => (MAP[i].k === 'city' && whole(MAP[i].g, p.i) ? 1e4 : 0) + sellv(i); const ok = l.filter(i => sellv(i) >= d.need - p.$); return (ok.length ? ok : l).sort((a, b) => ok.length ? s(a) - s(b) : s(b) - s(a))[0]; }
+    if (k === 'fest') return d.l.slice().sort((a, b) => fee(b) - fee(a))[0];
+    if (k === 'fly') { let b = 0, v = 300; MAP.forEach((m, i) => { if (i === p.pos) return; let s = 0; if (m.c && !own[i] && p.$ - m.c > 800) s = m.c * .5 + MAP.filter((x, j) => x.g === m.g && own[j] && own[j].p === p.i).length * 1500; else if (own[i] && own[i].p === p.i && m.k === 'city' && own[i].l < 3 && p.$ - upc(i) > 1000) s = fee(i, own[i].l + 1) - fee(i) + 600; else if (i === 0) s = 1000; if (s > v) { v = s; b = i; } }); return b; }
+  }
+  const whole2 = g => g.every(j => own[j].p === own[g[0]].p);
+  // ---------- 動作 ----------
+  async function gain(p, n, why) { p.$ += n; await ev('cash', { p, n, why }); }
+  async function pay(p, n, to, why) {
+    while (p.$ < n && mine(p).length) { const i = await ask(p, 'sell', { need: n, why }); if (!own[i] || own[i].p !== p.i) continue; const v = sellv(i); delete own[i]; if (st.fest === i) st.fest = -1; p.$ += v; await ev('sold', { p, i, v }); }
+    if (p.$ < n) { const left = p.$; p.$ = 0; p.out = true; if (to) to.$ += left; await ev('out', { p, to, left }); return false; }
+    p.$ -= n; if (to) to.$ += n; await ev('pay', { p, n, to, why }); return true;
+  }
+  async function move(p, n) { const d = Math.sign(n); for (let k = 0; k < Math.abs(n); k++) { p.pos = (p.pos + d + 30) % 30; await ev('step', { p }); if (p.pos === 0 && d > 0) await gain(p, PAYDAY, '回到總部，領營業獎金'); } }
+  async function land(p, deep = 0) {
+    const i = p.pos, m = MAP[i]; await ev('land', { p, i });
+    if (m.c) {
+      const o = own[i];
+      if (!o) { if (p.$ >= m.c) { if (await ask(p, 'buy', { i })) { p.$ -= m.c; own[i] = { p: p.i, l: 0 }; await ev('bought', { p, i, whole: m.k === 'city' && whole(m.g, p.i) }); } else await ev('skip', { p, i }); } else await ev('poor', { p, i }); }
+      else if (o.p === p.i) { if (m.k === 'city' && o.l < 3 && p.$ >= upc(i) && await ask(p, 'up', { i })) { p.$ -= upc(i); o.l++; await ev('upped', { p, i }); } }
+      else { const f = fee(i); if (p.pass && await ask(p, 'pass', { i, fee: f })) { p.pass--; await ev('free', { p, i }); } else await pay(p, f, P[o.p], m.n + '的過路費'); }
+    } else if (m.k === 'card') {
+      if (!st.deck.length) { st.deck = CARDS.map((_, j) => j); for (let a = st.deck.length - 1; a > 0; a--) { const b = Math.floor(R() * (a + 1)); [st.deck[a], st.deck[b]] = [st.deck[b], st.deck[a]]; } }
+      const [e, t, f] = CARDS[st.deck.pop()], n = mine(p).length; await ev('card', { p, e, t });
+      if (f.cash > 0) await gain(p, f.cash, t); else if (f.cash) await pay(p, -f.cash, null, t);
+      if (f.each) for (const q of live()) if (q !== p && !p.out) { if (f.each > 0) await pay(q, f.each, p, '生日禮金'); else await pay(p, -f.each, q, '請吃宵夜'); }
+      if (f.pass) { p.pass++; await ev('ui'); } if (f.fix && n) { if (f.fix > 0) await pay(p, f.fix * n, null, '修理費'); else await gain(p, -f.fix * n, '五星好評'); }
+      if (f.up) { const l = mine(p).filter(j => MAP[j].k === 'city' && own[j].l < 3).sort((a, b) => MAP[b].c - MAP[a].c); if (l.length) { own[l[0]].l++; await ev('upped', { p, i: l[0], free: true }); } else await gain(p, 500, '沒有店可以升級，改領 500 元'); }
+      if (f.step) { await move(p, f.step); if (deep < 3) await land(p, deep + 1); } if (f.go != null) { p.pos = f.go; await ev('fly', { p }); if (f.go === 0) await gain(p, PAYDAY, '回到總部，領營業獎金'); else if (deep < 3) await land(p, deep + 1); }
+    } else if (m.k === 'storm') { p.skip = 1; await ev('storm', { p }); }
+    else if (m.k === 'tax') await pay(p, Math.max(300, Math.round(p.$ * .1 / 100) * 100), null, '通關費（現金的一成）');
+    else if (m.k === 'fest') { const l = mine(p).filter(j => MAP[j].k === 'city'); if (l.length) { const j = await ask(p, 'fest', { l }); if (l.includes(j)) { st.fest = j; await ev('fest', { p, i: j }); } } else await gain(p, 500, '還沒有城市可以辦祭典，領紅包'); }
+    else if (m.k === 'fly') { const j = await ask(p, 'fly', {}); if (j >= 0 && j < 30 && j !== p.pos) { const over = j < p.pos; p.pos = j; await ev('fly', { p }); if (over) await gain(p, PAYDAY, '經過總部，領營業獎金'); if (j && deep < 3) await land(p, deep + 1); } }
+  }
+  async function turn(p) {
+    await ev('turn', { p }); if (p.skip) { p.skip = 0; await ev('skipped', { p }); return; }
+    for (let k = 1; ; k++) { await ask(p, 'roll', { again: k > 1 }); const a = die(), b = die(); await ev('dice', { p, a, b }); if (a === b && k === 3) { p.pos = 7; await ev('fly', { p, three: true }); await land(p); return; } await move(p, a + b); await land(p); if (a !== b || p.out || p.skip || live().length < 2) return; await ev('again', { p }); }
+  }
+  async function run() {
+    try { for (;;) { const p = P[st.t]; if (!p.out) { await ev('save'); await turn(p); } if (live().length < 2) break; do { st.t++; if (st.t >= P.length) { st.t = 0; st.r++; } } while (P[st.t].out && st.r <= st.max); if (st.r > st.max) break; } st.over = true; const rank = P.slice().sort((a, b) => total(b) - total(a)); await ev('end', { rank }); return rank; } catch (e) { if (!(e instanceof Dead)) throw e; }
+  }
+  return { run, fee, upc, worth, sellv, total, mine, whole, infl };
+}
+const NEWST = (seats, max) => ({ v: 1, r: 1, t: 0, max, fest: -1, deck: [], own: {}, P: seats.map((s, i) => ({ i, c: s.c, ai: s.ai, $: CASH + i * 500, pos: 0, skip: 0, pass: 0, out: false })) });
+// ---------- 規則核心結束 ----------
+(() => {
+  const $ = id => document.getElementById(id), WHO = [['狐狸社', '🦊', '#e8553d'], ['企鵝社', '🐧', '#2f8fd0'], ['烏龜社', '🐢', '#3f9d55'], ['貓頭鷹社', '🦉', '#9a5bc2']], $$ = n => n.toLocaleString('en-US') + ' 元';
+  const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  let st = null, E = null, cur = null, picking = null, muted = store.get('trip-mute') === true, AC = null, fast = 1;
+  const cfg = Object.assign({ seats: ['me', 'ai', 'ai', 'no'], len: 25 }, store.get('trip-cfg') || {}), nm = p => WHO[p.c][1] + ' ' + WHO[p.c][0], wait = ms => new Promise(r => setTimeout(r, ms * fast));
+  function snd(k) { if (muted) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const n = AC.currentTime, S = { step: [[620, 0, .04]], dice: [[240, 0, .04], [310, .06, .04], [260, .12, .05]], coin: [[880, 0, .08], [1320, .07, .16]], pay: [[420, 0, .1], [300, .09, .18]], buy: [[523, 0, .1], [659, .09, .1], [784, .18, .2]], bad: [[300, 0, .2], [200, .18, .35]], win: [[523, 0, .16], [659, .14, .16], [784, .28, .16], [1047, .42, .45]] }[k]; for (const [f, t, d] of S) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.12, n + t); g.gain.exponentialRampToValueAtTime(.0008, n + t + d); o.connect(g); g.connect(AC.destination); o.start(n + t); o.stop(n + t + d + .02); } } catch (e) {} }
+
+  // ---------- 地圖: 心形環島航線, 30 站 ----------
+  const L = [], side = k => .62 + k * .925; L.push([3, 7.1], [2, 7.0], [1, 6.88], [.1, 6.55]); for (let k = 5; k >= 0; k--) L.push([k > 4 ? .02 : 0, .42 + k * 1.02]); L.length = 4; for (let k = 6; k >= 0; k--) L.push([0, 0]); // 先佔位, 下面填
+  const LX = [0, .02, .04, .06, .04, .02, .06]; for (let k = 0; k < 7; k++) L[4 + k] = [LX[k], 5.66 - k * .905]; L.push([.93, -.08], [1.86, 0], [2.02, .92], [2.13, 1.84], [3, 2.1], [3.87, 1.84], [3.98, .92], [4.14, 0], [5.07, -.08]); for (let k = 0; k < 7; k++) L.push([6 - LX[6 - k], .23 + k * .905]); L.push([5.9, 6.55], [5, 6.88], [4, 7.0]);
+  const XY = L.map(([x, y]) => [x + .52, y + .56]);
+  (function paint() {
+    let d = ''; const n = 30, P = i => XY[(i + n) % n]; for (let i = 0; i < n; i++) { const [a, b, c, e] = [P(i - 1), P(i), P(i + 1), P(i + 2)]; if (!i) d = `M${b}`; d += `C${b[0] + (c[0] - a[0]) / 6} ${b[1] + (c[1] - a[1]) / 6} ${c[0] - (e[0] - b[0]) / 6} ${c[1] - (e[1] - b[1]) / 6} ${c}`; }
+    const isle = (x, y, r, c = '#8cc7a1') => `<g transform="translate(${x} ${y}) scale(${r})"><path d="M-1 .2C-1.1-.3-.5-.6 0-.5S1-.4 1.1.1 .5.6 0 .5-.9.6-1 .2Z" fill="#f1dca7"/><path d="M-.8 .12C-.85-.25-.4-.45 0-.38S.8-.3 .88.06 .4.42 0 .36-.75.42-.8.12Z" fill="${c}"/></g>`, wave = (x, y) => `<path d="M${x} ${y}q.09-.1 .18 0t.18 0" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width=".035" stroke-linecap="round"/>`;
+    $('board').insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 7.05 8.15" aria-hidden="true"><rect width="7.05" height="8.15" fill="#12596b"/><path d="${d}Z" fill="#1d7d8c" stroke="#0c4353" stroke-width="1.06"/><path d="${d}Z" fill="none" stroke="#f1dca7" stroke-width=".07" stroke-dasharray=".12 .1"/>${isle(3.5, .75, .62)}${isle(1.75, 2.35, .4, '#a5cf8a')}${isle(5.35, 2.5, .34)}${isle(1.6, 6.55, .32)}${isle(5.3, 6.5, .42, '#a5cf8a')}${[[2.2, 3.2], [4.9, 3.4], [1.4, 4.6], [5.3, 5.2], [3.2, 6.7], [1.3, 1.5], [5.4, 1.3], [3.1, 1.7], [2.3, 5.9]].map(q => wave(...q)).join('')}</svg>`);
+  })();
+  const stops = MAP.map((m, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 's' + (m.n.length > 3 ? ' l4' : ''); b.style.left = `calc(var(--u) * ${XY[i][0]})`; b.style.top = `calc(var(--u) * ${XY[i][1]})`; if (m.k === 'city') b.style.setProperty('--g', REG[m.g][1]); b.innerHTML = `<i>${m.e}</i><span>${m.n}</span><em></em><b class="fs"></b>`; b.setAttribute('aria-label', m.n); b.onclick = () => tap(i); $('board').appendChild(b); return b; });
+  let toks = [];
+  function place(p) { const same = st.P.filter(q => !q.out && q.pos === p.pos), k = same.indexOf(p), n = same.length, off = n < 2 ? [0, -.12] : [[-.22, -.2], [.22, -.2], [-.22, .16], [.22, .16]][k]; const t = toks[p.i]; t.hidden = p.out; t.style.left = `calc(var(--u) * ${XY[p.pos][0] + off[0]})`; t.style.top = `calc(var(--u) * ${XY[p.pos][1] + off[1]})`; }
+  function ui() {
+    if (!st) return; $('rd').textContent = `第 ${Math.min(st.r, st.max)}${st.max < 999 ? '／' + st.max : ''} 回合`;
+    $('pl').innerHTML = st.P.map(p => `<button type="button" class="p${p.i === st.t && !st.over ? ' on' : ''}${p.out ? ' out' : ''}" data-i="${p.i}" style="--c:${WHO[p.c][2]}">${st.P.length > 3 ? WHO[p.c][1] : nm(p)}${p.pass ? ' 🎟️' + (p.pass > 1 ? p.pass : '') : ''}${p.skip ? ' 🌀' : ''}<b>${p.out ? '倒閉' : p.$.toLocaleString('en-US')}</b></button>`).join(''); for (const b of $('pl').children) b.onclick = () => assets(st.P[+b.dataset.i]);
+    stops.forEach((s, i) => { const o = st.own[i]; s.classList.toggle('own', !!o); if (o) s.style.setProperty('--c', WHO[st.P[o.p].c][2]); s.querySelector('em').textContent = o ? '●'.repeat(o.l) : ''; s.querySelector('.fs').textContent = st.fest === i ? '🎆' : ''; });
+    st.P.forEach(p => { place(p); toks[p.i].classList.toggle('on', p.i === st.t); });
+  }
+  const say = (a, b = '') => { $('msg').innerHTML = a + (b ? `<small>${b}</small>` : ''); };
+  function card(i) {
+    const m = MAP[i], o = st && st.own[i]; let h = `<h2${m.k === 'city' ? ` style="--g:${REG[m.g][1]}"` : ''}>${m.e} ${m.n}${m.k === 'city' ? `<span>${REG[m.g][0]}</span>` : ''}</h2>`;
+    if (m.k === 'city') { h += `<div>${o ? `${nm(st.P[o.p])}的${LVN[o.l]}，現在過路費 <b class="now">${$$(E.fee(i))}</b>` : `還沒有人開店，買下要 <b>${$$(m.c)}</b>`}</div><div class="fee">${LVN.map((n, l) => `<span>${n} <b>${st ? Math.round(m.c * RATE[l] * E.infl() / 50) * 50 : m.c * RATE[l]}</b></span>`).join('')}</div><div>💡 ${m.f}</div>`; }
+    else if (m.k === 'port') h += `<div>${o ? `${nm(st.P[o.p])}的機場，現在過路費 <b class="now">${$$(E.fee(i))}</b>` : `還沒有人買，買下要 <b>${$$(m.c)}</b>`}</div><div class="fee">${[500, 1000, 2000].map((v, k) => `<span>${k + 1} 座 <b>${Math.round(v * E.infl() / 50) * 50}</b></span>`).join('')}</div><div>機場不能升級，但是越多座過路費越高。</div>`;
+    else h += `<div>${{ home: '經過或停在這裡，領 2000 元。', card: '抽一張明信片，看看會發生什麼事。', storm: '被颱風困住，下次停一回合。', fly: '選任何一站，馬上飛過去。', tax: '通關要付現金的一成，最少 300 元。', fest: '選自己的一座城市辦祭典，過路費變兩倍。' }[m.k]}</div>`;
+    return h;
+  }
+  const info = h => { $('info').innerHTML = h; }, btns = l => { $('bt').innerHTML = ''; for (const [t, f, go, dis] of l) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (go) b.className = 'go'; b.disabled = !!dis; b.onclick = f; $('bt').appendChild(b); } };
+  function tap(i) { if (picking) { if (picking.ok(i)) picking.sel(i); } else if (st) info(card(i)); }
+  function box(h) { $('boxIn').innerHTML = h; $('box').hidden = false; }
+  function assets(p) { const l = E.mine(p); box(`<h2>${nm(p)}</h2><p>現金 ${$$(p.$)}，總資產 <b>${$$(E.total(p))}</b></p>${l.length ? l.map(i => `<div class="row">${MAP[i].e} ${MAP[i].n}${MAP[i].k === 'city' ? '・' + LVN[st.own[i].l] : ''}<u>過路費 ${E.fee(i)}</u></div>`).join('') : '<p>還沒有店面。</p>'}<div class="bt"><button class="go" type="button" onclick="document.getElementById('box').hidden=true">關閉</button></div>`); }
+
+  // ---------- 問真人 ----------
+  const multi = () => st.P.filter(p => !p.ai).length > 1, who = p => multi() ? nm(p) + '，' : '';
+  function ask(p, k, d) {
+    return new Promise(res => {
+      const done = v => { btns([]); picking = null; stops.forEach(s => s.classList.remove('hot', 'sel', 'dim')); res(v); };
+      if (k === 'roll') { say(d.again ? '再擲一次！' : who(p) + '輪到你了'); info(card(p.pos)); btns([['🎲 擲骰子', () => done(1), 1]]); }
+      else if (k === 'buy') { info(card(d.i)); say(`要買${MAP[d.i].n}嗎？`, `買完剩 ${$$(p.$ - MAP[d.i].c)}`); btns([['不買', () => done(false)], [`買下 ${$$(MAP[d.i].c)}`, () => done(true), 1]]); }
+      else if (k === 'up') { const o = st.own[d.i]; info(card(d.i)); say(`升級成${LVN[o.l + 1]}？`, `過路費 ${E.fee(d.i)} → ${E.fee(d.i, o.l + 1)}`); btns([['先不要', () => done(false)], [`升級 ${$$(E.upc(d.i))}`, () => done(true), 1]]); }
+      else if (k === 'pass') { info(card(d.i)); say('要用免費招待券嗎？', `過路費 ${$$(d.fee)}，你有 ${p.pass} 張`); btns([['付錢', () => done(false)], ['🎟️ 用招待券', () => done(true), 1]]); }
+      else if (k === 'sell') { const f = () => { const l = E.mine(p).sort((a, b) => E.sellv(a) - E.sellv(b)); box(`<h2>錢不夠了</h2><p>${d.why}要付 <b>${$$(d.need)}</b>，現金只有 ${$$(p.$)}，還差 <b>${$$(d.need - p.$)}</b>。選一家店，用半價賣掉。</p>${l.map(i => `<button class="row" type="button" data-i="${i}">${MAP[i].e} ${MAP[i].n}${MAP[i].k === 'city' ? '・' + LVN[st.own[i].l] : ''}<u>賣 ${$$(E.sellv(i))}</u></button>`).join('')}`); for (const b of $('boxIn').querySelectorAll('.row')) b.onclick = () => { $('box').hidden = true; done(+b.dataset.i); }; }; f(); }
+      else { const ok = i => k === 'fest' ? d.l.includes(i) : i !== p.pos; let s = -1; const draw = () => btns([[s < 0 ? (k === 'fest' ? '先點地圖上你的城市' : '先點地圖上的一站') : (k === 'fest' ? `在${MAP[s].n}辦祭典` : `飛到${MAP[s].n}`), () => done(s), 1, s < 0]]); stops.forEach((b, i) => { b.classList.toggle('hot', ok(i) && k === 'fest'); b.classList.toggle('dim', !ok(i)); }); say(k === 'fest' ? '🎆 在哪裡辦祭典？' : '🎈 要飛去哪裡？', k === 'fest' ? '那座城市過路費變兩倍' : '經過總部一樣領 2000 元'); picking = { ok, sel: i => { s = i; stops.forEach((b, j) => b.classList.toggle('sel', j === i)); info(card(i)); draw(); } }; draw(); }
+    });
+  }
+  // ---------- 演出 ----------
+  const PIP = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]], face = (el, n) => { el.className = 'd' + (n === 1 ? ' one' : ''); el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i class="${PIP[n].includes(i) ? 'o' : ''}"></i>`).join(''); };
+  async function ev(k, d = {}) {
+    const p = d.p, a = p && nm(p), me = p && !p.ai;
+    if (k === 'save') { store.set('trip-save', st); ui(); return; }
+    if (k === 'ui') { ui(); return; }
+    if (k === 'step') { place(p); snd('step'); await wait(140); return; }
+    if (k === 'dice') { $('dice').hidden = false; snd('dice'); const [x, y] = $('dice').children; for (let i = 0; i < 6; i++) { face(x, 1 + Math.floor(Math.random() * 6)); face(y, 1 + Math.floor(Math.random() * 6)); await wait(55); } face(x, d.a); face(y, d.b); say(`${a}走 ${d.a + d.b} 步`); await wait(380); st.P.forEach(place); return; }
+    ui(); let t = me ? 650 : 620;
+    if (k === 'turn') { $('dice').hidden = true; say(`換${a}`); btns([]); t = me ? 150 : 300; }
+    else if (k === 'skipped') say(`${a}被颱風困住`, '這回合停一次'); else if (k === 'land') { info(card(d.i)); t = 250; }
+    else if (k === 'cash') { snd('coin'); say(`${a} <span style="color:#ffd76b">＋${$$(d.n)}</span>`, d.why); }
+    else if (k === 'pay') { snd('pay'); say(`${a} <span style="color:#ffab99">－${$$(d.n)}</span>`, d.why + (d.to ? `，付給${nm(d.to)}` : '')); t = 1100; }
+    else if (k === 'bought') { snd('buy'); info(card(d.i)); say(`${a}買下${MAP[d.i].n}！`, d.whole ? `🎉 ${REG[MAP[d.i].g][0]}全部到手，過路費 ×1.5` : ''); if (d.whole) t = 1500; }
+    else if (k === 'upped') { snd('buy'); info(card(d.i)); say(`${a}的${MAP[d.i].n}`, `升級成${LVN[st.own[d.i].l]}${d.free ? '，免費！' : ''}`); }
+    else if (k === 'skip') { say(`${a}沒有買`); t = 350; } else if (k === 'poor') say(`${a}錢不夠買`); else if (k === 'free') { snd('coin'); say(`${a}用了免費招待券`, '這次不用付過路費'); }
+    else if (k === 'card') { snd('coin'); say(`${d.e} 明信片`, d.t); info(`<h2>${d.e} 明信片</h2><div style="font-size:15px">${d.t}</div>`); if (me) { await new Promise(r => btns([['知道了', () => { btns([]); r(); }, 1]])); t = 0; } else t = 1700; }
+    else if (k === 'storm') { snd('bad'); say(`🌀 ${a}遇到颱風`, '下次停一回合'); t = 1100; } else if (k === 'fly') { snd('coin'); say(d.three ? `${a}連續三次一樣，被吹進颱風！` : `${a}飛到${MAP[p.pos].n}`); }
+    else if (k === 'fest') { snd('buy'); info(card(d.i)); say(`🎆 ${MAP[d.i].n}辦祭典！`, '過路費變兩倍'); t = 1200; } else if (k === 'sold') { snd('pay'); say(`${a}賣掉${MAP[d.i].n}`, `拿回 ${$$(d.v)}`); }
+    else if (k === 'out') { snd('bad'); say(`${a}倒閉了`, '店面全部退回，誰都可以再買'); t = 1900; } else if (k === 'again') { say('一樣的點數，再擲一次！'); t = 600; }
+    else if (k === 'end') { store.set('trip-save', null); snd('win'); btns([['再玩一局', () => { $('setup').hidden = false; fresh(); }, 1]]); say(`${nm(d.rank[0])}獲勝！`); box(`<h2>🏆 ${nm(d.rank[0])}獲勝！</h2><p>${st.max < 999 && st.r > st.max ? `${st.max} 回合結束，比總資產。` : '其他旅行社都倒閉了。'}</p>${d.rank.map((q, i) => `<div class="row">${i + 1}. ${nm(q)}<u>${q.out ? '倒閉' : $$(E.total(q))}</u></div>`).join('')}<div class="bt"><button type="button" id="see">看地圖</button><button class="go" type="button" id="more">再玩一局</button></div>`); $('see').onclick = () => { $('box').hidden = true; }; $('more').onclick = () => { $('box').hidden = true; $('setup').hidden = false; fresh(); }; return; }
+    await wait(t);
+  }
+  function play(s) { if (st) st.dead = true; delete s.dead; st = s; picking = null; $('box').hidden = $('setup').hidden = true; toks.forEach(t => t.remove()); toks = st.P.map(p => { const t = document.createElement('div'); t.className = 'tk'; t.style.setProperty('--c', WHO[p.c][2]); t.textContent = WHO[p.c][1]; $('board').appendChild(t); return t; }); stops.forEach(b => b.classList.remove('hot', 'sel', 'dim')); const mineSt = st; E = ENGINE(st, { ev: (k, d) => mineSt === st ? ev(k, d) : null, ask }); ui(); E.run(); }
+  // ---------- 開始畫面 ----------
+  const press = (el, v) => { for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.v === String(v)); };
+  function fresh() { const s = store.get('trip-save'); $('cont').hidden = !(s && s.v === 1); if (s) $('cont').innerHTML = `▶️ 繼續上次的旅行<u>第 ${s.r} 回合</u>`; const n = cfg.seats.filter(x => x !== 'no').length; $('go').disabled = n < 2; $('go').textContent = n < 2 ? '至少要兩家' : '出發！'; }
+  $('seats').innerHTML = WHO.map((w, i) => `<div class="seat" style="--c:${w[2]}"><span>${w[1]}</span><b>${w[0]}</b><div class="seg"><button type="button" data-v="me">真人</button><button type="button" data-v="ai">電腦</button><button type="button" data-v="no">不玩</button></div></div>`).join('');
+  [...$('seats').children].forEach((r, i) => { const g = r.lastElementChild; press(g, cfg.seats[i]); for (const b of g.children) b.onclick = () => { cfg.seats[i] = b.dataset.v; press(g, b.dataset.v); store.set('trip-cfg', cfg); fresh(); }; });
+  press($('len'), cfg.len); for (const b of $('len').children) b.onclick = () => { cfg.len = +b.dataset.v; press($('len'), cfg.len); store.set('trip-cfg', cfg); };
+  $('go').onclick = () => play(NEWST(cfg.seats.map((s, c) => ({ c, ai: s === 'ai', no: s === 'no' })).filter(s => !s.no), cfg.len)); $('cont').onclick = () => { const s = store.get('trip-save'); if (s) play(s); };
+  $('newBtn').onclick = () => { if (st && !st.over && !confirm('離開這一局？進度會存起來，可以從「繼續上次的旅行」接著玩。')) return; if (st) st.dead = true; $('box').hidden = true; $('setup').hidden = false; fresh(); };
+  $('ruleBtn').onclick = $('ruleBtn2').onclick = () => { $('rule').hidden = false; }; $('ruleOk').onclick = () => { $('rule').hidden = true; }; const mt = () => { $('mute').textContent = muted ? '🔇' : '🔊'; }; mt(); $('mute').onclick = () => { muted = !muted; store.set('trip-mute', muted); mt(); };
+  fresh(); say('環遊世界，開店賺錢'); window.__trip = { get st() { return st; }, get E() { return E; }, set fast(v) { fast = v; }, play, NEWST, MAP };
+})();
+</script>
+</body></html>
