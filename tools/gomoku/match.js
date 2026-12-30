@@ -1,0 +1,5 @@
+// 五子棋棋力測試: node tools/gomoku/match.js hard mid 10 400 100  (甲 乙 局數 甲每步毫秒 乙每步毫秒; 難度 easy / mid / hard). 直接從 gomoku.html 取出 ENGINE
+const src = require('fs').readFileSync(require('path').join(__dirname, '../../gomoku.html'), 'utf8'), i = src.indexOf('function ENGINE()'), j = src.indexOf('\n}\n', i) + 2;
+const E = new Function(src.slice(i, j) + '; return ENGINE;')()(), [, , A, B, n, ma, mb] = process.argv; let r = { [A]: 0, [B + "'"]: 0, d: 0 }, len = 0, mt = 0, dep = [];
+for (let g = 0; g < +n; g++) { const a = new Int8Array(225); let c = 1, w = 0, k = 0; const who = q => (q === 1) === (g % 2 === 0) ? 0 : 1; for (; k < 225; k++) { const s = who(c), t = Date.now(), m = E.think(a, c, s ? B : A, +(s ? mb : ma) || 0); if (m.dep) dep.push(m.dep); mt = Math.max(mt, Date.now() - t); if (a[m.move] !== 0) { console.log('非法', m); process.exit(1); } a[m.move] = c; if (E.five(a, m.move)) { w = 1; break; } c = 3 - c; } if (w) r[who(c) ? B + "'" : A]++; else r.d++; len += k; }
+console.log(JSON.stringify(r), '平均手數', (len / n).toFixed(0), '最久', mt, 'ms 深度', dep.length ? (dep.reduce((x, y) => x + y) / dep.length).toFixed(1) : '-');
