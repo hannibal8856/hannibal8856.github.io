@@ -27,7 +27,7 @@ const FCOL=`
 #ifdef MIR
 {vec3 o=cameraPosition,dd=vWP-o;float tt=(uPl.x-o.x)/dd.x;vec3 h=o+dd*tt;if(tt<=0.||tt>=1.||h.z<uRc.x||h.z>uRc.y||h.y<uRc.z||h.y>uRc.w)discard;}
 #endif
-vec3 rfl=vec3(0.),emi=vec3(0.);float rgh=.8,mtl=0.;{vec3 N=normalize(vWN);vec3 Vv=normalize(vWP-cameraPosition);float sd=vK.y;int st=int(vK.x+.5);vec3 base=vec3(.5);
+vec3 rfl=vec3(0.),emi=vec3(0.);float rgh=.8,mtl=0.;{vec3 N=normalize(vWN);vec3 Vv=normalize(vWP-cameraPosition);float sd=floor(vK.y*1024.+.5)/1024.;/* 取整: 內插的捨入誤差會讓同一扇窗出現雜紋 */int st=int(vK.x+.5);vec3 base=vec3(.5);
 if(N.y>.5){base=vec3(.17,.165,.17)*(.75+.5*n3(vWP*.05)+.18*n3(vWP*.9));float jx=per(vWP.x/60.,.012)+per(vWP.z/60.,.012);base*=1.-.35*clamp(jx,0.,1.);rgh=.92;}
 else if(N.y>-.5){float uu=(abs(N.x)>abs(N.z)?vWP.z:vWP.x);float y=vWP.y;float fh=st==0?38.:st==2?36.:34.,bw=st==0?16.:st==2?30.:st==1?24.:21.;float fl=y/fh,bx=uu/bw;vec2 id=vec2(floor(bx),floor(fl));float fd=clamp(max(fwidth(bx),fwidth(fl))*1.2-.25,0.,1.);
  float r1=hs(id+sd*71.),r2=hs(id.yx*1.7+sd*13.);float grp=hs(vec2(floor(bx/4.),id.y)+sd*31.);float pl=(.16+.42*uNi)*(st==0?.55:1.);float lit=step(1.-pl,mix(r1,grp,.45));lit=mix(lit,pl*.8,fd);vec3 lc=mix(vec3(1.,.60,.26),vec3(1.,.82,.58),r2);lc=mix(lc,vec3(.75,.88,1.),step(.86,r2)*(1.-fd));
