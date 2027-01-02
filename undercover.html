@@ -79,7 +79,7 @@ button:disabled { opacity: .45; cursor: default; }
 .ln .txt { overflow-wrap: anywhere; }
 
 /* bottom bar */
-.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #150f24f2; border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #150f24f2; border-top: 1px solid var(--line);
   padding: 10px max(12px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)); }
 .bar .in { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
 .bar .msg { font-size: .95rem; font-weight: 700; } .bar .msg b { color: var(--acc); }
@@ -383,7 +383,7 @@ setInterval(() => {
 
 // ---------- 畫面 (和電腦 / 線上) ----------
 function sideTag(seat) { const p = P(seat); return p.role ? `<span class="role ${p.role}">${RNAME[p.role]}</span>` : ''; }
-function showRole(seat) { return seat === ME || S.phase === 'over' || (!P(seat).alive && S.cfg.reveal); }
+function showRole(seat) { return S.phase === 'over' || (!P(seat).alive && S.cfg.reveal); }
 function myTurnSay() { return S && S.phase === 'describe' && S.order[S.turn] === ME && P(ME).alive && !(S.client && UI.sent === S.tk); }
 function render() {
   if (S && S.party) return renderParty();
@@ -417,7 +417,7 @@ function render() {
   const cb = $('chatBtn'); if (cb) cb.onclick = () => { NET.chatOpen = true; NET.unread = 0; renderChat(); render(); };
   document.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { UI.pick = +el.dataset.pick; render(); });
   renderBar(canVote);
-  const lg = $('log'); if (lg) window.scrollTo(0, document.body.scrollHeight);
+  if (S.log.length !== UI.logN) { UI.logN = S.log.length; window.scrollTo(0, document.body.scrollHeight); }
   if (NET.role === 'host') syncSoon();
 }
 function timerHTML() { if (!S.deadline) return ''; const tot = S.phase === 'describe' ? DESC_T : S.phase === 'vote' ? VOTE_T : LOOK_T; const left = Math.max(0, (S.deadline - now()) / 1000); return `<div class="timer"><i style="width:${left / tot * 100}%"></i></div>`; }
@@ -443,7 +443,7 @@ function renderBar(canVote) {
       <form class="row" id="sayF"><input class="inp" id="sayI" maxlength="40" placeholder="例如：${esc(sug[0] || '生活中很常見')}" autocomplete="off"><button class="btn" type="submit">說</button></form>
       <div class="chips"><span class="muted small">想不到？</span>${sug.map(c => `<button type="button" data-sug="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
     $('sayF').onsubmit = e => { e.preventDefault(); const t = $('sayI').value.trim(); if (!t) return; if (containsWord(me, t)) { toast('不能直接說出詞喔！'); return; } send2({ k: 'say', text: t }); };
-    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; $('sayI').focus(); });
+    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; UI.draft = { tk: S.tk, v: b.dataset.sug }; });
     return;
   }
   if (canVote) {
@@ -457,6 +457,8 @@ function renderBar(canVote) {
   el.innerHTML = `${timerHTML()}<div class="msg">${S.phase === 'describe' ? `等 <b>${esc(cur.name)}</b> 描述…` : S.phase === 'vote' ? '你投好了，等其他人…' : '下一輪快開始了…'}</div>`;
 }
 setInterval(() => { if (S && !S.party && S.deadline) { const t = document.querySelector('.timer i'); if (t) { const tot = S.phase === 'describe' ? DESC_T : S.phase === 'vote' ? VOTE_T : LOOK_T; t.style.width = Math.max(0, (S.deadline - now()) / 1000 / tot * 100) + '%'; } } }, 250);
+document.addEventListener('input', e => { if (e.target && e.target.id === 'sayI' && S) UI.draft = { tk: S.tk, v: e.target.value }; });
+function restoreDraft() { const i = document.getElementById('sayI'); if (i && UI.draft && UI.draft.tk === S.tk && !i.value) i.value = UI.draft.v; }
 function send2(a) {
   if (S.client) { UI.sent = S.tk; send(NET.host, { t: 'act', a }); render(); return; }
   if (!act(ME, a)) toast('現在不能這樣做');
@@ -740,7 +742,7 @@ renderBar = function (canVote) {
       <form class="row" id="sayF"><input class="inp" id="sayI" maxlength="40" placeholder="例如：${esc(sug[0] || '生活中很常見')}" autocomplete="off"><button class="btn" type="submit">說</button></form>
       <div class="chips"><span class="muted small">想不到？</span>${sug.map(c => `<button type="button" data-sug="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
     $('sayF').onsubmit = e => { e.preventDefault(); const t = $('sayI').value.trim(); if (!t) return; if (me.word && t.replace(/\s/g, '').includes(me.word)) { toast('不能直接說出詞喔！'); return; } send2({ k: 'say', text: t }); };
-    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; $('sayI').focus(); });
+    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; UI.draft = { tk: S.tk, v: b.dataset.sug }; });
     return;
   }
   _renderBar(canVote);
@@ -763,7 +765,7 @@ function renderChat() {
     $('chatX').onclick = () => { NET.chatOpen = false; renderChat(); };
     el.onclick = e => { if (e.target === el) { NET.chatOpen = false; renderChat(); } };
     el.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => sendEmo(b.dataset.emo));
-    $('chatF').onsubmit = ev => { ev.preventDefault(); const i = $('chatI'); sendChat(i.value); i.value = ''; i.focus(); };
+    $('chatF').onsubmit = ev => { ev.preventDefault(); const i = $('chatI'); sendChat(i.value); i.value = ''; };
   }
   const box = $('msgs');
   box.innerHTML = NET.chat.map(m => m.sys ? `<div class="sys">— ${esc(m.text)} —</div>` : `<div><b>${esc(m.from)}</b>：${m.emo ? `<span style="font-size:1.3rem">${m.text}</span>` : esc(m.text)}</div>`).join('') || '<div class="sys">還沒有訊息</div>';
@@ -792,6 +794,8 @@ function renderLobby() {
   syncSoon();
 }
 
+const _render0 = render;
+render = function () { _render0(); if (S && !S.party) restoreDraft(); };
 window.__uc = { get S() { return S; }, get ME() { return ME; }, get NET() { return NET; }, PAIRS, act, send2, botClue, botVote, newGame, startParty, speed: v => { SPEED = v; } };
 render();
 })();

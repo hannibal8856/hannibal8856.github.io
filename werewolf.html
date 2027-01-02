@@ -77,7 +77,7 @@ button:disabled { opacity: .45; cursor: default; }
 .ln.sys { color: var(--muted); font-size: .84rem; justify-content: center; text-align: center; }
 .ln.priv { color: var(--acc); font-size: .86rem; justify-content: center; text-align: center; }
 
-.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #0c1220f2; border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #0c1220f2; border-top: 1px solid var(--line);
   padding: 10px max(12px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)); }
 .bar .in { max-width: 660px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
 .bar .msg { font-size: .95rem; font-weight: 700; line-height: 1.5; } .bar .msg b { color: var(--acc); }
@@ -583,7 +583,7 @@ function render() {
   const cb = $('chatBtn'); if (cb) cb.onclick = () => { NET.chatOpen = true; NET.unread = 0; renderChat(); render(); };
   document.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { UI.pick = +el.dataset.pick; render(); });
   renderBar(pp);
-  window.scrollTo(0, document.body.scrollHeight);
+  if (S.log.length !== UI.logN) { UI.logN = S.log.length; window.scrollTo(0, document.body.scrollHeight); }
   if (NET.role === 'host') syncSoon();
 }
 function timerHTML() { if (!S.deadline) return ''; const tot = T[S.phase] || 30; return `<div class="timer"><i style="width:${Math.max(0, (S.deadline - now()) / 10 / tot)}%"></i></div>`; }
@@ -623,7 +623,7 @@ function renderBar(pp) {
       <form class="row" id="sayF"><input class="inp" id="sayI" maxlength="120" placeholder="例如：我覺得 3 號很可疑" autocomplete="off"><button class="btn" type="submit">說</button></form>
       <div class="chips">${chips.map(c => `<button type="button" data-sug="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
     $('sayF').onsubmit = e => { e.preventDefault(); send2({ k: 'say', text: $('sayI').value.trim() || '過。' }); };
-    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; $('sayI').focus(); });
+    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; UI.draft = { tk: S.tk, v: b.dataset.sug }; });
     return;
   }
   let m = '';
@@ -648,6 +648,8 @@ function speechChips() {
   if (me.role === 'hunter') out.push('我是獵人，投我我會開槍。');
   return out.slice(0, 4);
 }
+document.addEventListener('input', e => { if (e.target && e.target.id === 'sayI' && S) UI.draft = { tk: S.tk, v: e.target.value }; });
+function restoreDraft() { const i = document.getElementById('sayI'); if (i && UI.draft && UI.draft.tk === S.tk && !i.value) i.value = UI.draft.v; }
 function send2(a) {
   if (S.client) { UI.sent = S.tk; send(NET.host, { t: 'act', a }); render(); return; }
   if (!doAct(ME, a)) toast('現在不能這樣做');
@@ -1013,7 +1015,7 @@ function renderChat() {
     $('chatX').onclick = () => { NET.chatOpen = false; renderChat(); };
     el.onclick = e => { if (e.target === el) { NET.chatOpen = false; renderChat(); } };
     el.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => sendEmo(b.dataset.emo));
-    $('chatF').onsubmit = ev => { ev.preventDefault(); const i = $('chatI'); sendChat(i.value); i.value = ''; i.focus(); };
+    $('chatF').onsubmit = ev => { ev.preventDefault(); const i = $('chatI'); sendChat(i.value); i.value = ''; };
   }
   const box = $('msgs');
   box.innerHTML = NET.chat.map(m => m.sys ? `<div class="sys">— ${esc(m.text)} —</div>` : `<div><b>${esc(m.from)}</b>：${m.emo ? `<span style="font-size:1.3rem">${m.text}</span>` : esc(m.text)}</div>`).join('') || '<div class="sys">還沒有訊息</div>';
@@ -1041,6 +1043,8 @@ function renderLobby() {
   syncSoon();
 }
 
+const _render0 = render;
+render = function () { _render0(); if (S && !S.party) restoreDraft(); };
 window.__ww = { get S() { return S; }, get ME() { return ME; }, get NET() { return NET; }, doAct, send2, newGame, startParty, botNight, botWitch, botVote, botShoot, botSpeech, speed: v => { SPEED = v; }, needs: i => needs(i) };
 render();
 })();
