@@ -1,0 +1,1048 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#121a2b">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;opacity:.55;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>狼人殺</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+/* Layout: a moonlit village square — your role card, the numbered villagers, the day's talk log, and a fixed action bar. Night turns the page deep blue, day turns it warm. */
+:root {
+  color-scheme: dark;
+  --bg: #121a2b; --bg2: #1c2740; --panel: #233152; --panel2: #2c3c63; --line: #3d507f; --ink: #eef3ff; --muted: #a9b6d6;
+  --acc: #ffd166; --wolf: #ff5d5d; --good: #5fd39a; --god: #8ab4ff;
+  --ui: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font-family: var(--ui); color: var(--ink); background: radial-gradient(120% 70% at 50% 0%, #243a6b, var(--bg) 70%) fixed; min-height: 100dvh; -webkit-tap-highlight-color: transparent; transition: background .6s; }
+body.day { background: radial-gradient(120% 70% at 50% 0%, #6b5a3a, #2a2433 70%) fixed; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+.app { max-width: 660px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(12px, env(safe-area-inset-right, 0px)) 200px max(12px, env(safe-area-inset-left, 0px)); }
+.top { display: flex; align-items: center; gap: 6px; }
+.top h1 { margin: 0; font-size: 1.35rem; font-weight: 900; color: var(--acc); letter-spacing: .06em; }
+.top small { color: var(--muted); font-weight: 700; }
+.top .grow { flex: 1; }
+.tb { background: var(--panel); border: 1.5px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: .84rem; font-weight: 700; position: relative; }
+.badge { position: absolute; top: -6px; right: -6px; background: var(--wolf); color: #fff; border-radius: 999px; font-size: .7rem; padding: 1px 6px; }
+.muted { color: var(--muted); } .small { font-size: .82rem; }
+
+.rolec { background: linear-gradient(135deg, #2f4170, #22305a); border: 2px solid var(--acc); border-radius: 16px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; }
+.rolec .ic { font-size: 2.4rem; }
+.rolec .nm { font-size: 1.3rem; font-weight: 900; }
+.rolec .ds { font-size: .8rem; color: var(--muted); line-height: 1.5; }
+.rolec.hide .nm, .rolec.hide .ic, .rolec.hide .ds { filter: blur(9px); }
+.rolec button { margin-left: auto; flex: none; }
+.notes { background: #0003; border-radius: 12px; padding: 6px 10px; font-size: .85rem; line-height: 1.6; color: #dfe7ff; }
+.notes b { color: var(--acc); }
+
+.pls { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.pc { background: var(--panel); border: 2px solid transparent; border-radius: 12px; padding: 5px 3px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: .78rem; text-align: center; position: relative; min-width: 0; }
+.pc .no { position: absolute; top: 3px; left: 5px; font-size: .72rem; font-weight: 900; color: var(--acc); }
+.pc .av { font-size: 1.45rem; line-height: 1.15; }
+.pc .nm { font-weight: 900; font-size: .84rem; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc .st { color: var(--muted); font-size: .7rem; min-height: 1em; }
+.pc.talk { border-color: var(--acc); box-shadow: 0 0 12px #ffd16666; }
+.pc.dead { opacity: .42; } .pc.dead .av { filter: grayscale(1); }
+.pc.can { cursor: pointer; } .pc.pick { border-color: var(--wolf); background: #5a2f48; }
+.pc.mate { box-shadow: inset 0 0 0 2px #ff5d5d88; }
+.role { font-size: .7rem; font-weight: 900; border-radius: 6px; padding: 0 5px; }
+.role.wolf { background: var(--wolf); color: #3a0c0c; } .role.good { background: var(--good); color: #0d2a19; } .role.god { background: var(--god); color: #0c1a3a; }
+.pc .votes { position: absolute; top: -6px; right: -4px; background: var(--wolf); color: #fff; border-radius: 999px; font-size: .72rem; font-weight: 900; padding: 1px 7px; }
+
+.log { background: #0003; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.rd { font-size: .78rem; color: var(--acc); font-weight: 900; margin-top: 4px; }
+.ln { display: flex; gap: 8px; align-items: flex-start; font-size: .94rem; line-height: 1.5; }
+.ln .who { font-weight: 900; white-space: nowrap; }
+.ln .txt { overflow-wrap: anywhere; }
+.ln.sys { color: var(--muted); font-size: .84rem; justify-content: center; text-align: center; }
+.ln.priv { color: var(--acc); font-size: .86rem; justify-content: center; text-align: center; }
+
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #0c1220f2; border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding: 10px max(12px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)); }
+.bar .in { max-width: 660px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
+.bar .msg { font-size: .95rem; font-weight: 700; line-height: 1.5; } .bar .msg b { color: var(--acc); }
+.timer { height: 4px; border-radius: 4px; background: #ffffff22; overflow: hidden; } .timer i { display: block; height: 100%; background: var(--acc); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.inp { font: inherit; font-size: 16px; flex: 1; min-width: 0; padding: 9px 12px; border-radius: 12px; border: 2px solid var(--line); background: #0004; color: var(--ink); }
+.btn { border: 0; background: var(--acc); color: #3a2a00; border-radius: 12px; padding: 10px 16px; font-weight: 900; }
+.btn.alt { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.red { background: var(--wolf); color: #fff; }
+.btn.big { padding: 13px 22px; font-size: 1.05rem; }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chips button { border: 1.5px dashed var(--line); background: #ffffff0d; border-radius: 999px; padding: 4px 10px; font-size: .8rem; color: var(--muted); }
+
+.screen { position: fixed; inset: 0; z-index: 40; background: #060a14d9; display: grid; place-items: center; padding: 16px; overflow: auto; }
+.dlg { width: min(470px, 100%); background: var(--bg2); border: 1.5px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; }
+.dlg h2 { margin: 0; text-align: center; font-size: 1.55rem; font-weight: 900; color: var(--acc); }
+.dlg p { margin: 0; line-height: 1.65; color: var(--muted); }
+.opt { display: grid; gap: 6px; }
+.opt > small { font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.seg button { background: #ffffff0d; border: 2px solid var(--line); border-radius: 12px; padding: 8px 3px; font-weight: 900; display: grid; gap: 2px; justify-items: center; font-size: .9rem; }
+.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); }
+.seg button[aria-pressed="true"] { border-color: var(--acc); background: #ffd1661f; }
+.chk { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: .9rem; }
+.chk input { width: 18px; height: 18px; accent-color: var(--acc); }
+.err { color: var(--wolf); font-weight: 700; }
+details { color: var(--muted); line-height: 1.7; font-size: .9rem; }
+details summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+details ul { margin: 6px 0 0; padding-left: 1.2em; }
+.code { font-size: 2.4rem; letter-spacing: .25em; color: var(--acc); font-weight: 900; text-align: center; }
+.plist { display: grid; gap: 4px; }
+.plist > div { display: flex; justify-content: space-between; background: #ffffff0d; border-radius: 10px; padding: 7px 10px; font-weight: 700; }
+.plist small { color: var(--muted); font-weight: 500; }
+.end { display: grid; gap: 5px; }
+.end > div { display: flex; justify-content: space-between; gap: 8px; background: #ffffff0d; border-radius: 10px; padding: 7px 10px; }
+.cfgline { font-size: .85rem; color: var(--ink); background: #0003; border-radius: 10px; padding: 7px 10px; line-height: 1.6; }
+
+/* 聚會主持 */
+.party { display: grid; gap: 12px; }
+.bigcard { background: linear-gradient(135deg, #2f4170, #22305a); border: 2px solid var(--acc); border-radius: 20px; padding: 24px 16px; text-align: center; display: grid; gap: 10px; }
+.bigcard .ic { font-size: 3.4rem; }
+.bigcard .w { font-size: 2.2rem; font-weight: 900; letter-spacing: .1em; }
+.bigcard .who { font-size: 1.3rem; font-weight: 900; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.grid2 button { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 12px 4px; font-weight: 900; font-size: 1.05rem; }
+.grid2 button.dead { opacity: .35; text-decoration: line-through; }
+.grid2 button.on { border-color: var(--wolf); background: #5a2f48; }
+
+.chat { position: fixed; inset: 0; z-index: 50; background: #0009; display: flex; align-items: flex-end; justify-content: center; }
+.chat .cin { background: var(--bg2); width: 100%; max-width: 660px; border-radius: 18px 18px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; max-height: 75vh; }
+.chd { display: flex; justify-content: space-between; align-items: center; }
+.msgs { overflow: auto; min-height: 110px; max-height: 40vh; display: flex; flex-direction: column; gap: 4px; font-size: .92rem; }
+.msgs .sys { color: var(--muted); font-size: .8rem; text-align: center; }
+.emos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.emos button { border: 0; background: var(--panel); border-radius: 8px; font-size: 1.3rem; padding: 4px; }
+.bubble { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 60; background: var(--panel2); border: 2px solid var(--acc); border-radius: 999px; padding: 5px 16px 5px 8px; display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.bubble .e { font-size: 1.9rem; }
+#toast { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); z-index: 90; background: #000d; color: #fff; border-radius: 12px; padding: 10px 16px; font-weight: 700; max-width: 86vw; text-align: center; pointer-events: none; }
+</style>
+<body>
+<div class="app" id="app"></div>
+<div class="bar" id="bar" hidden><div class="in" id="barIn"></div></div>
+<div id="toast" hidden></div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rint = n => Math.floor(Math.random() * n);
+const pick = a => a[rint(a.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let toastT = 0;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2400); }
+const now = () => Date.now();
+
+// ---------- 角色 ----------
+const ROLES = {
+  wolf: { name: '狼人', ic: '🐺', team: 'wolf', ds: '每晚和同伴一起選一個人殺掉。白天要假裝是好人。' },
+  vill: { name: '平民', ic: '🧑‍🌾', team: 'good', ds: '沒有特殊能力，靠發言和投票找出狼人。' },
+  seer: { name: '預言家', ic: '🔮', team: 'god', ds: '每晚查驗一個人，知道他是好人還是狼人。' },
+  witch: { name: '女巫', ic: '🧪', team: 'god', ds: '有一瓶解藥、一瓶毒藥，整局各用一次，同一晚不能兩瓶都用，不能救自己。' },
+  hunter: { name: '獵人', ic: '🏹', team: 'god', ds: '被狼人殺死或被投票出局時，可以開槍帶走一個人；被毒死不能開槍。' },
+  guard: { name: '守衛', ic: '🛡️', team: 'god', ds: '每晚守護一個人，讓他不會被狼人殺死；不能連續兩晚守同一個人。' },
+};
+// 依人數的角色配置 (常見的標準配置)
+function defaultSet(n) {
+  const w = n <= 7 ? 2 : n <= 11 ? 3 : 4;
+  const gods = ['seer', 'witch']; if (n >= 7) gods.push('hunter'); if (n >= 10) gods.push('guard');
+  return [...Array(w).fill('wolf'), ...gods, ...Array(n - w - gods.length).fill('vill')];
+}
+function setText(roles) { const c = {}; roles.forEach(r => c[r] = (c[r] || 0) + 1); return Object.keys(ROLES).filter(r => c[r]).map(r => `${ROLES[r].name}${c[r] > 1 ? ' × ' + c[r] : ''}`).join('、'); }
+const BOTS = [{ name: '小明', av: '👦' }, { name: '阿嬤', av: '👵' }, { name: '小美', av: '👧' }, { name: '阿伯', av: '👴' }, { name: '胖虎', av: '🧒' }, { name: '阿姨', av: '👩' }, { name: '大雄', av: '🧑' }, { name: '老王', av: '🧔' }, { name: '貓咪', av: '🐱' }, { name: '小玉', av: '👱‍♀️' }, { name: '阿飛', av: '🧑‍🦱' }];
+const HUMAN_AV = ['🙂', '😎', '🤠', '🥳', '😺', '🦊', '🐼', '🐯', '🐸', '🐵', '🦁', '🐰'];
+const T = { look: 25, night: 35, witch: 30, speak: 70, vote: 40, last: 40, hunter: 25 };
+
+// ---------- 狀態 (單機和房主) ----------
+let S = null, ME = 0, UI = { pick: -1, hideRole: false }, SPEED = 1;
+const P = i => S.players[i];
+const alive = () => S.players.map((p, i) => i).filter(i => P(i).alive);
+const no = i => `${i + 1} 號`;
+const lab = i => `${i + 1} 號${P(i).name}`;
+const isWolf = i => P(i).role === 'wolf';
+function newGame(seats, cfg, online) {
+  const roles = shuffle(defaultSet(seats.length));
+  S = {
+    gid: Math.random(), online: !!online, cfg: { ...cfg }, roles: roles.slice().sort(),
+    players: seats.map((s, i) => ({ ...s, baseName: s.name, role: roles[i], alive: true, cause: '', noise: seats.map(() => Math.random() * 1.0) })),
+    day: 0, phase: 'look', queue: [], act: {}, deadline: now() + T.look * 1000, tk: 1, log: [], priv: seats.map(() => []),
+    night: null, potions: { save: true, poison: true }, guardLast: -1, checks: {}, claims: [], accuse: seats.map(() => 0), lastVotes: null, speakOrder: [], speakI: 0, cur: -1,
+  };
+  log({ sys: `開局：${seats.length} 人。${setText(roles)}。${cfg.rule === 'city' ? '狼人要殺光所有好人才贏（屠城）。' : '狼人殺光所有平民或所有神職就贏（屠邊）。'}` });
+  S.players.forEach((p, i) => {
+    if (p.role === 'wolf') priv(i, `你的狼人同伴：${S.players.map((q, k) => q.role === 'wolf' && k !== i ? lab(k) : null).filter(Boolean).join('、') || '沒有，只有你'}`);
+  });
+  ME = 0; UI = { pick: -1, hideRole: false };
+  S.players.forEach((p, i) => { if (isBot(i)) botLater(() => doAct(i, { k: 'ready' }), .5 + Math.random()); });
+  render();
+}
+function log(o) { S.log.push(o); }
+function priv(i, text) { S.priv[i].push({ day: S.day, text }); S.log.push({ priv: i, text }); }
+function isBot(i) { const p = P(i); return !p.human || p.off; }
+let botTimers = new Set();
+function botLater(fn, sec) { const gid = S.gid, tk = S.tk; const id = setTimeout(() => { botTimers.delete(id); if (S && S.gid === gid && S.phase !== 'over' && S.tk === tk) fn(); }, sec * 1000 * SPEED); botTimers.add(id); }
+function clearBots() { botTimers.forEach(clearTimeout); botTimers.clear(); }
+function phase(ph, actors, sec) {
+  S.phase = ph; S.actors = actors; S.act = {}; S.tk++; S.deadline = sec ? now() + sec * 1000 : 0; UI.pick = -1;
+  render();
+}
+// 誰需要在這個階段動作
+function needs(i) { return S.actors && S.actors.includes(i) && !(i in S.act); }
+function legal(i, a) {
+  if (!S || S.phase === 'over' || !a || !P(i)) return false;
+  if (a.k === 'ready') return S.phase === 'look' && !(i in S.act);
+  if (!needs(i)) return false;
+  const okT = t => t === -1 || (Number.isInteger(t) && P(t) && P(t).alive);
+  switch (S.phase) {
+    case 'night':
+      if (isWolf(i)) return a.k === 'kill' && Number.isInteger(a.t) && P(a.t) && P(a.t).alive;
+      if (P(i).role === 'guard') return a.k === 'guard' && okT(a.t) && (a.t === -1 || a.t !== S.guardLast);
+      if (P(i).role === 'seer') return a.k === 'check' && Number.isInteger(a.t) && a.t !== i && P(a.t) && P(a.t).alive;
+      return false;
+    case 'witch':
+      if (a.k !== 'witch') return false;
+      if (a.save && (!S.potions.save || S.night.kill < 0 || S.night.kill === i)) return false;
+      if (a.poison !== -1 && (!S.potions.poison || !okT(a.poison) || a.save)) return false;
+      return true;
+    case 'speak': case 'last': return a.k === 'say' && typeof a.text === 'string' && a.text.length <= 120;
+    case 'vote': return a.k === 'vote' && okT(a.t) && a.t !== i;
+    case 'hunter': return a.k === 'shoot' && okT(a.t) && a.t !== i;
+  }
+  return false;
+}
+function doAct(i, a) {
+  if (!legal(i, a)) return false;
+  if (a.k === 'ready') { S.act[i] = true; if (S.players.every((p, k) => k in S.act)) startNight(); else render(); return true; }
+  S.act[i] = a;
+  if (S.phase === 'speak' || S.phase === 'last') {
+    const text = a.text.trim() || '過。';
+    log({ who: i, text }); parseSpeech(i, text);
+    return advanceSpeech();
+  }
+  if (S.phase === 'night' && isWolf(i)) { // 狼人同伴看得到彼此選了誰
+    S.players.forEach((p, k) => { if (isWolf(k) && k !== i && p.alive) priv(k, `${lab(i)}（狼人同伴）想殺 ${lab(a.t)}`); });
+  }
+  render();
+  if (S.actors.every(k => k in S.act)) resolvePhase();
+  return true;
+}
+function resolvePhase() {
+  const ph = S.phase;
+  if (ph === 'night') return afterNight1();
+  if (ph === 'witch') return resolveNight();
+  if (ph === 'vote') return resolveVote();
+  if (ph === 'hunter') return resolveHunter();
+}
+// ----- 夜晚 -----
+function startNight() {
+  S.day++; S.night = { kill: -1, guard: -1, check: -1, save: false, poison: -1 };
+  log({ night: S.day });
+  const actors = alive().filter(i => isWolf(i) || P(i).role === 'guard' || P(i).role === 'seer');
+  phase('night', actors, T.night);
+  document.body.classList.remove('day');
+  actors.forEach(i => { if (isBot(i)) botLater(() => doAct(i, botNight(i)), 2 + Math.random() * 4); });
+}
+function afterNight1() {
+  const n = S.night;
+  // 狼人的目標: 票最多的 (平手隨機)
+  const cnt = {}; S.actors.filter(isWolf).forEach(i => { const a = S.act[i]; if (a && a.t >= 0) cnt[a.t] = (cnt[a.t] || 0) + 1; });
+  const mx = Math.max(0, ...Object.values(cnt)); const top = Object.keys(cnt).filter(k => cnt[k] === mx).map(Number);
+  n.kill = top.length ? pick(top) : -1;
+  S.actors.forEach(i => { const a = S.act[i]; if (!a) return; if (a.k === 'guard') n.guard = a.t; if (a.k === 'check') n.check = a.t; });
+  if (n.guard !== undefined) S.guardLast = n.guard;
+  if (n.check >= 0) { const seer = S.players.findIndex(p => p.role === 'seer'); const w = isWolf(n.check); S.checks[n.check] = w; priv(seer, `查驗結果：${lab(n.check)} 是${w ? '🐺 狼人' : '👍 好人'}`); }
+  const witch = S.players.findIndex(p => p.role === 'witch');
+  const canWitch = witch >= 0 && P(witch).alive && (S.potions.save || S.potions.poison);
+  if (canWitch) {
+    if (S.potions.save) priv(witch, n.kill >= 0 ? `今晚 ${lab(n.kill)} 被狼人殺了。` : '今晚沒有人被殺。');
+    phase('witch', [witch], T.witch);
+    if (isBot(witch)) botLater(() => doAct(witch, botWitch(witch)), 2 + Math.random() * 3);
+  } else { phase('witch', [], 0); botLater(resolveNight, 1.5 + Math.random() * 2); }   // 女巫不在也等一下, 不讓大家從時間猜出來
+}
+function resolveNight() {
+  const n = S.night, w = S.actors[0], a = w !== undefined ? S.act[w] : null;
+  if (a) { if (a.save) { n.save = true; S.potions.save = false; } if (a.poison >= 0) { n.poison = a.poison; S.potions.poison = false; } }
+  // 被殺的人在 "只被守" 或 "只被救" 時活下來; 又守又救 (同守同救) 或都沒有就死
+  const dead = [];
+  if (n.kill >= 0) { const g = n.guard === n.kill, s = n.save; if (!(g ^ s)) dead.push([n.kill, 'wolf']); }
+  if (n.poison >= 0 && !dead.some(d => d[0] === n.poison)) dead.push([n.poison, 'poison']);
+  else if (n.poison >= 0) dead.find(d => d[0] === n.poison)[1] = 'poison';
+  document.body.classList.add('day');
+  log({ day: S.day });
+  if (!dead.length) log({ sys: '天亮了。昨晚是平安夜，沒有人死掉。' });
+  else log({ sys: `天亮了。昨晚死掉的是：${shuffle(dead.map(d => lab(d[0]))).join('、')}。` });
+  dead.forEach(([i, c]) => kill(i, c));
+  if (checkWin()) return;
+  S.queue = [];
+  dead.forEach(([i, c]) => { if (P(i).role === 'hunter' && c === 'wolf') S.queue.push({ ph: 'hunter', seat: i }); });
+  if (S.day === 1) dead.forEach(([i]) => S.queue.push({ ph: 'last', seat: i }));
+  S.queue.push({ ph: 'speak', after: dead.length ? dead[0][0] : -1 });
+  S.queue.push({ ph: 'vote' });
+  S.phase = 'dawn'; S.tk++; S.deadline = 0; render();
+  botLater(runQueue, 2);
+}
+function kill(i, cause) {
+  const p = P(i); p.alive = false; p.cause = cause; p.deathDay = S.day;
+  if (S.cfg.reveal) log({ sys: `${lab(i)} 的身分是「${ROLES[p.role].name}」。` });
+}
+function runQueue() {
+  if (S.phase === 'over') return;
+  const q = S.queue.shift();
+  if (!q) return startNight();
+  if (q.ph === 'hunter') {
+    if (P(q.seat).role !== 'hunter') return runQueue();
+    log({ sys: `${lab(q.seat)} 是獵人，可以開槍帶走一個人。` });
+    phase('hunter', [q.seat], T.hunter);
+    if (isBot(q.seat)) botLater(() => doAct(q.seat, { k: 'shoot', t: botShoot(q.seat) }), 2 + Math.random() * 2);
+    return;
+  }
+  if (q.ph === 'last') {
+    S.speakOrder = [q.seat]; S.speakI = 0;
+    log({ sys: `${lab(q.seat)} 留遺言。` });
+    return nextSpeaker('last');
+  }
+  if (q.ph === 'speak') {
+    const al = alive(); let st = q.after >= 0 ? (q.after + 1) % S.players.length : al[rint(al.length)];
+    while (!P(st).alive) st = (st + 1) % S.players.length;
+    const i0 = al.indexOf(st); S.speakOrder = al.slice(i0).concat(al.slice(0, i0)); S.speakI = 0;
+    log({ sys: `請大家依序發言，從 ${lab(st)} 開始。` });
+    return nextSpeaker('speak');
+  }
+  if (q.ph === 'vote') {
+    log({ sys: '發言結束，投票放逐一個人（可以棄票）。' });
+    phase('vote', alive(), T.vote);
+    alive().forEach(i => { if (isBot(i)) botLater(() => doAct(i, { k: 'vote', t: botVote(i) }), 2 + Math.random() * 9); });
+  }
+}
+function nextSpeaker(kind) {
+  if (S.speakI >= S.speakOrder.length) return runQueue();
+  const i = S.speakOrder[S.speakI];
+  S.cur = i;
+  phase(kind, [i], kind === 'last' ? T.last : T.speak);
+  if (isBot(i)) botLater(() => doAct(i, { k: 'say', text: botSpeech(i, kind) }), 2.5 + Math.random() * 3);
+}
+function advanceSpeech() { const kind = S.phase; S.speakI++; nextSpeaker(kind); return true; }
+function resolveVote() {
+  const cnt = {}; Object.entries(S.act).forEach(([i, a]) => { if (a.t >= 0) cnt[a.t] = (cnt[a.t] || 0) + 1; });
+  S.lastVotes = Object.fromEntries(Object.entries(S.act).map(([i, a]) => [i, a.t]));
+  S.voteHist = (S.voteHist || []).concat(Object.entries(S.act).filter(([i, a]) => a.t >= 0).map(([i, a]) => ({ voter: +i, t: a.t })));
+  const mx = Math.max(0, ...Object.values(cnt)); const top = Object.keys(cnt).filter(k => cnt[k] === mx).map(Number);
+  const detail = Object.entries(S.act).map(([i, a]) => `${no(+i)}→${a.t >= 0 ? no(a.t) : '棄票'}`).join('，');
+  log({ sys: `投票：${detail}` });
+  if (top.length !== 1) { log({ sys: top.length ? '平票，今天沒有人被放逐。' : '大家都棄票，今天沒有人被放逐。' }); S.queue = []; S.phase = 'dusk'; S.tk++; S.deadline = 0; render(); return botLater(startNight, 2.5); }
+  const out = top[0];
+  log({ sys: `${lab(out)} 被放逐了。` });
+  kill(out, 'vote');
+  if (checkWin()) return;
+  S.queue = [{ ph: 'last', seat: out }];
+  if (P(out).role === 'hunter') S.queue.push({ ph: 'hunter', seat: out });
+  S.phase = 'dusk'; S.tk++; S.deadline = 0; render(); botLater(runQueue, 1.5);
+}
+function resolveHunter() {
+  const i = S.actors[0], a = S.act[i];
+  if (a && a.t >= 0) { log({ sys: `🏹 ${lab(i)} 開槍帶走了 ${lab(a.t)}！` }); kill(a.t, 'shot'); if (checkWin()) return; }
+  else log({ sys: `${lab(i)} 沒有開槍。` });
+  S.phase = 'dusk'; S.tk++; S.deadline = 0; render(); botLater(runQueue, 1.5);
+}
+function checkWin() {
+  const al = alive(), w = al.filter(isWolf).length, v = al.filter(i => P(i).role === 'vill').length, g = al.filter(i => ROLES[P(i).role].team === 'god').length;
+  let win = '';
+  if (!w) win = 'good';
+  else if (S.cfg.rule === 'city' ? (v + g === 0) : (v === 0 || g === 0)) win = 'wolf';
+  else if (w >= v + g) win = 'wolf';
+  if (!win) return false;
+  S.phase = 'over'; S.winner = win; S.tk++; S.deadline = 0; clearBots();
+  log({ sys: win === 'good' ? '🎉 狼人全部出局，好人贏了！' : '🐺 狼人贏了！' });
+  render(); return true;
+}
+// 時間到: 沒動作的人由電腦代做 (夜晚沒選就不動作)
+setInterval(() => {
+  if (!S || S.client || S.party || S.phase === 'over' || !S.deadline || now() < S.deadline) return;
+  S.deadline = 0;
+  const ph = S.phase, left = (S.actors || []).filter(i => !(i in S.act));
+  if (ph === 'look') { S.players.forEach((p, i) => { if (!(i in S.act)) S.act[i] = true; }); return startNight(); }
+  if (ph === 'speak' || ph === 'last') { const i = left[0]; if (i !== undefined) doAct(i, { k: 'say', text: isBot(i) ? botSpeech(i, ph) : '（時間到，沒有發言）' }); return; }
+  left.forEach(i => {
+    if (ph === 'night') S.act[i] = isWolf(i) ? botNight(i) : { k: 'none', t: -1 };
+    else if (ph === 'witch') S.act[i] = { k: 'witch', save: false, poison: -1 };
+    else S.act[i] = { k: ph === 'vote' ? 'vote' : 'shoot', t: -1 };
+  });
+  resolvePhase();
+}, 500);
+
+// ---------- 電腦 ----------
+// 大家公開知道的: 誰說自己是預言家、查了誰, 誰被點名懷疑, 上一輪誰投誰
+// 第一個跳預言家的比較可信; 後來才跳出來對跳的, 常常是狼人假冒的
+function claimWeight(c) {
+  const p = P(c.seat);
+  if (S.cfg.reveal && !p.alive) return p.role === 'seer' ? 2 : -1;
+  // 他說是狼的人後來晚上被殺了 (狼人通常殺好人), 這個預言家多半是假的
+  if (c.checks.some(ch => ch.wolf && !P(ch.t).alive && (P(ch.t).cause === 'wolf' || P(ch.t).cause === 'poison'))) return .05;   // 大家只知道 "晚上死了", 不知道是被殺還是被毒
+  const first = S.claims[0] && S.claims[0].seat === c.seat, n = new Set(S.claims.map(x => x.seat)).size;
+  return n <= 1 ? 1 : first ? .75 : .3;
+}
+function pubScore(j) {
+  let v = Math.min(3, S.accuse[j] * .3);
+  S.claims.forEach(c => { const w = claimWeight(c); if (c.seat === j) { v += w < .1 ? 3.5 : -2 * w; return; } c.checks.forEach(ch => { if (ch.t === j) v += w * (ch.wolf ? 4 : -2.2); }); });
+  // 投票反對可信預言家的人 (投給他, 或投給他說是好人的人) 比較可疑
+  (S.voteHist || []).forEach(h => { if (h.voter !== j) return; const c = S.claims.find(x => x.seat === h.t); if (c && claimWeight(c) >= .7) v += 1.2; });
+  if (S.lastVotes) Object.values(S.lastVotes).forEach(t => { if (t === j) v += .15; });
+  if (S.cfg.reveal) { /* 已經公布身分的人不用猜 */ }
+  return v;
+}
+function score(i, j) {   // 電腦 i 覺得 j 像狼的程度
+  const me = P(i);
+  let v = pubScore(j) + me.noise[j];
+  if (me.role === 'seer') { if (j in S.checks) v += S.checks[j] ? 20 : -20; if (S.claims.some(c => c.seat === j)) v += 20; }
+  return v;
+}
+function goodTargets(i) { return alive().filter(j => j !== i); }
+function botNight(i) {
+  const r = P(i).role, al = alive();
+  if (r === 'wolf') {
+    // 有真人狼同伴選了, 跟著選
+    const mate = al.find(k => isWolf(k) && k !== i && S.act[k] && !isBot(k)); if (mate !== undefined) return { k: 'kill', t: S.act[mate].t };
+    const bm = al.find(k => isWolf(k) && k !== i && S.act[k]); if (bm !== undefined && Math.random() < .8) return { k: 'kill', t: S.act[bm].t };
+    const goods = al.filter(k => !isWolf(k));
+    const claimed = goods.filter(k => S.claims.some(c => c.seat === k));
+    const hunterKnown = goods.filter(k => S.cfg.reveal && false);
+    return { k: 'kill', t: claimed.length && Math.random() < .6 ? pick(claimed) : pick(hunterKnown.length ? hunterKnown : goods) };
+  }
+  if (r === 'guard') {
+    const claimed = al.filter(k => S.claims.some(c => c.seat === k) && k !== S.guardLast);
+    const opts = al.filter(k => k !== S.guardLast);
+    return { k: 'guard', t: claimed.length ? pick(claimed) : (Math.random() < .3 ? -1 : pick(opts)) };
+  }
+  if (r === 'seer') {
+    const opts = al.filter(k => k !== i && !(k in S.checks));
+    const list = (opts.length ? opts : al.filter(k => k !== i)).map(k => ({ k, v: pubScore(k) + Math.random() * 2 })).sort((a, b) => b.v - a.v);
+    return { k: 'check', t: list[0].k };
+  }
+  return { k: 'none', t: -1 };
+}
+function botWitch(i) {
+  const n = S.night, out = { k: 'witch', save: false, poison: -1 };
+  if (S.potions.save && n.kill >= 0 && n.kill !== i) {
+    const claimedSeer = S.claims.some(c => c.seat === n.kill);
+    if (S.day === 1 ? Math.random() < .9 : (claimedSeer || Math.random() < .35)) { out.save = true; return out; }
+  }
+  if (S.potions.poison && S.day >= 2) {
+    const cand = alive().filter(k => k !== i).map(k => ({ k, v: score(i, k) })).sort((a, b) => b.v - a.v)[0];
+    if (cand && cand.v > 2.4) out.poison = cand.k;
+  }
+  return out;
+}
+function curVotes(j) { let c = 0; if (S.phase === 'vote') Object.values(S.act).forEach(a => { if (a && a.t === j) c++; }); return c; }
+function botVote(i) {
+  const al = alive().filter(k => k !== i);
+  if (!al.length) return -1;
+  if (isWolf(i)) {
+    // 狼人: 跟著大家懷疑的好人投, 不投同伴
+    const goods = al.filter(k => !isWolf(k)).map(k => ({ k, v: pubScore(k) + P(i).noise[k] + curVotes(k) * 1.2 + (S.claims.some(c => c.seat === k) ? 1.5 : 0) })).sort((a, b) => b.v - a.v);
+    return goods.length ? goods[0].k : -1;
+  }
+  const list = al.map(k => ({ k, v: score(i, k) + curVotes(k) * .4 })).sort((a, b) => b.v - a.v);
+  if (list[0].v < .5 && Math.random() < .15) return -1;
+  return list[0].k;
+}
+function botShoot(i) {
+  const al = alive().filter(k => k !== i);
+  const list = al.map(k => ({ k, v: score(i, k) })).sort((a, b) => b.v - a.v);
+  return list.length && list[0].v > 1 ? list[0].k : (Math.random() < .5 && list.length ? list[0].k : -1);
+}
+function seerText(i, checks) { return `我是預言家。` + checks.map(c => `我查了 ${lab(c.t)}，他是${c.wolf ? '狼人' : '好人'}`).join('；') + '。'; }
+function botSpeech(i, kind) {
+  const p = P(i), r = p.role, al = alive().filter(k => k !== i);
+  const myClaim = S.claims.find(c => c.seat === i);
+  const top = al.map(k => ({ k, v: score(i, k) })).sort((a, b) => b.v - a.v);
+  const sus = top[0] ? top[0].k : -1;
+  const lines = [];
+  // 預言家: 報查驗
+  if (r === 'seer') {
+    const checks = Object.entries(S.checks).map(([t, w]) => ({ t: +t, wolf: w }));
+    const foundWolf = checks.some(c => c.wolf && P(c.t).alive);
+    if (myClaim || kind === 'last' || foundWolf || Math.random() < .7 || S.day >= 2) {
+      if (checks.length) { lines.push(seerText(i, checks)); const w = checks.find(c => c.wolf && P(c.t).alive); if (w) lines.push(`大家今天投 ${no(w.t)}！`); }
+      return lines.join('');
+    }
+  }
+  // 狼人: 有真預言家跳出來時, 可能對跳 (假裝預言家, 說真預言家是狼)
+  if (r === 'wolf' && kind === 'speak') {
+    const realClaim = S.claims.find(c => !isWolf(c.seat) && P(c.seat).alive && c.seat !== i);
+    const wolfClaimed = S.claims.some(c => isWolf(c.seat));
+    if (myClaim) { const t = pick(al.filter(k => !isWolf(k))); if (t !== undefined) return `我是預言家。昨晚查了 ${lab(t)}，他是狼人。` + (realClaim ? `${no(realClaim.seat)} 是假的預言家！` : ''); }
+    if (realClaim && !wolfClaimed && Math.random() < .3) return `我才是預言家！昨晚查了 ${lab(realClaim.seat)}，他是狼人，他在騙大家！`;
+    if (!S.claims.length && S.day === 1 && Math.random() < .12) { const t = pick(al.filter(k => !isWolf(k))); if (t !== undefined) return `我是預言家。昨晚查了 ${lab(t)}，他是狼人。`; }
+  }
+  if (kind === 'last') {
+    if (r === 'hunter') return '我是獵人，剛剛已經開過槍了。大家加油！';
+    if (r === 'wolf') return pick(['我是好人啊，你們投錯了…', '我是平民，狼人還在裡面，大家小心。', `我覺得 ${sus >= 0 ? no(sus) : '某個人'} 才是狼。`]);
+    return `我是好人${r !== 'vill' ? `，我是${ROLES[r].name}` : ''}。我覺得 ${sus >= 0 ? lab(sus) : '某個人'} 最可疑。`;
+  }
+  // 被懷疑的獵人會說出身分
+  if (r === 'hunter' && pubScore(i) > 2 && Math.random() < .7) return `我是獵人，不要投我，投我我會開槍帶走狼人。`;
+  const trust = S.claims.filter(c => claimWeight(c) >= 1 && c.seat !== i && !(r === 'seer'));
+  if (trust.length && Math.random() < .6) {
+    const c = trust[0], w = c.checks.find(ch => ch.wolf && P(ch.t).alive && ch.t !== i);
+    if (w && !(isWolf(i) && isWolf(w.t) && Math.random() < .7)) return `我相信 ${no(c.seat)} 是真的預言家，今天投 ${lab(w.t)}。`;
+    if (w && isWolf(i)) return `${no(c.seat)} 跳預言家，我覺得有點怪，先觀察。`;
+  }
+  if (S.day === 1 && Math.random() < .35) return pick(['我是好人，第一天沒什麼資訊，先聽大家的。', '我是平民，過。', '我先觀察一下，沒有特別懷疑誰。']);
+  if (sus >= 0) {
+    const t = isWolf(i) ? (top.find(x => !isWolf(x.k)) || top[0]).k : sus;
+    return pick([`我覺得 ${lab(t)} 很可疑。`, `${lab(t)} 剛剛講話怪怪的，我投他。`, `我是好人，我懷疑 ${lab(t)}。`, `大家看看 ${no(t)}，我覺得他是狼。`]);
+  }
+  return '我是好人，過。';
+}
+// 看懂發言: "我是預言家", "X 號是狼 / 好人", "我懷疑 X 號"
+function parseSpeech(i, text) {
+  const refs = [];
+  const re = /(\d{1,2})\s*號/g; let m;
+  while ((m = re.exec(text))) { const k = +m[1] - 1; if (P(k)) refs.push({ k, at: m.index }); }
+  S.players.forEach((p, k) => { const at = text.indexOf(p.baseName); if (at >= 0 && k !== i && !refs.some(r => r.k === k)) refs.push({ k, at }); });
+  refs.sort((a, b) => a.at - b.at);
+  const claim = /我是預言家|我才是預言家|我是預言/.test(text);
+  if (claim) {
+    const checks = [];
+    refs.forEach(r => { const seg = text.slice(r.at, r.at + 14); if (/狼|查殺/.test(seg) && !/不是狼/.test(seg)) checks.push({ t: r.k, wolf: true }); else if (/好人|金水|不是狼/.test(seg)) checks.push({ t: r.k, wolf: false }); });
+    let c = S.claims.find(x => x.seat === i); if (!c) { c = { seat: i, checks: [] }; S.claims.push(c); }
+    checks.forEach(ch => { if (!c.checks.some(x => x.t === ch.t)) c.checks.push(ch); });
+  } else {
+    refs.forEach(r => { if (r.k !== i && /狼|可疑|懷疑|怪|投/.test(text)) S.accuse[r.k] += 1; });
+  }
+}
+
+// ---------- 畫面 (和電腦 / 線上) ----------
+function roleTag(i) { const p = P(i); if (!p.role) return ''; const t = ROLES[p.role].team; return `<span class="role ${t}">${ROLES[p.role].name}</span>`; }
+function seeRole(i) { const p = P(i); return i === ME || S.phase === 'over' || (S.cfg.reveal && !p.alive) || (P(ME).role === 'wolf' && p.role === 'wolf'); }
+function pickPrompt() {
+  const me = P(ME); if (!needs(ME) || (S.client && UI.sent === S.tk)) return null;
+  const ph = S.phase, r = me.role;
+  if (ph === 'night') {
+    if (r === 'wolf') return { k: 'kill', title: '🐺 選一個人殺掉', can: j => P(j).alive, btn: '殺他' };
+    if (r === 'guard') return { k: 'guard', title: '🛡️ 選一個人守護（不能和昨晚同一個人）', can: j => P(j).alive && j !== S.guardLast, btn: '守護他', none: '今晚不守' };
+    if (r === 'seer') return { k: 'check', title: '🔮 選一個人查驗', can: j => P(j).alive && j !== ME, btn: '查驗' };
+  }
+  if (ph === 'vote') return { k: 'vote', title: '投票放逐你覺得是狼人的人', can: j => P(j).alive && j !== ME, btn: '投他', none: '棄票' };
+  if (ph === 'hunter') return { k: 'shoot', title: '🏹 你是獵人，選一個人帶走', can: j => P(j).alive && j !== ME, btn: '開槍', none: '不開槍' };
+  if (ph === 'witch' && UI.witchPoison) return { k: 'poison', title: '🧪 選一個人毒死', can: j => P(j).alive && j !== ME, btn: '毒他', none: '取消' };
+  return null;
+}
+function render() {
+  if (S && S.party) return renderParty();
+  if (!S) { $('bar').hidden = true; document.body.classList.remove('day'); if (NET.role) renderLobby(); else renderSetup(); return; }
+  const me = P(ME), R = ROLES[me.role] || { name: '？', ic: '❓', ds: '' }, pp = pickPrompt();
+  const cnt = {}; if (S.phase === 'vote') Object.values(S.act).forEach(a => { if (a && a.t >= 0) cnt[a.t] = (cnt[a.t] || 0) + 1; });
+  const pls = S.players.map((p, i) => {
+    const can = pp && pp.can(i);
+    const talk = (S.phase === 'speak' || S.phase === 'last') && S.actors && S.actors[0] === i;
+    const st = !p.alive ? ({ wolf: '昨晚死亡', poison: '昨晚死亡', vote: '被放逐', shot: '被獵人帶走' }[p.cause] || '出局') : talk ? '發言中…' : S.phase === 'vote' ? (i in S.act ? '已投票' : '思考中…') : p.off ? '離線・電腦代打' : '';
+    return `<div class="pc ${talk ? 'talk' : ''} ${p.alive ? '' : 'dead'} ${can ? 'can' : ''} ${UI.pick === i ? 'pick' : ''} ${me.role === 'wolf' && p.role === 'wolf' && i !== ME ? 'mate' : ''}" ${can ? `data-pick="${i}" role="button" tabindex="0"` : ''}><span class="no">${i + 1}</span><span class="av">${p.av}</span><span class="nm">${esc(p.name)}${i === ME && p.name !== '你' ? '（你）' : ''}</span>${seeRole(i) ? roleTag(i) : ''}<span class="st">${st}</span></div>`;
+  }).join('');
+  let log = '';
+  for (const l of S.log) {
+    if (l.priv !== undefined) { if (l.priv === ME) log += `<div class="ln priv">🔒 ${esc(l.text)}</div>`; }
+    else if (l.night) log += `<div class="rd">🌙 第 ${l.night} 晚</div>`;
+    else if (l.day) log += `<div class="rd">☀️ 第 ${l.day} 天</div>`;
+    else if (l.sys) log += `<div class="ln sys">${esc(l.sys)}</div>`;
+    else log += `<div class="ln"><span class="who">${no(l.who)} ${esc(P(l.who).name)}</span><span class="txt">${esc(l.text)}</span></div>`;
+  }
+  const notes = [];
+  if (me.role === 'witch') notes.push(`解藥：${S.potions.save ? '還有' : '用過了'}　毒藥：${S.potions.poison ? '還有' : '用過了'}`);
+  if (me.role === 'guard' && S.guardLast >= 0) notes.push(`昨晚守了 ${lab(S.guardLast)}，今晚不能再守他`);
+  $('app').innerHTML = `
+    <div class="top"><h1>狼人殺</h1><small>${S.day ? (document.body.classList.contains('day') ? `第 ${S.day} 天` : `第 ${S.day} 晚`) : ''}</small><div class="grow"></div>${S.online ? `<button class="tb" id="chatBtn" type="button">💬${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}</button>` : ''}<button class="tb" id="rulesBtn" type="button">規則</button><button class="tb" id="quitBtn" type="button">${S.online ? '離開' : '結束'}</button></div>
+    <div class="rolec ${UI.hideRole ? 'hide' : ''}"><span class="ic">${R.ic}</span><div><div class="nm">${no(ME)}・你是${R.name}</div><div class="ds">${R.ds}</div></div><button class="tb" id="hideBtn" type="button">${UI.hideRole ? '顯示' : '遮住'}</button></div>
+    ${notes.length ? `<div class="notes">${notes.join('<br>')}</div>` : ''}
+    <div class="pls">${pls}</div>
+    <div class="log">${log}</div>`;
+  $('rulesBtn').onclick = showRules;
+  $('quitBtn').onclick = quit;
+  $('hideBtn').onclick = () => { UI.hideRole = !UI.hideRole; render(); };
+  const cb = $('chatBtn'); if (cb) cb.onclick = () => { NET.chatOpen = true; NET.unread = 0; renderChat(); render(); };
+  document.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { UI.pick = +el.dataset.pick; render(); });
+  renderBar(pp);
+  window.scrollTo(0, document.body.scrollHeight);
+  if (NET.role === 'host') syncSoon();
+}
+function timerHTML() { if (!S.deadline) return ''; const tot = T[S.phase] || 30; return `<div class="timer"><i style="width:${Math.max(0, (S.deadline - now()) / 10 / tot)}%"></i></div>`; }
+setInterval(() => { if (S && !S.party && S.deadline) { const t = document.querySelector('.timer i'); if (t) t.style.width = Math.max(0, (S.deadline - now()) / 10 / (T[S.phase] || 30)) + '%'; } }, 300);
+function renderBar(pp) {
+  const bar = $('bar'), el = $('barIn'); bar.hidden = false;
+  const me = P(ME), sent = S.client && UI.sent === S.tk;
+  if (S.phase === 'over') {
+    const won = (S.winner === 'wolf') === (me.role === 'wolf');
+    el.innerHTML = `<div class="msg">${won ? '🎉 你們贏了！' : '輸了，再來一局吧！'} 你是<b>${ROLES[me.role].name}</b>。</div><div class="row">${S.client ? '<span class="muted small">等房主開下一局…</span>' : `<button class="btn" id="againBtn" type="button">${S.online ? '回房間再開一局' : '再玩一局'}</button>`}<button class="btn alt" id="endBtn" type="button">看所有人的身分</button></div>`;
+    const ag = $('againBtn'); if (ag) ag.onclick = again; $('endBtn').onclick = showEnd; return;
+  }
+  if (S.phase === 'look') {
+    el.innerHTML = `${timerHTML()}<div class="msg">看清楚你的身分，準備好就按「準備好了」。天黑後就開始。</div><div class="row"><button class="btn" id="readyBtn" type="button" ${ME in S.act || sent ? 'disabled' : ''}>${ME in S.act ? '等其他人…' : '準備好了'}</button></div>`;
+    $('readyBtn').onclick = () => send2({ k: 'ready' }); return;
+  }
+  if (pp) {
+    el.innerHTML = `${timerHTML()}<div class="msg">${pp.title}${UI.pick >= 0 ? `：<b>${lab(UI.pick)}</b>？` : '（點上面的人）'}</div>
+      <div class="row"><button class="btn ${pp.k === 'kill' || pp.k === 'shoot' || pp.k === 'poison' ? 'red' : ''}" id="pkBtn" type="button" ${UI.pick >= 0 ? '' : 'disabled'}>${pp.btn}</button>${pp.none ? `<button class="btn alt" id="noneBtn" type="button">${pp.none}</button>` : ''}</div>`;
+    $('pkBtn').onclick = () => { const t = UI.pick; if (t < 0) return; if (pp.k === 'poison') { UI.witchPoison = false; send2({ k: 'witch', save: false, poison: t }); } else send2({ k: pp.k, t }); UI.pick = -1; };
+    const nb = $('noneBtn'); if (nb) nb.onclick = () => { if (pp.k === 'poison') { UI.witchPoison = false; render(); return; } send2({ k: pp.k, t: -1 }); };
+    return;
+  }
+  if (S.phase === 'witch' && needs(ME) && !sent) {
+    const k = S.client ? S.witchKill : S.night.kill;
+    el.innerHTML = `${timerHTML()}<div class="msg">🧪 ${S.potions.save ? (k >= 0 ? `今晚 <b>${lab(k)}</b> 被狼人殺了。` : '今晚沒有人被殺。') : '你的解藥用過了，不知道今晚誰被殺。'}</div>
+      <div class="row">${S.potions.save && k >= 0 && k !== ME ? '<button class="btn" id="saveBtn" type="button">用解藥救他</button>' : ''}${S.potions.poison ? '<button class="btn red" id="poisonBtn" type="button">用毒藥毒人</button>' : ''}<button class="btn alt" id="skipBtn" type="button">什麼都不做</button></div>
+      ${k === ME && S.potions.save ? '<span class="small muted">女巫不能救自己。</span>' : ''}`;
+    const sb = $('saveBtn'); if (sb) sb.onclick = () => send2({ k: 'witch', save: true, poison: -1 });
+    const pb = $('poisonBtn'); if (pb) pb.onclick = () => { UI.witchPoison = true; render(); };
+    $('skipBtn').onclick = () => send2({ k: 'witch', save: false, poison: -1 });
+    return;
+  }
+  if ((S.phase === 'speak' || S.phase === 'last') && needs(ME) && !sent) {
+    const chips = speechChips();
+    el.innerHTML = `${timerHTML()}<div class="msg">${S.phase === 'last' ? '你出局了，留下<b>遺言</b>：' : '輪到你<b>發言</b>了：'}說說你的身分或懷疑誰（可以說謊喔）。</div>
+      <form class="row" id="sayF"><input class="inp" id="sayI" maxlength="120" placeholder="例如：我覺得 3 號很可疑" autocomplete="off"><button class="btn" type="submit">說</button></form>
+      <div class="chips">${chips.map(c => `<button type="button" data-sug="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+    $('sayF').onsubmit = e => { e.preventDefault(); send2({ k: 'say', text: $('sayI').value.trim() || '過。' }); };
+    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; $('sayI').focus(); });
+    return;
+  }
+  let m = '';
+  if (!me.alive) m = '你已經出局了，可以繼續看。';
+  else if (S.phase === 'night') m = me.role === 'wolf' || me.role === 'seer' || me.role === 'guard' ? '你選好了，等天亮…' : '🌙 天黑請閉眼…（等有能力的人行動）';
+  else if (S.phase === 'witch') m = '🌙 女巫行動中…';
+  else if (S.phase === 'speak' || S.phase === 'last') m = `等 <b>${lab(S.actors[0])}</b> ${S.phase === 'last' ? '留遺言' : '發言'}…`;
+  else if (S.phase === 'vote') m = '你投好了，等其他人…';
+  else if (S.phase === 'hunter') m = `等獵人 <b>${lab(S.actors[0])}</b> 決定要不要開槍…`;
+  else m = '…';
+  el.innerHTML = `${timerHTML()}<div class="msg">${m}</div>${S.online && me.alive && S.phase !== 'night' && S.phase !== 'witch' ? '<div class="row"><button class="btn alt" id="talkBtn" type="button">💬 插話聊天</button></div>' : ''}`;
+  const tb = $('talkBtn'); if (tb) tb.onclick = () => { NET.chatOpen = true; renderChat(); };
+}
+function speechChips() {
+  const me = P(ME), out = [];
+  const mine = (S.client ? S.myChecks : Object.entries(S.checks).map(([t, w]) => ({ t: +t, wolf: w }))) || [];
+  if (me.role === 'seer' && mine.length) out.push(`我是預言家。` + mine.map(c => `我查了 ${no(c.t)}，他是${c.wolf ? '狼人' : '好人'}`).join('；') + '。');
+  out.push('我是好人，先聽大家的。');
+  const al = alive().filter(k => k !== ME);
+  if (al.length) out.push(`我覺得 ${no(pick(al))} 很可疑。`);
+  if (S.claims && S.claims.length) out.push(`我相信 ${no(S.claims[0].seat)} 是預言家。`);
+  if (me.role === 'hunter') out.push('我是獵人，投我我會開槍。');
+  return out.slice(0, 4);
+}
+function send2(a) {
+  if (S.client) { UI.sent = S.tk; send(NET.host, { t: 'act', a }); render(); return; }
+  if (!doAct(ME, a)) toast('現在不能這樣做');
+}
+function showEnd() { openSheet(`<h2>所有人的身分</h2><div class="end">${S.players.map((p, i) => `<div><span>${no(i)} ${p.av} ${esc(p.name)}</span><span>${roleTag(i)} ${p.alive ? '存活' : '出局'}</span></div>`).join('')}</div><button class="btn" id="x" type="button">關閉</button>`); }
+function again() {
+  if (S.online) { clearBots(); S = null; NET.conns.forEach(r => r.seat = -1); render(); return; }
+  const seats = S.players.map(p => ({ name: p.baseName, av: p.av, human: p.human })), c = S.cfg; clearBots(); newGame(seats, c);
+}
+function quit() { if (S && S.phase !== 'over' && !confirm(S.online ? '離開房間？' : '結束這一局？')) return; clearBots(); if (S && S.online) return netLeave(); S = null; render(); }
+function openSheet(html) { closeSheet(); const m = document.createElement('div'); m.className = 'screen'; m.id = 'sheet'; m.innerHTML = `<div class="dlg">${html}</div>`; document.body.appendChild(m); m.onclick = e => { if (e.target === m || e.target.id === 'x') closeSheet(); }; return m; }
+function closeSheet() { const m = $('sheet'); if (m) m.remove(); }
+const RULES = `<h2>狼人殺：規則</h2>
+  <details open><summary>陣營和勝負</summary><ul>
+    <li><b>狼人</b>晚上殺人，白天假裝好人。<b>好人</b>要靠發言和投票把狼人全部放逐。</li>
+    <li>好人分成<b>平民</b>（沒有能力）和<b>神職</b>（預言家、女巫、獵人、守衛）。</li>
+    <li><b>好人贏</b>：狼人全部出局。<b>狼人贏</b>（屠邊）：平民全部出局，或神職全部出局；選「屠城」時要殺光所有好人。狼人數量不少於好人時，狼人也直接贏。</li></ul></details>
+  <details open><summary>角色</summary><ul>${Object.values(ROLES).map(r => `<li>${r.ic} <b>${r.name}</b>：${r.ds}</li>`).join('')}
+    <li>守衛守的人如果同一晚又被女巫救（同守同救），他還是會死。</li></ul></details>
+  <details><summary>流程</summary><ul>
+    <li><b>晚上</b>：狼人選一個人殺，守衛守人、預言家查驗，接著女巫知道誰被殺，決定要不要用藥。</li>
+    <li><b>天亮</b>：公布昨晚誰死了（沒人死叫「平安夜」）。第一晚死的人可以留遺言。</li>
+    <li><b>白天</b>：活著的人依序發言，然後投票，票最多的人被放逐並留遺言；平票就沒有人出局。</li>
+    <li>人數配置：6 人 2 狼＋預言家、女巫；7 人加獵人；8～9 人 3 狼；10～11 人加守衛；12 人 4 狼。這個版本沒有警長。</li></ul></details>`;
+function showRules() { openSheet(RULES + '<button class="btn" id="x" type="button">知道了</button>'); }
+
+// ---------- 開始畫面 ----------
+const qs = new URLSearchParams(location.search);
+const cfg = { mode: qs.get('room') ? 'join' : (store.get('ww-mode') || 'party'), n: +(store.get('ww-n') || 9), rule: store.get('ww-rule') || 'side', reveal: store.get('ww-reveal') === '1', voice: store.get('ww-voice') !== '0' };
+function segHTML(k, opts) { return `<div class="seg">${opts.map(([v, l, s]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(cfg[k]) === String(v)}">${l}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`; }
+function renderSetup() {
+  $('bar').hidden = true;
+  const m = cfg.mode, name = cfg.netName ?? store.get('ww-name');
+  const ns = m === 'party' ? [6, 7, 8, 9, 10, 11, 12] : [6, 7, 8, 9, 10, 12];
+  $('app').innerHTML = `<div class="top"><h1>狼人殺</h1><div class="grow"></div><button class="tb" id="rulesBtn" type="button">規則</button></div>
+  <div class="dlg" style="width:100%">
+    <p style="text-align:center">天黑請閉眼。狼人藏在村民裡，每晚殺一個人；好人要在白天投票把狼人找出來。</p>
+    <div class="opt"><small>怎麼玩</small>${segHTML('mode', [['party', '聚會主持', '面對面'], ['cpu', '和電腦玩', '一個人'], ['host', '線上開房', '各用手機'], ['join', '加入房間', '']])}
+      <p class="small">${m === 'party' ? '手機當法官：大家輪流偷看身分，晚上手機會唸「狼人請睜眼」，有能力的人輪流拿手機點選；白天在現場討論，投票結果點在手機上。' : m === 'cpu' ? '你和電腦村民一起玩。電腦會發言、跳預言家、說謊和投票。' : m === 'host' ? '你開一個房間，朋友用自己的手機加入，打字發言、在手機上行動，空位由電腦補。' : '輸入朋友給你的 4 碼房號。'}</p>
+      ${NET.err ? `<p class="err">${esc(NET.err)}</p>` : ''}</div>
+    ${m === 'party' || m === 'cpu' ? `<div class="opt"><small>${m === 'cpu' ? '總人數（含你）' : '人數'}</small>${segHTML('n', ns.map(v => [v, v]))}<div class="cfgline">${setText(defaultSet(cfg.n))}</div></div>` : ''}
+    ${m !== 'join' ? `<div class="opt"><small>狼人怎麼贏</small>${segHTML('rule', [['side', '屠邊', '平民或神職死光'], ['city', '屠城', '好人全部死光']])}</div>
+      <label class="chk"><input type="checkbox" id="revealI" ${cfg.reveal ? 'checked' : ''}> 出局時公布身分（比較簡單，適合新手）</label>` : ''}
+    ${m === 'party' ? `<label class="chk"><input type="checkbox" id="voiceI" ${cfg.voice ? 'checked' : ''}> 手機唸出法官台詞（天黑請閉眼…）</label>` : ''}
+    ${m === 'host' || m === 'join' ? `<div class="opt"><small>你的名字</small><input class="inp" id="nmI" maxlength="8" value="${esc(name)}" placeholder="最多 8 個字"></div>` : ''}
+    ${m === 'join' ? `<div class="opt"><small>房號</small><input class="inp" id="codeI" maxlength="4" value="${esc(cfg.code || qs.get('room') || '')}" placeholder="例如 K7QF" style="text-transform:uppercase;letter-spacing:.3em;font-size:1.3rem;max-width:200px" autocapitalize="characters"></div>` : ''}
+    <button class="btn big" id="goBtn" type="button">${m === 'host' ? '建立房間' : m === 'join' ? '加入房間' : '開始'}</button>
+    ${m === 'host' || m === 'join' ? '<span class="small muted">需要網路。房主的手機負責計算，遊戲中請房主不要關掉這個網頁。</span>' : ''}
+  </div>`;
+  $('rulesBtn').onclick = showRules;
+  const keep = () => { const r = $('revealI'); if (r) cfg.reveal = r.checked; const v = $('voiceI'); if (v) cfg.voice = v.checked; const n = $('nmI'); if (n) cfg.netName = n.value; const k = $('codeI'); if (k) cfg.code = k.value; };
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.k, v = b.dataset.v; cfg[k] = isNaN(+v) ? v : +v; NET.err = ''; renderSetup(); });
+  $('goBtn').onclick = () => {
+    keep(); ['mode', 'n', 'rule'].forEach(k => store.set('ww-' + k, cfg[k])); store.set('ww-reveal', cfg.reveal ? '1' : '0'); store.set('ww-voice', cfg.voice ? '1' : '0');
+    if (m === 'party') return startParty(cfg.n);
+    if (m === 'cpu') { const seats = [{ name: '你', av: '🙂', human: true }, ...shuffle(BOTS.slice()).slice(0, cfg.n - 1).map(b => ({ ...b, human: false }))]; return newGame(seats, { rule: cfg.rule, reveal: cfg.reveal }); }
+    const nm2 = ($('nmI').value || '').trim().slice(0, 8); if (!nm2) { $('nmI').focus(); return; }
+    store.set('ww-name', nm2); cfg.netName = nm2;
+    if (m === 'host') hostRoom(nm2); else { const code = ($('codeI').value || '').trim().toUpperCase(); if (code.length !== 4) { $('codeI').focus(); return; } cfg.code = code; joinRoom(code, nm2); }
+  };
+}
+
+// ---------- 聚會主持模式: 手機當法官 ----------
+function speak(text) { if (!cfg.voice || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g, '')); u.lang = 'zh-TW'; u.rate = .95; speechSynthesis.speak(u); } catch (e) {} }
+function startParty(n) {
+  clearBots();
+  const roles = shuffle(defaultSet(n));
+  S = { party: true, cfg: { rule: cfg.rule, reveal: cfg.reveal }, players: roles.map((r, i) => ({ name: `${i + 1} 號`, role: r, alive: true, cause: '' })), step: 'deal', dealI: 0, showing: false, day: 0, potions: { save: true, poison: true }, guardLast: -1, pick: -1, night: null, events: [], win: '' };
+  render();
+}
+const PS = () => S.players;
+function pAlive() { return PS().map((p, i) => i).filter(i => PS()[i].alive); }
+function roleSeat(r) { return PS().findIndex(p => p.role === r); }
+function partyWin() {
+  const al = pAlive(), w = al.filter(i => PS()[i].role === 'wolf').length, v = al.filter(i => PS()[i].role === 'vill').length, g = al.length - w - v;
+  if (!w) return 'good';
+  if (S.cfg.rule === 'city' ? v + g === 0 : (v === 0 || g === 0)) return 'wolf';
+  if (w >= v + g) return 'wolf';
+  return '';
+}
+// 夜晚的步驟: 角色死了也照唸 (等幾秒自動下一步), 不讓大家知道誰出局
+function nightSteps() {
+  const has = r => roleSeat(r) >= 0;
+  const st = [{ s: 'close' }];
+  if (has('guard')) st.push({ s: 'guard' });
+  st.push({ s: 'wolf' });
+  if (has('witch')) st.push({ s: 'witch' });
+  if (has('seer')) st.push({ s: 'seer' });
+  st.push({ s: 'dawn' });
+  return st;
+}
+let autoT = 0;
+function partyNext() { clearTimeout(autoT); S.pick = -1; S.sub = ''; S.si++; if (S.si >= S.steps.length) return; partyEnter(); }
+function partyEnter() {
+  const st = S.steps[S.si];
+  const say = { close: '天黑請閉眼。', guard: '守衛請睜眼。你要守護誰？', wolf: '狼人請睜眼。你們要殺誰？', witch: '女巫請睜眼。', seer: '預言家請睜眼。你要查驗誰？', dawn: '' }[st.s];
+  if (say) speak(say);
+  const r = { guard: 'guard', wolf: 'wolf', witch: 'witch', seer: 'seer' }[st.s];
+  // 這個角色都死了: 假裝等一下
+  if (r && !PS().some(p => p.role === r && p.alive)) { S.fake = true; render(); autoT = setTimeout(() => { speak({ guard: '守衛請閉眼。', wolf: '狼人請閉眼。', witch: '女巫請閉眼。', seer: '預言家請閉眼。' }[st.s]); S.fake = false; partyNext(); }, 6000 + Math.random() * 3000); return; }
+  if (st.s === 'witch' && !S.potions.save && !S.potions.poison) { S.fake = true; render(); autoT = setTimeout(() => { speak('女巫請閉眼。'); S.fake = false; partyNext(); }, 6000 + Math.random() * 3000); return; }
+  if (st.s === 'dawn') return partyDawn();
+  S.fake = false; render();
+}
+function partyDawn() {
+  const n = S.night, dead = [];
+  if (n.kill >= 0) { const g = n.guard === n.kill, s = n.save; if (!(g ^ s)) dead.push([n.kill, 'wolf']); }
+  if (n.poison >= 0) { const d = dead.find(x => x[0] === n.poison); if (d) d[1] = 'poison'; else dead.push([n.poison, 'poison']); }
+  dead.forEach(([i, c]) => { PS()[i].alive = false; PS()[i].cause = c; });
+  S.dawnDead = shuffle(dead.slice());
+  S.step = 'day'; S.sub = 'dawn';
+  speak('天亮了。' + (dead.length ? `昨晚死掉的是 ${S.dawnDead.map(d => (d[0] + 1) + ' 號').join('、')}。` : '昨晚是平安夜。'));
+  S.win = partyWin();
+  S.hunterQ = dead.filter(([i, c]) => PS()[i].role === 'hunter' && c === 'wolf').map(d => d[0]);
+  document.body.classList.add('day');
+  render();
+}
+function partyStartNight() { S.day++; S.step = 'night'; S.night = { kill: -1, guard: -1, save: false, poison: -1, check: -1 }; S.steps = nightSteps(); S.si = 0; document.body.classList.remove('day'); partyEnter(); }
+function renderParty() {
+  $('bar').hidden = true;
+  const ps = PS();
+  let body = '';
+  const grid = (can, cls = j => '') => `<div class="grid2">${ps.map((p, i) => `<button type="button" data-pp="${i}" class="${p.alive ? '' : 'dead'} ${S.pick === i ? 'on' : ''} ${cls(i)}" ${can(i) ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>`;
+  if (S.step === 'deal') {
+    const i = S.dealI, p = ps[i], R = ROLES[p.role];
+    const mates = p.role === 'wolf' ? ps.map((q, k) => q.role === 'wolf' && k !== i ? k + 1 : 0).filter(Boolean) : [];
+    body = S.showing
+      ? `<div class="bigcard"><div class="who">${i + 1} 號</div><div class="ic">${R.ic}</div><div class="w">${R.name}</div><div class="muted">${R.ds}</div>${mates.length ? `<div>你的狼人同伴：${mates.join('、')} 號</div>` : ''}</div><button class="btn big" id="nextBtn" type="button">記住了，蓋起來</button>`
+      : `<div class="bigcard"><div class="who">請 ${i + 1} 號拿手機</div><div class="muted">其他人不要偷看</div></div><button class="btn big" id="showBtn" type="button">我是 ${i + 1} 號，看身分</button><p class="muted small" style="text-align:center">第 ${i + 1} / ${ps.length} 位・${setText(ps.map(q => q.role))}</p>`;
+  } else if (S.step === 'night') {
+    const st = S.steps[S.si].s;
+    if (S.fake) body = `<div class="bigcard"><div class="ic">🌙</div><div class="who">${{ guard: '守衛', wolf: '狼人', witch: '女巫', seer: '預言家' }[st] || ''}行動中…</div><div class="muted">（請大家繼續閉眼）</div></div>`;
+    else if (st === 'close') body = `<div class="bigcard"><div class="ic">🌙</div><div class="who">第 ${S.day} 晚・天黑請閉眼</div><div class="muted">所有人閉上眼睛。法官（拿手機的人）也可以閉眼，手機會唸台詞；被叫到的角色睜眼拿手機點選。</div></div><button class="btn big" id="goN" type="button">開始</button>`;
+    else if (st === 'guard') body = `<div class="bigcard"><div class="ic">🛡️</div><div class="who">守衛請睜眼，要守護誰？</div><div class="muted">${S.guardLast >= 0 ? `昨晚守了 ${S.guardLast + 1} 號，今晚不能再守他` : '可以守自己'}</div></div>${grid(j => ps[j].alive && j !== S.guardLast)}<div class="row"><button class="btn" id="okN" type="button" ${S.pick >= 0 ? '' : 'disabled'}>守護</button><button class="btn alt" id="noN" type="button">今晚不守</button></div>`;
+    else if (st === 'wolf') body = `<div class="bigcard"><div class="ic">🐺</div><div class="who">狼人請睜眼，要殺誰？</div><div class="muted">狼人們一起決定，點一個人。${S.day === 1 ? '（第一晚請互相看一下誰是同伴）' : ''}</div></div>${grid(j => ps[j].alive)}<button class="btn red" id="okN" type="button" ${S.pick >= 0 ? '' : 'disabled'}>殺他</button>`;
+    else if (st === 'witch') {
+      const k = S.night.kill, wi = roleSeat('witch');
+      if (S.sub === 'poison') body = `<div class="bigcard"><div class="ic">🧪</div><div class="who">要毒誰？</div></div>${grid(j => ps[j].alive && j !== wi)}<div class="row"><button class="btn red" id="okP" type="button" ${S.pick >= 0 ? '' : 'disabled'}>毒他</button><button class="btn alt" id="noP" type="button">不毒了</button></div>`;
+      else body = `<div class="bigcard"><div class="ic">🧪</div><div class="who">女巫請睜眼</div><div>${S.potions.save ? (k >= 0 ? `今晚 <b style="font-size:1.6rem">${k + 1} 號</b> 被殺了` : '今晚沒有人被殺') : '解藥用過了'}</div><div class="muted">解藥：${S.potions.save ? '有' : '沒有'}　毒藥：${S.potions.poison ? '有' : '沒有'}。同一晚只能用一瓶，不能救自己。</div></div>
+        <div class="row">${S.potions.save && k >= 0 && k !== wi ? '<button class="btn" id="saveW" type="button">救他</button>' : ''}${S.potions.poison ? '<button class="btn red" id="poisonW" type="button">用毒藥</button>' : ''}<button class="btn alt" id="skipW" type="button">都不用</button></div>`;
+    } else if (st === 'seer') {
+      if (S.sub === 'result') { const t = S.night.check, w = ps[t].role === 'wolf'; body = `<div class="bigcard"><div class="who">${t + 1} 號是</div><div class="ic">${w ? '👎' : '👍'}</div><div class="w">${w ? '狼人' : '好人'}</div></div><button class="btn big" id="doneS" type="button">知道了，閉眼</button>`; }
+      else body = `<div class="bigcard"><div class="ic">🔮</div><div class="who">預言家請睜眼，要查驗誰？</div></div>${grid(j => ps[j].alive && j !== roleSeat('seer'))}<button class="btn" id="okN" type="button" ${S.pick >= 0 ? '' : 'disabled'}>查驗</button>`;
+    }
+  } else if (S.step === 'day') {
+    if (S.sub === 'dawn') {
+      const d = S.dawnDead;
+      body = `<div class="bigcard"><div class="ic">☀️</div><div class="who">第 ${S.day} 天・天亮了</div><div class="w" style="font-size:1.6rem">${d.length ? `昨晚死掉的是 ${d.map(x => (x[0] + 1) + ' 號').join('、')}` : '平安夜，沒有人死'}</div>${S.cfg.reveal && d.length ? `<div>${d.map(x => `${x[0] + 1} 號是${ROLES[ps[x[0]].role].name}`).join('，')}</div>` : ''}</div>`;
+      if (S.win) body += partyEndHTML();
+      else if (S.hunterQ.length) body += `<button class="btn big red" id="toHunter" type="button">獵人可以開槍</button>`;
+      else body += `<p class="muted" style="text-align:center">${S.day === 1 && d.length ? '昨晚死的人可以留遺言。' : ''}接著大家依序發言，說完後投票。</p><button class="btn big" id="toVote" type="button">發言結束，去投票</button>`;
+    } else if (S.sub === 'hunter') {
+      const h = S.hunterQ[0];
+      body = `<div class="bigcard"><div class="ic">🏹</div><div class="who">${h + 1} 號是獵人，要開槍帶走誰？</div></div>${grid(j => ps[j].alive)}<div class="row"><button class="btn red" id="shootH" type="button" ${S.pick >= 0 ? '' : 'disabled'}>開槍</button><button class="btn alt" id="noH" type="button">不開槍</button></div>`;
+    } else if (S.sub === 'vote') {
+      body = `<h2 style="margin:0;text-align:center">投票：誰被放逐？</h2><p class="muted" style="text-align:center">大家同時指向要放逐的人，點票最多的人。平票就沒人出局。</p>${grid(j => ps[j].alive)}<div class="row"><button class="btn red" id="outV" type="button" ${S.pick >= 0 ? '' : 'disabled'}>放逐</button><button class="btn alt" id="tieV" type="button">平票，沒人出局</button></div>`;
+    } else if (S.sub === 'exiled') {
+      const e = S.exiled;
+      body = `<div class="bigcard"><div class="who">${e + 1} 號被放逐</div>${S.cfg.reveal ? `<div class="w">${ROLES[ps[e].role].name}</div>` : ''}<div class="muted">請留遺言。</div></div>`;
+      if (S.win) body += partyEndHTML();
+      else if (S.hunterQ.length) body += `<button class="btn big red" id="toHunter" type="button">獵人可以開槍</button>`;
+      else body += `<button class="btn big" id="toNight" type="button">進入黑夜</button>`;
+    } else if (S.sub === 'shot') {
+      body = `<div class="bigcard"><div class="who">${S.shotMsg}</div></div>` + (S.win ? partyEndHTML() : `<button class="btn big" id="${S.afterShot}" type="button">${S.afterShot === 'toNight' ? '進入黑夜' : '發言結束，去投票'}</button>`);
+    }
+  }
+  $('app').innerHTML = `<div class="top"><h1>狼人殺</h1><small>聚會主持${S.day ? `・第 ${S.day} ${S.step === 'night' ? '晚' : '天'}` : ''}</small><div class="grow"></div><button class="tb" id="rulesBtn" type="button">規則</button><button class="tb" id="quitBtn" type="button">結束</button></div><div class="party">${body}</div>`;
+  $('rulesBtn').onclick = showRules;
+  $('quitBtn').onclick = () => { if (S.win || confirm('結束這一局？')) { clearTimeout(autoT); S = null; document.body.classList.remove('day'); render(); } };
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+  document.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { S.pick = +b.dataset.pp; render(); });
+  on('showBtn', () => { S.showing = true; render(); });
+  on('nextBtn', () => { S.showing = false; S.dealI++; if (S.dealI >= ps.length) partyStartNight(); else render(); });
+  on('goN', () => partyNext());
+  on('okN', () => {
+    const st = S.steps[S.si].s, t = S.pick;
+    if (st === 'guard') { S.night.guard = t; S.guardLast = t; speak('守衛請閉眼。'); partyNext(); }
+    else if (st === 'wolf') { S.night.kill = t; speak('狼人請閉眼。'); partyNext(); }
+    else if (st === 'seer') { S.night.check = t; S.sub = 'result'; S.pick = -1; render(); }
+  });
+  on('noN', () => { S.night.guard = -1; S.guardLast = -1; speak('守衛請閉眼。'); partyNext(); });
+  on('saveW', () => { S.night.save = true; S.potions.save = false; speak('女巫請閉眼。'); partyNext(); });
+  on('poisonW', () => { S.sub = 'poison'; S.pick = -1; render(); });
+  on('skipW', () => { speak('女巫請閉眼。'); partyNext(); });
+  on('okP', () => { S.night.poison = S.pick; S.potions.poison = false; speak('女巫請閉眼。'); partyNext(); });
+  on('noP', () => { S.sub = ''; render(); });
+  on('doneS', () => { speak('預言家請閉眼。'); partyNext(); });
+  on('toVote', () => { S.sub = 'vote'; S.pick = -1; render(); });
+  on('toHunter', () => { S.afterHunter = S.sub === 'exiled' ? 'toNight' : 'toVote'; S.sub = 'hunter'; S.pick = -1; speak('獵人請開槍。'); render(); });
+  on('shootH', () => { const t = S.pick, h = S.hunterQ.shift(); ps[t].alive = false; ps[t].cause = 'shot'; S.shotMsg = `🏹 ${h + 1} 號開槍帶走了 ${t + 1} 號${S.cfg.reveal ? `（${ROLES[ps[t].role].name}）` : ''}`; S.win = partyWin(); S.afterShot = S.afterHunter; S.sub = 'shot'; render(); });
+  on('noH', () => { const h = S.hunterQ.shift(); S.shotMsg = `${h + 1} 號沒有開槍`; S.afterShot = S.afterHunter; S.sub = 'shot'; render(); });
+  on('outV', () => { const t = S.pick; ps[t].alive = false; ps[t].cause = 'vote'; S.exiled = t; S.win = partyWin(); S.hunterQ = ps[t].role === 'hunter' ? [t] : []; S.sub = 'exiled'; speak(`${t + 1} 號被放逐。`); render(); });
+  on('tieV', () => partyStartNight());
+  on('toNight', () => partyStartNight());
+  on('againP', () => startParty(ps.length));
+  on('setP', () => { S = null; document.body.classList.remove('day'); render(); });
+}
+function partyEndHTML() {
+  const ps = PS();
+  if (!S.spokeEnd) { S.spokeEnd = true; speak(S.win === 'good' ? '好人贏了。' : '狼人贏了。'); }
+  return `<div class="bigcard"><div class="who">${S.win === 'good' ? '🎉 好人贏了！' : '🐺 狼人贏了！'}</div></div><div class="end">${ps.map((p, i) => `<div><span>${i + 1} 號</span><span><span class="role ${ROLES[p.role].team}">${ROLES[p.role].name}</span> ${p.alive ? '存活' : '出局'}</span></div>`).join('')}</div>
+    <div class="row"><button class="btn big" id="againP" type="button">再玩一局</button><button class="btn alt" id="setP" type="button">換設定</button></div>`;
+}
+
+// ---------- 線上 (PeerJS: 房主的瀏覽器跑整局) ----------
+const NET = { role: null, code: '', peer: null, conns: [], host: null, chat: [], unread: 0, chatOpen: false, lobby: null, myName: '', status: '', err: '' };
+const PEER_PREFIX = 'hannibal-werewolf-';
+const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const EMOS = ['😂', '😡', '🤔', '😱', '👍', '🙏', '😏', '🤫', '🐺', '😭', '👀', '🙈'];
+function peerOpts() { const h = qs.get('peerhost'); if (!h) return { debug: 0 }; const [host, port] = h.split(':'); return { host, port: +port, path: '/', secure: false, debug: 0 }; }
+let peerLib = null;
+function loadPeer() {
+  if (window.Peer) return Promise.resolve(window.Peer);
+  if (peerLib) return peerLib;
+  const srcs = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+  peerLib = new Promise((res, rej) => { let i = 0; const next = () => { if (i >= srcs.length) { peerLib = null; rej(new Error('load')); return; } const s = document.createElement('script'); s.src = srcs[i++]; s.onload = () => window.Peer ? res(window.Peer) : next(); s.onerror = () => { s.remove(); next(); }; document.head.appendChild(s); }; next(); });
+  return peerLib;
+}
+function send(c, o) { try { if (c && c.open) c.send(o); } catch (e) {} }
+function bcast(o) { NET.conns.forEach(r => send(r.c, o)); }
+const newCode = () => Array.from({ length: 4 }, () => CODE_CH[rint(CODE_CH.length)]).join('');
+function netReset() { if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} } Object.assign(NET, { role: null, code: '', peer: null, conns: [], host: null, chat: [], unread: 0, chatOpen: false, lobby: null, status: '' }); renderChat(); }
+function netFail(msg) { netReset(); NET.err = msg; clearBots(); S = null; closeSheet(); render(); }
+function netLeave() { if (NET.role === 'host') bcast({ t: 'bye', reason: '房主關閉了房間。' }); const p = NET.peer; NET.peer = null; setTimeout(() => { try { p && p.destroy(); } catch (e) {} }, 300); netReset(); NET.err = ''; clearBots(); S = null; closeSheet(); render(); }
+async function hostRoom(name) {
+  NET.role = 'host'; NET.myName = name; NET.err = ''; NET.status = '正在建立房間…'; NET.lobby = { n: 9, rule: cfg.rule, reveal: cfg.reveal };
+  render();
+  let Peer; try { Peer = await loadPeer(); } catch (e) { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+  if (NET.role !== 'host') return;
+  for (let tries = 0; tries < 6 && !NET.peer; tries++) {
+    const code = newCode();
+    const r = await new Promise(res => { const p = new Peer(PEER_PREFIX + code, peerOpts()); let done = false; p.on('open', () => { done = true; res({ p, code }); }); p.on('error', e => { if (!done) { done = true; try { p.destroy(); } catch (x) {} res({ err: e }); } else if (e && e.type === 'network') sysChat('連線伺服器暫時斷線，已經在房間裡的人不受影響。'); }); setTimeout(() => { if (!done) { done = true; try { p.destroy(); } catch (x) {} res({ err: { type: 'timeout' } }); } }, 15000); });
+    if (NET.role !== 'host') { if (r.p) r.p.destroy(); return; }
+    if (r.p) { NET.peer = r.p; NET.code = r.code; break; }
+    if (r.err && r.err.type !== 'unavailable-id') return netFail('無法建立房間（' + (r.err.type || '網路錯誤') + '），請確認網路後再試一次。');
+  }
+  if (!NET.peer) return netFail('無法建立房間，請再試一次。');
+  NET.peer.on('connection', hostConn);
+  NET.peer.on('disconnected', () => { try { NET.peer && NET.peer.reconnect(); } catch (e) {} });
+  NET.status = ''; sysChat(`房間 ${NET.code} 建好了`); render();
+}
+function hostConn(c) { const rec = { c, name: '', seat: -1, last: now() }; c.on('data', d => { rec.last = now(); hostRecv(rec, d); }); c.on('close', () => hostDrop(rec)); c.on('error', () => hostDrop(rec)); }
+function hostRecv(rec, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello' && !rec.name) {
+    const name = String(d.name || '').trim().slice(0, 8) || '玩家';
+    if (S) {
+      const j = S.players.findIndex((p, k) => k !== ME && p.human && p.baseName === name);
+      const old = NET.conns.find(r => r.seat === j && j >= 0);
+      if (old) { NET.conns.splice(NET.conns.indexOf(old), 1); old.name = ''; try { old.c.close(); } catch (e) {} }
+      if (j < 0) { send(rec.c, { t: 'bye', reason: '這局已經開始了，等下一局再加入吧。（斷線的人用原本的名字可以接回座位）' }); return; }
+      const p = P(j); p.off = false; p.name = p.baseName; rec.name = name; rec.seat = j; NET.conns.push(rec);
+      sysChat(`${name} 重新連線，接回座位`); render(); return;
+    }
+    if (1 + NET.conns.length >= 12) { send(rec.c, { t: 'bye', reason: '房間已滿。' }); return; }
+    let nm2 = name, k = 2; const taken = () => [NET.myName, ...NET.conns.map(r => r.name)];
+    while (taken().includes(nm2)) nm2 = name.slice(0, 6) + k++;
+    rec.name = nm2; NET.conns.push(rec); sysChat(`${nm2} 加入了房間`); render(); return;
+  }
+  if (!rec.name) return;
+  if (d.t === 'pong') return;
+  if (d.t === 'chat') { const text = String(d.text || '').trim().slice(0, 120); if (!text) return; if (S && rec.seat >= 0 && S.phase !== 'over' && (S.phase === 'night' || S.phase === 'witch' || !P(rec.seat).alive)) { send(rec.c, { t: 'toast', m: P(rec.seat).alive ? '晚上不能講話喔' : '出局的人不能講話' }); return; } addChat(rec.name, text); if (S && rec.seat >= 0 && S.phase !== 'over') { log({ who: rec.seat, text: '💬 ' + text }); parseSpeech(rec.seat, text); render(); } return; }
+  if (d.t === 'emo') { if (EMOS.includes(d.e)) addEmo(rec.name, d.e); return; }
+  if (d.t === 'act' && S && rec.seat >= 0) { if (!doAct(rec.seat, d.a)) { send(rec.c, { t: 'nack' }); doSync(); } }
+}
+function hostDrop(rec) {
+  const i = NET.conns.indexOf(rec); if (i < 0) return; NET.conns.splice(i, 1); if (!rec.name) return;
+  const inGame = S && rec.seat >= 0 && S.phase !== 'over';
+  sysChat(`${rec.name} 離線了${inGame ? '，先由電腦代打' : ''}`);
+  if (S && rec.seat >= 0) {
+    const j = rec.seat, p = P(j); p.off = true; p.name = p.baseName + '（離線）';
+    if (needs(j) || (S.phase === 'look' && !(j in S.act))) {
+      const ph = S.phase;
+      const a = ph === 'look' ? { k: 'ready' } : ph === 'night' ? botNight(j) : ph === 'witch' ? botWitch(j) : ph === 'vote' ? { k: 'vote', t: botVote(j) } : ph === 'hunter' ? { k: 'shoot', t: botShoot(j) } : { k: 'say', text: botSpeech(j, ph) };
+      botLater(() => doAct(j, a), 1.5);
+    }
+  }
+  render();
+}
+setInterval(() => {
+  if (NET.role === 'host') { const t = now(); NET.conns.slice().forEach(r => { if (t - r.last > 12000) { try { r.c.close(); } catch (e) {} hostDrop(r); } }); bcast({ t: 'ping' }); }
+  else if (NET.role === 'client' && NET.host && NET.host.open) { if (now() - (NET.hostLast || now()) > 15000) netFail('和房主的連線中斷了。用同一個名字重新加入可以接回座位。'); }
+}, 3000);
+let syncT = null;
+function syncSoon() { if (NET.role !== 'host' || syncT) return; syncT = setTimeout(() => { syncT = null; doSync(); }, 40); }
+function doSync() {
+  if (NET.role !== 'host') return;
+  if (!S) { const L = NET.lobby; bcast({ t: 'lobby', code: NET.code, players: [NET.myName, ...NET.conns.map(r => r.name)], n: lobbyN(), rule: L.rule, reveal: L.reveal }); return; }
+  NET.conns.forEach(r => { if (r.seat >= 0) send(r.c, { t: 'view', v: viewFor(r.seat) }); });
+}
+function viewFor(j) {   // 只給自己能知道的: 自己的身分, 狼人同伴, 自己的私人訊息; 出局公布或結束才給別人的身分
+  const over = S.phase === 'over', me = S.players[j], wolf = me.role === 'wolf';
+  const players = S.players.map((p, i) => ({ name: p.name, baseName: p.baseName, av: p.av, human: p.human, off: p.off, alive: p.alive, cause: p.cause, role: (i === j || over || (S.cfg.reveal && !p.alive) || (wolf && p.role === 'wolf')) ? p.role : '' }));
+  const act = {}; Object.keys(S.act).forEach(k => { act[k] = S.phase === 'vote' || S.phase === 'look' ? 1 : (+k === j ? S.act[k] : 1); });
+  const log = S.log.filter(l => l.priv === undefined || l.priv === j).slice(-160);
+  return { me: j, S: { gid: S.gid, online: true, cfg: S.cfg, players, day: S.day, phase: S.phase, actors: S.actors, act, deadline: S.deadline ? S.deadline - now() : 0, tk: S.tk, log, potions: me.role === 'witch' ? S.potions : {}, guardLast: me.role === 'guard' ? S.guardLast : -1, claims: S.claims.map(c => ({ seat: c.seat })), winner: S.winner, witchKill: me.role === 'witch' && S.phase === 'witch' && S.potions.save ? S.night.kill : -1, myChecks: me.role === 'seer' ? Object.entries(S.checks).map(([t, w]) => ({ t: +t, wolf: w })) : [], isDay: document.body.classList.contains('day') } };
+}
+function lobbyN() { const h = 1 + NET.conns.length; return Math.min(12, Math.max(6, NET.lobby.n, h)); }
+function startOnline() {
+  const n = lobbyN(), L = NET.lobby;
+  const seats = [{ name: NET.myName, av: HUMAN_AV[0], human: true }, ...NET.conns.map((r, i) => ({ name: r.name, av: HUMAN_AV[i + 1], human: true, remote: true }))];
+  NET.conns.forEach((r, i) => r.seat = i + 1);
+  const bots = shuffle(BOTS.slice()); while (seats.length < n) seats.push({ ...bots.pop(), human: false });
+  sysChat(`開始遊戲！${n} 人`);
+  newGame(seats, { rule: L.rule, reveal: L.reveal }, true);
+}
+async function joinRoom(code, name) {
+  NET.role = 'client'; NET.myName = name; NET.code = code; NET.err = ''; NET.status = '正在連線到房間 ' + code + '…'; render();
+  let Peer; try { Peer = await loadPeer(); } catch (e) { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+  if (NET.role !== 'client') return;
+  const p = new Peer(undefined, peerOpts()); NET.peer = p;
+  p.on('error', e => { if (NET.role !== 'client') return; if (e.type === 'peer-unavailable') netFail(`找不到房間 ${code}，請確認房號，或請房主重新開房。`); else if (!NET.host || !NET.host.open) netFail('連線失敗（' + (e.type || '網路錯誤') + '），請再試一次。'); });
+  p.on('open', () => {
+    const c = p.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' }); NET.host = c;
+    c.on('open', () => { NET.hostLast = now(); send(c, { t: 'hello', name }); NET.status = '已連線，等待房主…'; render(); });
+    c.on('data', clientRecv);
+    c.on('close', () => { if (NET.role === 'client') netFail(S && S.phase !== 'over' ? '和房主的連線中斷了。用同一個名字重新加入可以接回座位。' : '房間已經關閉了。'); });
+  });
+  setTimeout(() => { if (NET.role === 'client' && NET.code === code && !NET.lobby && !S) netFail('連線逾時。請確認房號，或請房主重新開房。'); }, 20000);
+}
+function clientRecv(d) {
+  if (!d || typeof d !== 'object') return;
+  NET.hostLast = now();
+  if (d.t === 'ping') { send(NET.host, { t: 'pong' }); return; }
+  if (d.t === 'lobby') { NET.lobby = d; NET.status = ''; if (S) { S = null; closeSheet(); } render(); }
+  else if (d.t === 'view') applyView(d.v);
+  else if (d.t === 'nack') { UI.sent = 0; toast('現在不能這樣做'); render(); }
+  else if (d.t === 'toast') toast(d.m);
+  else if (d.t === 'chat') addChat(d.from, d.text, d.sys);
+  else if (d.t === 'emo') addEmo(d.from, d.e);
+  else if (d.t === 'bye') netFail(d.reason);
+}
+function applyView(v) {
+  const prev = S;
+  S = { ...v.S, client: true, deadline: v.S.deadline ? now() + v.S.deadline : 0 };
+  ME = v.me;
+  document.body.classList.toggle('day', !!v.S.isDay);
+  if (!prev || prev.gid !== S.gid) UI = { pick: -1, hideRole: false };
+  if (prev && (prev.phase !== S.phase || prev.tk !== S.tk)) { UI.pick = -1; UI.witchPoison = false; }
+  render();
+}
+// 加入的人: needs() 用房主給的 actors / act
+function addChat(from, text, sys) { NET.chat.push({ from, text, sys: !!sys }); if (NET.chat.length > 150) NET.chat.shift(); if (NET.role === 'host') bcast({ t: 'chat', from, text, sys: !!sys }); if (!NET.chatOpen && !sys) NET.unread++; renderChat(); if (!S) render(); else { const b = $('chatBtn'); if (b) b.innerHTML = `💬${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}`; } }
+function sysChat(text) { addChat('', text, true); }
+function addEmo(from, e) { if (NET.role === 'host') bcast({ t: 'emo', from, e }); NET.chat.push({ from, text: e, emo: true }); renderChat(); const old = $('bubble'); if (old) old.remove(); const b = document.createElement('div'); b.className = 'bubble'; b.id = 'bubble'; b.innerHTML = `<span class="e">${e}</span>${esc(from)}`; document.body.appendChild(b); setTimeout(() => { if (b.isConnected) b.remove(); }, 2300); }
+function sendChat(text) {
+  text = text.trim().slice(0, 120); if (!text) return;
+  if (NET.role === 'host') {
+    if (S && S.phase !== 'over' && (S.phase === 'night' || S.phase === 'witch' || !P(ME).alive)) { toast(P(ME).alive ? '晚上不能講話喔' : '出局的人不能講話'); return; }
+    addChat(NET.myName, text); if (S && S.phase !== 'over') { log({ who: ME, text: '💬 ' + text }); parseSpeech(ME, text); render(); }
+  } else send(NET.host, { t: 'chat', text });
+}
+function sendEmo(e) { if (NET.role === 'host') addEmo(NET.myName, e); else send(NET.host, { t: 'emo', e }); }
+function renderChat() {
+  let el = $('chat');
+  if (!NET.chatOpen || !NET.role) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.className = 'chat'; el.id = 'chat';
+    el.innerHTML = `<div class="cin"><div class="chd"><b>💬 聊天（白天才能講話）</b><button class="tb" id="chatX" type="button">關閉</button></div><div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="emos">${EMOS.map(e => `<button type="button" data-emo="${e}" aria-label="送出 ${e}">${e}</button>`).join('')}</div>
+      <form id="chatF" class="row"><input class="inp" id="chatI" maxlength="120" placeholder="例如：我懷疑 3 號" autocomplete="off"><button class="btn" type="submit">送出</button></form></div>`;
+    document.body.appendChild(el);
+    $('chatX').onclick = () => { NET.chatOpen = false; renderChat(); };
+    el.onclick = e => { if (e.target === el) { NET.chatOpen = false; renderChat(); } };
+    el.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => sendEmo(b.dataset.emo));
+    $('chatF').onsubmit = ev => { ev.preventDefault(); const i = $('chatI'); sendChat(i.value); i.value = ''; i.focus(); };
+  }
+  const box = $('msgs');
+  box.innerHTML = NET.chat.map(m => m.sys ? `<div class="sys">— ${esc(m.text)} —</div>` : `<div><b>${esc(m.from)}</b>：${m.emo ? `<span style="font-size:1.3rem">${m.text}</span>` : esc(m.text)}</div>`).join('') || '<div class="sys">還沒有訊息</div>';
+  box.scrollTop = box.scrollHeight;
+}
+function renderLobby() {
+  $('bar').hidden = true;
+  const host = NET.role === 'host', L = NET.lobby;
+  let body;
+  if (NET.status || !L || (host && !NET.code)) body = `<p>${esc(NET.status || '連線中…')}</p>`;
+  else {
+    const players = host ? [NET.myName, ...NET.conns.map(r => r.name)] : L.players, n = host ? lobbyN() : L.n;
+    const ns = []; for (let k = Math.max(6, players.length); k <= 12; k++) ns.push(k);
+    body = `<div style="text-align:center"><span class="small muted">房號</span><div class="code">${esc(NET.code)}</div>${host ? '<button class="btn alt" id="share" type="button">分享邀請連結</button>' : ''}</div>
+      <div class="plist">${players.map((p, i) => `<div><span>${HUMAN_AV[i]} ${esc(p)}${p === NET.myName ? '（你）' : ''}</span><small>${i === 0 ? '房主' : '已加入'}</small></div>`).join('')}${n > players.length ? `<div><span class="muted">電腦 × ${n - players.length}</span><small>補空位</small></div>` : ''}</div>
+      <div class="cfgline">${n} 人：${setText(defaultSet(n))}・${L.rule === 'city' ? '屠城' : '屠邊'}・${L.reveal ? '出局公布身分' : '出局不公布身分'}</div>
+      ${host ? `<div class="opt"><small>總人數</small><div class="seg">${ns.map(k => `<button type="button" data-ln="${k}" aria-pressed="${n === k}">${k}</button>`).join('')}</div></div><button class="btn big" id="startOn" type="button">開始遊戲</button>` : '<p class="small">等房主開始…</p>'}`;
+  }
+  $('app').innerHTML = `<div class="top"><h1>狼人殺</h1><small>線上房間</small><div class="grow"></div><button class="tb" id="chatBtn" type="button">💬${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}</button><button class="tb" id="leave" type="button">離開</button></div><div class="dlg" style="width:100%">${body}</div>`;
+  $('chatBtn').onclick = () => { NET.chatOpen = true; NET.unread = 0; renderChat(); render(); };
+  $('leave').onclick = netLeave;
+  document.querySelectorAll('[data-ln]').forEach(b => b.onclick = () => { NET.lobby.n = +b.dataset.ln; render(); });
+  const so = $('startOn'); if (so) so.onclick = startOnline;
+  const sh = $('share'); if (sh) sh.onclick = async () => { const link = location.href.split('?')[0].split('#')[0] + '?room=' + NET.code; const text = `來玩狼人殺！房號 ${NET.code}`; try { if (navigator.share) { await navigator.share({ title: '狼人殺', text, url: link }); return; } } catch (e) { return; } try { await navigator.clipboard.writeText(text + ' ' + link); sh.textContent = '已複製連結'; } catch (e) { sh.textContent = '房號：' + NET.code; } };
+  syncSoon();
+}
+
+window.__ww = { get S() { return S; }, get ME() { return ME; }, get NET() { return NET; }, doAct, send2, newGame, startParty, botNight, botWitch, botVote, botShoot, botSpeech, speed: v => { SPEED = v; }, needs: i => needs(i) };
+render();
+})();
+</script>
+</html>
