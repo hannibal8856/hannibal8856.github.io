@@ -1,0 +1,799 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="遊戲廳">
+<meta name="theme-color" content="#2b2340">
+<script>
+addEventListener('DOMContentLoaded', function () {
+  if (!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  var a = document.createElement('a');
+  a.id = 'hg-home'; a.href = './'; a.textContent = '⌂';
+  a.onclick = function (e) { if (!confirm('回遊戲大廳？這一局的進度會消失。')) e.preventDefault(); }; a.setAttribute('aria-label', '回遊戲大廳');
+  a.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:50%;transform:translateY(-50%);z-index:2147483647;padding:10px 6px 10px 4px;border-radius:0 10px 10px 0;background:rgba(0,0,0,.5);color:#fff;font:600 15px/1 system-ui,-apple-system,sans-serif;text-decoration:none;opacity:.55;-webkit-tap-highlight-color:transparent';
+  document.body.appendChild(a);
+});
+</script>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>誰是臥底</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+/* Layout: a detective's desk at night — players as ID cards on top, your secret word card, the round-by-round description log, and the action bar fixed at the bottom. One deliberate dark-plum theme with a warm spotlight accent. */
+:root {
+  color-scheme: dark;
+  --bg: #1d1730; --bg2: #2b2340; --panel: #352b4f; --panel2: #43375f; --line: #54477a; --ink: #f4efff; --muted: #b3a8cf;
+  --acc: #ffb648; --civ: #5ec58b; --spy: #ff6b6b; --blank: #9fb4ff;
+  --ui: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font-family: var(--ui); color: var(--ink); background: radial-gradient(120% 70% at 50% 0%, #3b2f5c, var(--bg) 70%) fixed; min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+.app { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(12px, env(safe-area-inset-right, 0px)) 190px max(12px, env(safe-area-inset-left, 0px)); }
+.top { display: flex; align-items: center; gap: 6px; }
+.top h1 { margin: 0; font-size: 1.35rem; font-weight: 900; color: var(--acc); letter-spacing: .06em; }
+.top small { color: var(--muted); font-weight: 700; }
+.top .grow { flex: 1; }
+.tb { background: var(--panel); border: 1.5px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: .84rem; font-weight: 700; position: relative; }
+.badge { position: absolute; top: -6px; right: -6px; background: var(--spy); color: #fff; border-radius: 999px; font-size: .7rem; padding: 1px 6px; }
+.muted { color: var(--muted); } .small { font-size: .82rem; }
+
+/* players */
+.pls { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.pc { background: var(--panel); border: 2px solid transparent; border-radius: 12px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .8rem; text-align: center; position: relative; min-width: 0; }
+.pc .av { font-size: 1.5rem; line-height: 1.1; }
+.pc .nm { font-weight: 900; font-size: .88rem; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc .st { color: var(--muted); font-size: .72rem; min-height: 1em; }
+.pc.talk { border-color: var(--acc); box-shadow: 0 0 12px #ffb64866; }
+.pc.dead { opacity: .45; }
+.pc.dead .av { filter: grayscale(1); }
+.pc.pick { border-color: var(--spy); background: #5a2f48; }
+.pc.can { cursor: pointer; }
+.pc .role { font-size: .72rem; font-weight: 900; border-radius: 6px; padding: 0 6px; }
+.role.civ { background: var(--civ); color: #0d2a19; } .role.spy { background: var(--spy); color: #3a0c0c; } .role.blank { background: var(--blank); color: #14204a; }
+.pc .votes { position: absolute; top: -6px; right: -4px; background: var(--spy); color: #fff; border-radius: 999px; font-size: .72rem; font-weight: 900; padding: 1px 7px; }
+
+/* my word */
+.word { background: linear-gradient(135deg, #4a3a72, #35295a); border: 2px solid var(--acc); border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+.word .lab { color: var(--muted); font-size: .82rem; font-weight: 700; }
+.word .w { font-size: 1.7rem; font-weight: 900; letter-spacing: .12em; color: #fff; white-space: nowrap; }
+.word > div:first-child { flex: none; }
+.word .hint { font-size: .78rem; color: var(--muted); line-height: 1.5; flex: 1; min-width: 0; }
+.word button { margin-left: auto; }
+.word.hide .w { filter: blur(10px); }
+
+/* log */
+.log { background: #0003; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.rd { font-size: .76rem; color: var(--acc); font-weight: 900; margin-top: 4px; }
+.ln { display: flex; gap: 8px; align-items: flex-start; font-size: .95rem; line-height: 1.5; }
+.ln .who { font-weight: 900; white-space: nowrap; }
+.ln.sys { color: var(--muted); font-size: .84rem; justify-content: center; text-align: center; }
+.ln.talk .txt { color: #e7dcff; }
+.ln .txt { overflow-wrap: anywhere; }
+
+/* bottom bar */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #150f24f2; border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding: 10px max(12px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)); }
+.bar .in { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 7px; }
+.bar .msg { font-size: .95rem; font-weight: 700; } .bar .msg b { color: var(--acc); }
+.timer { height: 4px; border-radius: 4px; background: #ffffff22; overflow: hidden; } .timer i { display: block; height: 100%; background: var(--acc); transition: width .25s linear; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.inp { font: inherit; font-size: 16px; flex: 1; min-width: 0; padding: 9px 12px; border-radius: 12px; border: 2px solid var(--line); background: #0004; color: var(--ink); }
+.btn { border: 0; background: var(--acc); color: #3a2400; border-radius: 12px; padding: 10px 16px; font-weight: 900; }
+.btn.alt { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn.big { padding: 13px 22px; font-size: 1.05rem; }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chips button { border: 1.5px dashed var(--line); background: #ffffff0d; border-radius: 999px; padding: 4px 10px; font-size: .82rem; color: var(--muted); }
+
+/* screens */
+.screen { position: fixed; inset: 0; z-index: 40; background: #0c0818d9; display: grid; place-items: center; padding: 16px; overflow: auto; }
+.dlg { width: min(460px, 100%); background: var(--bg2); border: 1.5px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; }
+.dlg h2 { margin: 0; text-align: center; font-size: 1.6rem; font-weight: 900; color: var(--acc); letter-spacing: .06em; }
+.dlg p { margin: 0; line-height: 1.65; color: var(--muted); }
+.opt { display: grid; gap: 6px; }
+.opt > small { font-weight: 700; color: var(--muted); letter-spacing: .06em; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.seg button { background: #ffffff0d; border: 2px solid var(--line); border-radius: 12px; padding: 8px 4px; font-weight: 900; display: grid; gap: 2px; justify-items: center; font-size: .9rem; }
+.seg button small { font-weight: 500; font-size: .7rem; color: var(--muted); }
+.seg button[aria-pressed="true"] { border-color: var(--acc); background: #ffb6481f; }
+.chk { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: .9rem; }
+.chk input { width: 18px; height: 18px; accent-color: var(--acc); }
+.err { color: var(--spy); font-weight: 700; }
+details { color: var(--muted); line-height: 1.7; font-size: .9rem; }
+details summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+details ul { margin: 6px 0 0; padding-left: 1.2em; }
+.code { font-size: 2.4rem; letter-spacing: .25em; color: var(--acc); font-weight: 900; text-align: center; }
+.plist { display: grid; gap: 4px; }
+.plist > div { display: flex; justify-content: space-between; background: #ffffff0d; border-radius: 10px; padding: 7px 10px; font-weight: 700; }
+.plist small { color: var(--muted); font-weight: 500; }
+.end { display: grid; gap: 5px; }
+.end > div { display: flex; justify-content: space-between; gap: 8px; background: #ffffff0d; border-radius: 10px; padding: 7px 10px; }
+
+/* party (moderator) mode */
+.party { display: grid; gap: 12px; }
+.bigcard { background: linear-gradient(135deg, #4a3a72, #35295a); border: 2px solid var(--acc); border-radius: 20px; padding: 28px 16px; text-align: center; display: grid; gap: 10px; }
+.bigcard .w { font-size: 2.6rem; font-weight: 900; letter-spacing: .15em; }
+.bigcard .who { font-size: 1.3rem; font-weight: 900; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.grid2 button { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 10px 4px; font-weight: 900; }
+.grid2 button.dead { opacity: .4; text-decoration: line-through; }
+.grid2 button.on { border-color: var(--spy); background: #5a2f48; }
+
+/* chat */
+.chat { position: fixed; inset: 0; z-index: 50; background: #0009; display: flex; align-items: flex-end; justify-content: center; }
+.chat .cin { background: var(--bg2); width: 100%; max-width: 640px; border-radius: 18px 18px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; max-height: 75vh; }
+.chd { display: flex; justify-content: space-between; align-items: center; }
+.msgs { overflow: auto; min-height: 110px; max-height: 40vh; display: flex; flex-direction: column; gap: 4px; font-size: .92rem; }
+.msgs .sys { color: var(--muted); font-size: .8rem; text-align: center; }
+.emos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.emos button { border: 0; background: var(--panel); border-radius: 8px; font-size: 1.3rem; padding: 4px; }
+.bubble { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 60; background: var(--panel2); border: 2px solid var(--acc); border-radius: 999px; padding: 5px 16px 5px 8px; display: flex; gap: 8px; align-items: center; font-weight: 700; }
+.bubble .e { font-size: 1.9rem; }
+#toast { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); z-index: 90; background: #000d; color: #fff; border-radius: 12px; padding: 10px 16px; font-weight: 700; max-width: 86vw; text-align: center; pointer-events: none; }
+</style>
+<body>
+<div class="app" id="app"></div>
+<div class="bar" id="bar" hidden><div class="in" id="barIn"></div></div>
+<div id="toast" hidden></div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rint = n => Math.floor(Math.random() * n);
+const pick = a => a[rint(a.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let toastT = 0;
+function toast(m) { const t = $('#toast'.slice(1)) || $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+
+// ---------- 題庫 ----------
+// 每一行: 詞A|詞B|類別|只有A符合的描述 (/ 分隔)|只有B符合的描述|兩個都符合的描述|A的關鍵字 (, 分隔)|B的關鍵字
+// 電腦用描述來發言; 判斷真人的描述時用關鍵字 (提到哪一邊的特徵比較多).
+const RAW = `
+餃子|湯圓|食物|用麵皮包起來/常常沾醬油吃/可以煎成鍋貼/裡面常有韭菜或高麗菜|用糯米做的/冬至會吃/通常是甜的/一口一顆圓滾滾|放在熱水裡煮/裡面常常有包餡/冷凍庫常常有一包/過節的時候會吃|麵皮,醬油,鍋貼,韭菜,高麗菜,豬肉,水餃,煎,醋|糯米,冬至,甜,圓,芝麻,花生,元宵,紅豆
+牛奶|豆漿|飲料|從乳牛來的/可以做成起司/拿來配麥片/有分全脂和低脂|用黃豆做的/早餐店配燒餅油條/可以做成豆花/有分有糖和無糖|白白的/可以喝冰的或熱的/早餐常常喝/有很多蛋白質|乳牛,牛,起司,麥片,全脂,低脂,乳|黃豆,豆,燒餅,油條,豆花,無糖
+蘋果|水梨|水果|有紅色的也有青的/咬下去脆脆的有香味/常被做成派/一天一顆醫生遠離我|汁很多很甜/皮是淡黃色的/冬天燉冰糖可以止咳/果肉有一點沙沙的|圓圓的/要削皮或洗乾淨吃/長在樹上/可以切片吃|紅,派,醫生,青,香|汁,黃,冰糖,止咳,沙
+貓|狗|動物|會自己舔毛洗澡/喜歡鑽紙箱/叫聲喵喵/上廁所會自己埋起來|會搖尾巴/要每天帶出去散步/叫聲汪汪/會幫忙看家|很多人養在家裡當寵物/有四隻腳/毛茸茸的/要打預防針|喵,紙箱,貓砂,舔毛,抓老鼠|汪,散步,看家,搖尾巴,骨頭,忠心
+眼鏡|隱形眼鏡|物品|掛在鼻子和耳朵上/有鏡框/有時候會起霧/可以戴著睡午覺也不怕|直接戴在眼球上/看不出來有戴/要泡藥水/戴之前要洗手|近視的人會用/可以讓東西看清楚/有度數/要定期檢查|鏡框,鼻子,耳朵,起霧,鏡架|眼球,藥水,日拋,月拋,看不出來
+醫生|護士|職業|會開藥單/要讀很多年的醫學系/幫病人診斷生什麼病/有時候要開刀|會幫忙打針/量血壓/照顧住院的病人/常常要輪夜班|在醫院工作/穿白色的衣服/照顧生病的人/很辛苦|開藥,診斷,開刀,醫學系,看診|打針,血壓,輪班,照顧,護理
+捷運|火車|交通|在城市裡面跑/有些路段在地底下/刷悠遊卡進站/車站很多很近|可以跑很遠到別的縣市/有便當可以買/有對號座/從台北可以坐到高雄|有軌道/有很多節車廂/要在月台等車/上班上學很多人坐|地下,悠遊卡,城市,捷運站,北捷|便當,對號,縣市,台鐵,高雄,長途
+鋼琴|吉他|樂器|有黑白兩種顏色的鍵/很重不能帶著走/用十根手指按/可以放在客廳當擺飾|有六條弦/可以背著走/用手撥/可以邊彈邊唱|要練習很久/可以彈很多種歌/是樂器/會發出好聽的聲音|琴鍵,黑白,客廳,按,鍵盤|弦,撥,背,邊彈邊唱,木頭
+游泳|潛水|運動|在池子裡來回/有自由式和蛙式/比賽用秒數比快慢/要戴泳帽|要背氧氣瓶/可以看珊瑚和魚/要下到很深的地方/要考證照|在水裡面/要穿泳衣/夏天很多人去/不會的人要先學|泳池,自由式,蛙式,泳帽,來回|氧氣,珊瑚,魚,深,證照,海底
+手機|平板|物品|放得進口袋/可以打電話/每個人幾乎都有一支/有時候會震動|螢幕比較大/常常拿來看影片/小朋友拿來玩遊戲/通常不會拿來打電話|有觸控螢幕/要充電/可以上網/可以拍照|口袋,打電話,震動,一支,簡訊|大螢幕,看影片,iPad,大,畫畫
+春節|中秋節|節日|要貼春聯/會領紅包/要吃年夜飯/會放鞭炮|要吃月餅/會烤肉/要看月亮/有嫦娥的故事|一家人團圓/有放假/是傳統節日/會吃很多東西|春聯,紅包,年夜飯,鞭炮,過年,拜年|月餅,烤肉,月亮,嫦娥,柚子
+老虎|獅子|動物|身上有黑色條紋/住在森林裡/額頭上好像有個王字/會游泳|公的有很大的鬃毛/住在草原/被叫做萬獸之王/一群一起生活|是大型的貓科動物/吃肉/很兇猛/動物園看得到|條紋,森林,王字,老虎,虎|鬃毛,草原,萬獸之王,一群,獅
+漢堡|三明治|食物|用圓圓的麵包夾/速食店最常賣/常常配薯條/中間有一片肉排|用方形的吐司夾/常常切成三角形/便利商店有賣/裡面常有蛋和火腿|可以拿在手上吃/麵包中間夾東西/早餐可以吃/有生菜|圓,速食,薯條,肉排,麥當勞|吐司,三角形,便利商店,火腿,方
+冰箱|冷氣|電器|放在廚房/可以放食物/有冷凍庫/打開會有小燈|裝在牆上/夏天一直開/有遙控器/電費很貴|會讓東西變涼/要插電/夏天很重要/會有運轉的聲音|廚房,食物,冷凍,冰塊,保鮮|牆,遙控器,電費,房間,溫度
+筷子|湯匙|物品|兩根一起用/夾菜/有木頭或竹子做的/吃麵很方便|可以舀湯/一根就能用/喝湯吃飯都可以/小朋友比較會用|吃飯的時候用/放在碗旁邊/要洗/每個家都有|兩根,夾,竹,木頭,麵|舀,湯,一根,喝湯,圓
+太陽|月亮|天空|白天才看得到/很熱很亮/不可以直接看/讓植物長大|晚上才出來/有圓有缺/上面有坑洞/有玉兔的故事|在天上/是圓的/會從東邊出來/很亮|白天,熱,曬,光合作用,夏天|晚上,圓缺,坑洞,玉兔,嫦娥
+咖啡|奶茶|飲料|有苦苦的味道/可以提神/用豆子磨的/有美式和拿鐵|裡面常常加珍珠/用紅茶加牛奶/手搖店都有賣/可以選甜度冰塊|有人每天都要喝一杯/喝了會睡不著/可以喝熱的或冰的/大人很愛喝|苦,提神,豆子,美式,拿鐵,磨|珍珠,紅茶,手搖,甜度,冰塊
+警察|消防員|職業|會開罰單/要抓壞人/有警車/在派出所上班|要救火/會爬雲梯/開紅色的車/也會救困在樹上的貓|穿制服/保護大家/打電話就會來/很勇敢|罰單,抓壞人,警車,派出所,手銬|救火,雲梯,紅色,水柱,火災
+西瓜|哈密瓜|水果|外面綠色有條紋/裡面紅紅的有黑籽/夏天最消暑/吃的時候會流很多汁|外皮有網狀的紋路/果肉是橘色的/很香很甜/比較貴常拿來送禮|很大一顆/要切開來吃/夏天很多/甜甜的|條紋,紅,黑籽,消暑,綠|網,橘,香,送禮,貴
+公園|動物園|地方|可以在裡面散步/有溜滑梯和盪鞦韆/不用門票/早上有人去運動|要買門票/可以看長頸鹿和大象/有企鵝館/有人會餵動物|小朋友很喜歡去/假日很多人/可以走很久/有很多樹|散步,溜滑梯,鞦韆,運動,免費|門票,長頸鹿,大象,企鵝,動物
+雨傘|雨衣|物品|要用手撐著/可以收起來/有摺疊的/也可以拿來遮太陽|穿在身上/騎機車的時候用/手可以空出來/有連帽子|下雨天用/防水/出門會帶/會濕濕的|撐,收,摺疊,遮陽,傘|穿,機車,帽子,兩截,騎車
+老師|校長|職業|在教室上課/會改作業/每一班都有/會出考試題目|一間學校只有一個/在朝會上講話/管整間學校/有自己的辦公室|在學校工作/學生都認識/要很有耐心/很照顧學生|上課,作業,考試,教室,黑板|朝會,管,一個,辦公室,升旗
+刷牙|洗臉|日常|要用牙膏/早晚各一次/要刷三分鐘/用的東西要三個月換一次|用洗面乳/要用毛巾擦乾/早上起床最先做/冬天用溫水比較舒服|在浴室做/要用水/每天都要做/在洗手台前面|牙膏,牙刷,牙齒,三分鐘,漱口|洗面乳,毛巾,臉,溫水
+籃球|足球|運動|用手拍球/球框很高/每隊五個人/身高高的人比較吃香|用腳踢球/每隊十一個人/有守門員/世界盃很多人看|是團隊運動/球是圓的/要跑來跑去/要得分|手,球框,五個人,灌籃,投籃|腳,踢,守門員,世界盃,十一
+鉛筆|原子筆|文具|寫錯可以擦掉/要削/筆芯是黑色的/考畫卡要用|寫上去擦不掉/有藍色紅色黑色/按一下筆頭就會出來/裡面有墨水|拿來寫字/放在筆袋裡/學生每天都用/細細長長的|擦掉,削,筆芯,橡皮擦,畫卡|墨水,藍色,按,擦不掉,立可白
+麥當勞|肯德基|餐廳|有大麥克/招牌是黃色的M/有兒童餐玩具/有麥香魚|以炸雞出名/招牌有一個老爺爺/有蛋塔/有上校|是美國來的速食店/有薯條/有得來速/店很多|大麥克,M,麥香魚,麥克雞塊,小丑|炸雞,老爺爺,蛋塔,上校
+電影院|KTV|地方|要安靜不能講話/有很大的螢幕/吃爆米花/要先選位子|要大聲唱歌/在包廂裡/有麥克風/可以點歌|在裡面很暗/要買票或付錢/朋友會一起去/假日很多人|安靜,螢幕,爆米花,選位,電影|唱歌,包廂,麥克風,點歌
+枕頭|棉被|寢具|放在頭下面/有人喜歡抱著睡/有分高低/睡覺前會拍一拍|蓋在身上/冬天要換厚的/要拿出去曬太陽/可以把自己包起來|放在床上/睡覺用/軟軟的/要套上套子|頭,抱,高低,拍|蓋,厚,曬太陽,包起來,暖
+夏天|冬天|季節|很熱要吹冷氣/可以去海邊玩水/有暑假/蚊子很多|很冷要穿外套/會吃火鍋/有寒假/過年在這個季節|一年裡面的一個季節/有放長假/衣服要換/天氣很明顯|熱,冷氣,海邊,暑假,蚊子|冷,外套,火鍋,寒假,過年
+機車|腳踏車|交通|要加油或充電/要戴安全帽/要考駕照/騎很快|要用腳踩/不用加油/可以當運動/騎上坡很累|有兩個輪子/可以騎去上學上班/要停在停車格/會有龍頭|加油,安全帽,駕照,油,引擎|踩,運動,不用油,上坡,鏈條
+螞蟻|蜜蜂|昆蟲|在地上排隊走路/很喜歡吃甜的/住在土裡/力氣很大可以搬很重的東西|會在花上飛來飛去/會做蜂蜜/被叮到會很痛/住在蜂巢|很小/一大群住在一起/有女王/很勤勞|排隊,地上,土,搬,螞蟻|飛,花,蜂蜜,叮,蜂巢
+披薩|蔥油餅|食物|上面有起司會牽絲/切成三角形一片一片/義大利來的/常常叫外送|用麵糰和蔥做的/是台灣的小吃/可以加蛋/夜市常常有|圓圓扁扁的/用麵粉做的/熱熱的最好吃/可以當點心|起司,牽絲,三角形,義大利,外送|蔥,小吃,加蛋,夜市,煎
+圖書館|書店|地方|借書不用錢/要安靜/有還書箱/可以在裡面讀書|要花錢買書/有新書排行榜/也賣文具/可以包書套|有很多書/有書架/可以找想看的書/學生常去|借,免費,安靜,還書,自習|買,排行榜,文具,結帳,書套
+火鍋|燒烤|料理|把料放進熱湯裡煮/冬天最適合/有鴛鴦鍋/最後可以煮麵|把肉放在鐵網上/中秋節很多人吃/要刷烤肉醬/有炭火|很多人圍在一起吃/可以吃很多肉/聚餐常吃/要自己動手|湯,煮,鍋,冬天,鴛鴦|鐵網,中秋,烤肉醬,炭,烤
+鯊魚|海豚|動物|牙齒很多很尖/電影裡很可怕/背上有三角形的鰭/會攻擊人|很聰明/會跳出水面表演/會救人/叫聲像吹口哨|住在海裡/游得很快/身體是灰色的/很大隻|牙齒,可怕,攻擊,兇,大白鯊|聰明,表演,救人,口哨,可愛
+超市|夜市|地方|有推車可以推/東西都有標價/有冷氣/有大減價|晚上才開/有很多小吃攤/可以玩撈金魚/人擠人|可以買很多吃的/假日人很多/可以逛很久/有賣水果|推車,標價,冷氣,結帳,大賣場|晚上,小吃攤,撈金魚,擠,攤販
+`;
+const PAIRS = RAW.trim().split('\n').map((l, i) => {
+  const [a, b, cat, ca, cb, cs, ka, kb] = l.split('|');
+  return { id: i, a, b, cat, clue: { a: ca.split('/'), b: cb.split('/'), s: cs.split('/') }, key: { a: ka.split(','), b: kb.split(',') } };
+});
+const BLANK_CLUES = ['這個東西大家應該都知道', '生活中很常見', '我覺得很多人都喜歡', '小朋友也認識', '跟大家剛剛說的差不多', '看過很多次了', '這個說太多就被猜到了'];
+// 題庫的描述都被用過時, 給真人參考的萬用句
+const EXTRA_CLUES = ['我剛剛說過了，再補充一下：很常見', '大家應該每天都會碰到', '我小時候就認識了', '我家也有', '說太多會被猜到', '我同意上一個人說的', '跟我想的一樣'];
+const BOTS = [{ name: '小明', av: '👦' }, { name: '阿嬤', av: '👵' }, { name: '小美', av: '👧' }, { name: '阿伯', av: '👴' }, { name: '胖虎', av: '🧒' }, { name: '阿姨', av: '👩' }, { name: '大雄', av: '🧑' }, { name: '小狗', av: '🐶' }, { name: '老王', av: '🧔' }, { name: '貓咪', av: '🐱' }, { name: '小玉', av: '👱‍♀️' }];
+const HUMAN_AV = ['🙂', '😎', '🤠', '🥳', '😺', '🦊', '🐼', '🐯', '🐸', '🐵', '🦁', '🐰'];
+const RNAME = { civ: '平民', spy: '臥底', blank: '白板' };
+const DESC_T = 75, VOTE_T = 45, LOOK_T = 25;
+
+// ---------- 遊戲規則 (單機和房主) ----------
+let S = null, ME = 0, UI = { pick: -1, hideWord: false }, SPEED = 1;
+const P = i => S.players[i];
+const alive = () => S.players.map((p, i) => i).filter(i => P(i).alive);
+function setupCounts(n, cfg) {
+  const spies = n >= 9 && cfg.spies === 2 ? 2 : Math.min(cfg.spies, n >= 7 ? 2 : 1);
+  const blank = cfg.blank && n >= 5 ? 1 : 0;
+  return { spies, blank };
+}
+function newGame(seats, cfg, online) {
+  const n = seats.length, { spies, blank } = setupCounts(n, cfg);
+  const pair = pick(PAIRS), flip = Math.random() < .5;
+  const civW = flip ? pair.b : pair.a, spyW = flip ? pair.a : pair.b;
+  const roles = shuffle([...Array(spies).fill('spy'), ...Array(blank).fill('blank'), ...Array(n - spies - blank).fill('civ')]);
+  S = {
+    gid: Math.random(), online: !!online, pairId: pair.id, civSide: flip ? 'b' : 'a', civW, spyW, cfg: { ...cfg, spies, blank },
+    players: seats.map((s, i) => ({ ...s, sharp: .45 + Math.random() * .6, baseName: s.name, role: roles[i], word: roles[i] === 'civ' ? civW : roles[i] === 'spy' ? spyW : '', alive: true, said: [] })),
+    round: 0, phase: 'look', order: [], turn: 0, cands: null, votes: {}, log: [], deadline: 0, tk: 1, ready: {}, result: null, used: [],
+  };
+  S.log.push({ sys: `開局：${n} 人，${spies} 個臥底${blank ? '、1 個白板' : ''}。每個人先看自己的詞，不知道自己是不是臥底喔！` });
+  S.deadline = now() + LOOK_T * 1000;
+  ME = 0; UI = { pick: -1, hideWord: false };
+  botsLook(); render();
+}
+const now = () => Date.now();
+function sideOf(seat) { const r = P(seat).role; return r === 'civ' ? S.civSide : r === 'spy' ? (S.civSide === 'a' ? 'b' : 'a') : ''; }
+function startRound(order) {
+  S.round++;
+  const al = alive();
+  if (order) S.order = order;
+  else { const st = rint(al.length); S.order = al.slice(st).concat(al.slice(0, st)); }
+  S.turn = 0; S.phase = 'describe'; S.votes = {}; S.tk++;
+  S.log.push({ round: S.round, pk: !!order });
+  if (order) S.log.push({ sys: `平手！${order.map(i => P(i).name).join('、')} 再描述一次，然後只投他們。` });
+  nextSpeaker();
+}
+function nextSpeaker() {
+  while (S.turn < S.order.length && !P(S.order[S.turn]).alive) S.turn++;
+  if (S.turn >= S.order.length) return startVote();
+  S.deadline = now() + DESC_T * 1000; S.tk++;
+  const seat = S.order[S.turn];
+  if (isBot(seat)) botLater(() => act(seat, { k: 'say', text: botClue(seat) }), 2.2 + Math.random() * 2.5);
+  render();
+}
+function startVote() {
+  S.phase = 'vote'; S.votes = {}; S.deadline = now() + VOTE_T * 1000; S.tk++;
+  if (!S.cands) S.cands = null;
+  S.log.push({ sys: S.cands ? `只能投 ${S.cands.map(i => P(i).name).join('、')}。` : '描述完了，投票選出你覺得是臥底的人！' });
+  alive().forEach(i => { if (isBot(i)) botLater(() => act(i, { k: 'vote', t: botVote(i) }), 2 + Math.random() * 5); });
+  // 電腦偶爾講一句自己的懷疑
+  alive().filter(isBot).forEach(i => { if (Math.random() < .35) botLater(() => { if (S.phase === 'vote') { const t = botVote(i); if (t >= 0) say(i, pick([`我覺得 ${P(t).name} 的描述怪怪的`, `${P(t).name} 說得好模糊`, `我投 ${P(t).name}`, `${P(t).name} 好像不知道我們在說什麼`])); } }, 1 + Math.random() * 3); });
+  render();
+}
+function legal(seat, a) {
+  if (!S || S.phase === 'over' || !a) return false;
+  const p = P(seat); if (!p) return false;
+  if (a.k === 'ready') return S.phase === 'look' && !S.ready[seat];
+  if (!p.alive) return false;
+  if (a.k === 'say') return S.phase === 'describe' && S.order[S.turn] === seat && typeof a.text === 'string' && a.text.trim().length > 0 && a.text.length <= 40 && !containsWord(p, a.text);
+  if (a.k === 'vote') return S.phase === 'vote' && !(seat in S.votes) && Number.isInteger(a.t) && a.t !== seat && P(a.t) && P(a.t).alive && (!S.cands || S.cands.includes(a.t));
+  return false;
+}
+function containsWord(p, text) { const t = text.replace(/\s/g, ''); return (p.word && t.includes(p.word)) || (p.role !== 'blank' && S && [S.civW, S.spyW].some(w => t.includes(w))); }
+function act(seat, a) {
+  if (!legal(seat, a)) return false;
+  const p = P(seat);
+  if (a.k === 'ready') { S.ready[seat] = true; if (alive().every(i => S.ready[i])) startRound(); else render(); return true; }
+  if (a.k === 'say') {
+    const text = a.text.trim();
+    p.said.push({ round: S.round, text, tag: tagText(text) });
+    S.used.push(text);
+    S.log.push({ who: seat, text });
+    S.turn++; nextSpeaker(); return true;
+  }
+  if (a.k === 'vote') {
+    S.votes[seat] = a.t; render();
+    if (alive().every(i => i in S.votes)) tally();
+    return true;
+  }
+  return false;
+}
+function tally() {
+  const cnt = {}; Object.values(S.votes).forEach(t => { if (t >= 0) cnt[t] = (cnt[t] || 0) + 1; });
+  const mx = Math.max(0, ...Object.values(cnt));
+  const top = Object.keys(cnt).filter(k => cnt[k] === mx).map(Number);
+  S.lastVotes = { ...S.votes }; S.tk++;
+  const detail = Object.keys(cnt).map(k => `${P(+k).name} ${cnt[k]} 票`).join('、') || '沒有人投票';
+  S.log.push({ sys: `投票結果：${detail}` });
+  if (!top.length || (top.length > 1 && S.cands)) { S.log.push({ sys: '還是平手，這一輪沒有人出局。' }); S.cands = null; return afterOut(); }
+  if (top.length > 1) { S.cands = top; return startRound(top); }
+  S.cands = null;
+  const out = top[0], p = P(out); p.alive = false;
+  S.log.push({ sys: `${p.name} 出局了！${S.cfg.reveal ? `他是「${RNAME[p.role]}」${p.word ? '，詞是「' + p.word + '」' : ''}。` : ''}` });
+  afterOut();
+}
+function afterOut() {
+  const al = alive(), civ = al.filter(i => P(i).role === 'civ').length, bad = al.length - civ;
+  if (!bad) return finish('civ');
+  if (bad >= civ || al.length <= 3) return finish('spy');
+  S.phase = 'between'; S.tk++; render();
+  botLater(() => startRound(), 2.2);
+}
+function finish(w) {
+  S.phase = 'over'; S.winner = w; S.tk++;
+  S.log.push({ sys: w === 'civ' ? '🎉 臥底都被找出來了，平民贏了！' : '🕵️ 臥底撐到最後，臥底贏了！' });
+  S.log.push({ sys: `平民的詞是「${S.civW}」，臥底的詞是「${S.spyW}」。` });
+  render();
+}
+// 真人的描述: 看提到哪一邊的關鍵字比較多
+function tagText(text) {
+  const pr = PAIRS[S.pairId], t = text.replace(/\s/g, '');
+  const ha = pr.key.a.filter(k => t.includes(k)).length + pr.clue.a.filter(c => c === text).length * 3;
+  const hb = pr.key.b.filter(k => t.includes(k)).length + pr.clue.b.filter(c => c === text).length * 3;
+  return ha > hb ? 'a' : hb > ha ? 'b' : 's';
+}
+// ---------- 電腦 ----------
+function isBot(i) { const p = P(i); return !p.human || p.off; }
+let botTimers = new Set();
+function botLater(fn, sec) { const gid = S.gid, tk = S.tk; const id = setTimeout(() => { botTimers.delete(id); if (S && S.gid === gid && S.phase !== 'over' && (S.tk === tk || S.phase === 'vote')) fn(); }, sec * 1000 * SPEED); botTimers.add(id); }
+function clearBots() { botTimers.forEach(clearTimeout); botTimers.clear(); }
+function botsLook() { S.players.forEach((p, i) => { if (isBot(i)) botLater(() => act(i, { k: 'ready' }), .6 + Math.random() * 1.2); }); }
+// 電腦猜自己是不是臥底: 別人的描述跟自己的詞對不上的比較多, 就覺得自己是臥底
+function belief(i) {
+  const my = sideOf(i); if (!my) return 1;
+  let same = 0, diff = 0;
+  S.players.forEach((p, k) => { if (k === i) return; p.said.forEach(s => { if (s.tag === my) same++; else if (s.tag !== 's') diff++; }); });
+  return (diff + .5) / (same + diff + 1);
+}
+function botClue(i) {
+  const pr = PAIRS[S.pairId], my = sideOf(i), used = new Set(S.used);
+  const fresh = l => l.filter(c => !used.has(c));
+  let pool;
+  if (!my) pool = fresh(pr.clue.s).length && Math.random() < .6 ? fresh(pr.clue.s) : BLANK_CLUES.filter(c => !used.has(c));
+  else {
+    const spyish = belief(i) > .5;
+    const specific = fresh(pr.clue[my]), shared = fresh(pr.clue.s);
+    if (spyish) pool = shared.length ? shared : [];
+    else if (S.round === 1) pool = Math.random() < .88 && shared.length ? shared : specific;
+    else if (S.round === 2) pool = Math.random() < .6 && shared.length ? shared : specific;
+    else pool = specific.length ? specific : shared;
+  }
+  pool = (pool || []).filter(c => !c.includes(S.civW) && !c.includes(S.spyW));
+  if (!pool.length) {
+    const gen = [`是一種${pr.cat}`, '我覺得大家都知道', '這個我很常看到', '跟生活很有關係', '我上個禮拜才碰到', '很多人都喜歡', '我家附近就有', '小朋友也懂', '我同意前面的人說的', '說太多會被猜到啦', '跟我想的差不多', '我覺得還不錯'];
+    pool = gen.filter(c => !used.has(c));
+    if (!pool.length) pool = gen;
+  }
+  return pick(pool);
+}
+function botVote(i) {
+  const cand = (S.cands || alive()).filter(k => k !== i && P(k).alive);
+  if (!cand.length) return -1;
+  const my = sideOf(i), spyish = !my || belief(i) > .55;
+  // 多數人的那一邊
+  let a = 0, b = 0; S.players.forEach(p => p.said.forEach(s => { if (s.tag === 'a') a++; if (s.tag === 'b') b++; }));
+  const major = spyish ? (my ? (my === 'a' ? 'b' : 'a') : (a >= b ? 'a' : 'b')) : my;
+  const sc = cand.map(k => {
+    let v = Math.random() * 3;
+    P(k).said.forEach(s => { if (s.tag === 's') v += .3; else if (s.tag !== major) v += 1.6 * (P(i).sharp ?? 1); else v -= .5; });
+    if (spyish) v = -v + Math.random();   // 臥底: 投最像平民的人, 混進多數裡
+    return { k, v };
+  });
+  sc.sort((x, y) => y.v - x.v);
+  return sc[0].k;
+}
+// 時間到: 沒有動作的人由電腦代做
+setInterval(() => {
+  if (!S || S.client || S.phase === 'over' || !S.deadline || S.party || now() < S.deadline) return;
+  S.deadline = 0;
+  if (S.phase === 'look') { alive().forEach(i => { if (!S.ready[i]) act(i, { k: 'ready' }); }); }
+  else if (S.phase === 'describe') { const seat = S.order[S.turn]; act(seat, { k: 'say', text: botClue(seat) }); S.log.splice(S.log.length - 1, 0, { sys: `${P(seat).name} 時間到，幫他選了一句。` }); render(); }
+  else if (S.phase === 'vote') { alive().forEach(i => { if (S.phase === 'vote' && !(i in S.votes)) act(i, { k: 'vote', t: -1 }) || (S.votes[i] = -1); }); if (S.phase === 'vote') tally(); }
+}, 500);
+
+// ---------- 畫面 (和電腦 / 線上) ----------
+function sideTag(seat) { const p = P(seat); return p.role ? `<span class="role ${p.role}">${RNAME[p.role]}</span>` : ''; }
+function showRole(seat) { return seat === ME || S.phase === 'over' || (!P(seat).alive && S.cfg.reveal); }
+function myTurnSay() { return S && S.phase === 'describe' && S.order[S.turn] === ME && P(ME).alive && !(S.client && UI.sent === S.tk); }
+function render() {
+  if (S && S.party) return renderParty();
+  if (!S) { $('bar').hidden = true; if (NET.role) renderLobby(); else renderSetup(); return; }
+  const me = P(ME), canVote = S.phase === 'vote' && me.alive && !(ME in S.votes) && !(S.client && UI.sent === S.tk);
+  const cnt = {}; if (S.phase === 'vote' || S.lastVotesShow) Object.values(S.votes).forEach(t => { if (t >= 0) cnt[t] = (cnt[t] || 0) + 1; });
+  const pls = S.players.map((p, i) => {
+    const talk = S.phase === 'describe' && S.order[S.turn] === i;
+    const can = canVote && i !== ME && p.alive && (!S.cands || S.cands.includes(i));
+    const st = !p.alive ? '出局' : S.phase === 'vote' ? (i in S.votes ? '已投票' : '思考中…') : S.phase === 'look' ? (S.ready[i] ? '看好了' : '看詞中…') : talk ? '描述中…' : (p.off ? '離線・電腦代打' : '');
+    return `<div class="pc ${talk ? 'talk' : ''} ${p.alive ? '' : 'dead'} ${can ? 'can' : ''} ${UI.pick === i ? 'pick' : ''}" ${can ? `data-pick="${i}" role="button" tabindex="0"` : ''}><span class="av">${p.av}</span><span class="nm">${esc(p.name)}${i === ME && p.name !== '你' ? '（你）' : ''}</span>${showRole(i) ? sideTag(i) : ''}<span class="st">${st}</span>${S.phase === 'vote' && cnt[i] && (S.cfg.openVote || S.phase === 'over') ? `<span class="votes">${cnt[i]}</span>` : ''}</div>`;
+  }).join('');
+  let log = '';
+  for (const l of S.log) {
+    if (l.round) log += `<div class="rd">第 ${l.round} 輪${l.pk ? '（平手加賽）' : ''}</div>`;
+    else if (l.sys) log += `<div class="ln sys">${esc(l.sys)}</div>`;
+    else if (l.talk) log += `<div class="ln talk"><span class="who">${P(l.talk).av} ${esc(P(l.talk).name)}</span><span class="txt">💬 ${esc(l.text)}</span></div>`;
+    else log += `<div class="ln"><span class="who">${P(l.who).av} ${esc(P(l.who).name)}</span><span class="txt">${esc(l.text)}</span></div>`;
+  }
+  const w = me.role === 'blank' ? '（沒有詞）' : me.word;
+  $('app').innerHTML = `
+    <div class="top"><h1>誰是臥底</h1><small>${S.round ? `第 ${S.round} 輪` : ''}</small><div class="grow"></div>${S.online ? `<button class="tb" id="chatBtn" type="button">💬 聊天${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}</button>` : ''}<button class="tb" id="rulesBtn" type="button">規則</button><button class="tb" id="quitBtn" type="button">${S.online ? '離開' : '結束'}</button></div>
+    <div class="word ${UI.hideWord ? 'hide' : ''}"><div><div class="lab">${me.role === 'blank' ? '你是白板' : '你的詞'}</div><div class="w">${esc(w)}</div></div>
+      <div class="hint">${me.role === 'blank' ? '你沒有拿到詞，聽別人怎麼說，假裝你也知道！' : '你不知道自己是平民還是臥底，<br>聽聽看別人的描述跟你的詞像不像。'}</div>
+      <button class="tb" id="hideBtn" type="button">${UI.hideWord ? '顯示' : '遮住'}</button></div>
+    <div class="pls">${pls}</div>
+    <div class="log" id="log">${log}</div>`;
+  $('rulesBtn').onclick = showRules;
+  $('quitBtn').onclick = quit;
+  $('hideBtn').onclick = () => { UI.hideWord = !UI.hideWord; render(); };
+  const cb = $('chatBtn'); if (cb) cb.onclick = () => { NET.chatOpen = true; NET.unread = 0; renderChat(); render(); };
+  document.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => { UI.pick = +el.dataset.pick; render(); });
+  renderBar(canVote);
+  const lg = $('log'); if (lg) window.scrollTo(0, document.body.scrollHeight);
+  if (NET.role === 'host') syncSoon();
+}
+function timerHTML() { if (!S.deadline) return ''; const tot = S.phase === 'describe' ? DESC_T : S.phase === 'vote' ? VOTE_T : LOOK_T; const left = Math.max(0, (S.deadline - now()) / 1000); return `<div class="timer"><i style="width:${left / tot * 100}%"></i></div>`; }
+function renderBar(canVote) {
+  const bar = $('bar'), el = $('barIn'); bar.hidden = false;
+  const me = P(ME);
+  if (S.phase === 'over') {
+    const mine = me.role === 'civ' ? S.winner === 'civ' : S.winner === 'spy';
+    el.innerHTML = `<div class="msg">${mine ? '🎉 你們贏了！' : '輸了，再來一局吧！'} 你是<b>${RNAME[me.role]}</b>。</div><div class="row">${S.client ? '<span class="muted small">等房主開下一局…</span>' : `<button class="btn" id="againBtn" type="button">${S.online ? '回房間再開一局' : '再玩一局'}</button>`}<button class="btn alt" id="endBtn" type="button">看所有人的身分</button></div>`;
+    const ag = $('againBtn'); if (ag) ag.onclick = again;
+    $('endBtn').onclick = showEnd; return;
+  }
+  if (S.phase === 'look') {
+    el.innerHTML = `${timerHTML()}<div class="msg">記住你的詞，準備好了就按「看好了」。</div><div class="row"><button class="btn" id="readyBtn" type="button" ${S.ready[ME] || (S.client && UI.sent === S.tk) ? 'disabled' : ''}>${S.ready[ME] ? '等其他人…' : '看好了'}</button></div>`;
+    $('readyBtn').onclick = () => send2({ k: 'ready' }); return;
+  }
+  if (!me.alive) { el.innerHTML = `${timerHTML()}<div class="msg">你已經出局了，可以繼續看大家玩。</div>`; return; }
+  if (myTurnSay()) {
+    const pr = PAIRS[S.pairId], my = sideOf(ME), used = new Set(S.used);
+    let sug = shuffle((my ? [...pr.clue[my], ...pr.clue.s] : [...pr.clue.s, ...BLANK_CLUES]).filter(c => !used.has(c))).slice(0, 3);
+    if (sug.length < 2) sug = sug.concat(shuffle(EXTRA_CLUES.filter(c => !used.has(c)))).slice(0, 3);
+    el.innerHTML = `${timerHTML()}<div class="msg">輪到你<b>描述</b>了：用一句話說你的詞，不能直接說出來。</div>
+      <form class="row" id="sayF"><input class="inp" id="sayI" maxlength="40" placeholder="例如：${esc(sug[0] || '生活中很常見')}" autocomplete="off"><button class="btn" type="submit">說</button></form>
+      <div class="chips"><span class="muted small">想不到？</span>${sug.map(c => `<button type="button" data-sug="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+    $('sayF').onsubmit = e => { e.preventDefault(); const t = $('sayI').value.trim(); if (!t) return; if (containsWord(me, t)) { toast('不能直接說出詞喔！'); return; } send2({ k: 'say', text: t }); };
+    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; $('sayI').focus(); });
+    return;
+  }
+  if (canVote) {
+    el.innerHTML = `${timerHTML()}<div class="msg">${UI.pick >= 0 ? `要投 <b>${esc(P(UI.pick).name)}</b> 嗎？` : '點上面的一個人，投給你覺得是臥底的人。'}</div>
+      <div class="row"><button class="btn" id="voteBtn" type="button" ${UI.pick >= 0 ? '' : 'disabled'}>投票</button>${S.online ? '<button class="btn alt" id="talkBtn" type="button">💬 說說看法</button>' : ''}</div>`;
+    $('voteBtn').onclick = () => { if (UI.pick >= 0) { send2({ k: 'vote', t: UI.pick }); UI.pick = -1; } };
+    const tb = $('talkBtn'); if (tb) tb.onclick = () => { NET.chatOpen = true; renderChat(); };
+    return;
+  }
+  const cur = S.phase === 'describe' ? P(S.order[S.turn]) : null;
+  el.innerHTML = `${timerHTML()}<div class="msg">${S.phase === 'describe' ? `等 <b>${esc(cur.name)}</b> 描述…` : S.phase === 'vote' ? '你投好了，等其他人…' : '下一輪快開始了…'}</div>`;
+}
+setInterval(() => { if (S && !S.party && S.deadline) { const t = document.querySelector('.timer i'); if (t) { const tot = S.phase === 'describe' ? DESC_T : S.phase === 'vote' ? VOTE_T : LOOK_T; t.style.width = Math.max(0, (S.deadline - now()) / 1000 / tot * 100) + '%'; } } }, 250);
+function send2(a) {
+  if (S.client) { UI.sent = S.tk; send(NET.host, { t: 'act', a }); render(); return; }
+  if (!act(ME, a)) toast('現在不能這樣做');
+}
+function say(i, text) { S.log.push({ talk: i, text }); render(); }
+function showEnd() {
+  openSheet(`<h2>所有人的身分</h2><p style="text-align:center">平民：「${esc(S.civW)}」　臥底：「${esc(S.spyW)}」</p><div class="end">${S.players.map(p => `<div><span>${p.av} ${esc(p.name)}</span><span><span class="role ${p.role}">${RNAME[p.role]}</span> ${esc(p.word || '—')}</span></div>`).join('')}</div><button class="btn" id="x" type="button">關閉</button>`);
+}
+function again() {
+  if (S.online) { clearBots(); S = null; NET.conns.forEach(r => r.seat = -1); render(); return; }
+  const seats = S.players.map(p => ({ name: p.baseName, av: p.av, human: p.human })); const cfg = S.cfg; clearBots(); newGame(seats, cfg);
+}
+function quit() {
+  if (S && S.phase !== 'over' && !confirm(S.online ? '離開房間？' : '結束這一局？')) return;
+  clearBots();
+  if (S && S.online) return netLeave();
+  S = null; render();
+}
+function openSheet(html) { closeSheet(); const m = document.createElement('div'); m.className = 'screen'; m.id = 'sheet'; m.innerHTML = `<div class="dlg">${html}</div>`; document.body.appendChild(m); m.onclick = e => { if (e.target === m || e.target.id === 'x') closeSheet(); }; return m; }
+function closeSheet() { const m = $('sheet'); if (m) m.remove(); }
+const RULES = `<h2>誰是臥底：規則</h2><details open><summary>基本規則</summary><ul>
+  <li>大部分人是<b>平民</b>，拿到同一個詞；1～2 個<b>臥底</b>拿到一個很像但不一樣的詞（例如「餃子」和「湯圓」）。可以加一個<b>白板</b>，什麼詞都沒有。</li>
+  <li>每個人只看得到自己的詞，<b>不知道自己是平民還是臥底</b>。</li>
+  <li>輪流用一句話描述自己的詞：不能直接說出詞，也不要說謊。說太明白會被臥底猜到，太模糊會被懷疑。</li>
+  <li>一輪描述完，大家投票，票最多的人出局。平手的人再描述一次，只投他們；再平手就沒人出局。</li>
+  <li><b>平民贏</b>：臥底和白板都被投出去。<b>臥底贏</b>：臥底（和白板）的人數跟平民一樣多，或只剩 3 個人時還沒被抓到。</li></ul></details>
+  <details><summary>小技巧</summary><ul><li>先聽別人怎麼說。大家說的跟你的詞對不起來，你可能就是臥底，要趕快改說模糊一點的話。</li><li>白板要從大家的描述猜詞，再假裝自己也知道。</li></ul></details>`;
+function showRules() { openSheet(RULES + '<button class="btn" id="x" type="button">知道了</button>'); }
+
+// ---------- 開始畫面 ----------
+const qs = new URLSearchParams(location.search);
+const cfg = { mode: qs.get('room') ? 'join' : (store.get('uc-mode') || 'party'), n: +(store.get('uc-n') || 6), spies: +(store.get('uc-spies') || 1), blank: store.get('uc-blank') === '1', reveal: store.get('uc-reveal') !== '0', custom: false };
+function segHTML(id, k, opts) { return `<div class="seg" id="${id}">${opts.map(([v, l, s]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(cfg[k]) === String(v)}">${l}${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`; }
+function renderSetup() {
+  $('bar').hidden = true;
+  const m = cfg.mode;
+  const name = cfg.netName ?? store.get('uc-name');
+  $('app').innerHTML = `<div class="top"><h1>誰是臥底</h1><div class="grow"></div><button class="tb" id="rulesBtn" type="button">規則</button></div>
+  <div class="dlg" style="width:100%">
+    <p style="text-align:center">大家拿到一樣的詞，只有臥底的詞不一樣。用一句話描述，投票找出臥底！</p>
+    <div class="opt"><small>怎麼玩</small>${segHTML('optMode', 'mode', [['party', '聚會主持', '大家面對面'], ['cpu', '和電腦玩', '一個人也行'], ['host', '線上開房', '各用手機'], ['join', '加入房間', '']])}
+      <p class="small">${m === 'party' ? '一支手機輪流傳，每個人偷看自己的詞，描述和投票在現場用講的；手機幫忙發詞、排順序、記出局。' : m === 'cpu' ? '你和電腦玩家一起描述、投票。電腦用準備好的句子描述。' : m === 'host' ? '你開一個房間，朋友用自己的手機輸入房號加入，打字描述、在手機上投票，空位由電腦補。' : '輸入朋友給你的 4 碼房號。'}</p>
+      ${NET.err ? `<p class="err">${esc(NET.err)}</p>` : ''}</div>
+    ${m === 'party' || m === 'cpu' ? `<div class="opt"><small>${m === 'cpu' ? '總人數（含你）' : '人數'}</small>${segHTML('optN', 'n', (m === 'cpu' ? [4, 5, 6, 7, 8] : [4, 5, 6, 7, 8, 9, 10, 12]).map(v => [v, v]))}</div>` : ''}
+    ${m !== 'join' ? `<div class="opt"><small>臥底人數</small>${segHTML('optSpies', 'spies', [[1, '1 個'], [2, '2 個', '7 人以上']])}</div>
+      <label class="chk"><input type="checkbox" id="blankI" ${cfg.blank ? 'checked' : ''}> 加一個白板（沒有詞，5 人以上）</label>
+      <label class="chk"><input type="checkbox" id="revealI" ${cfg.reveal ? 'checked' : ''}> 出局時公布他是平民還是臥底</label>` : ''}
+    ${m === 'party' ? `<label class="chk"><input type="checkbox" id="customI" ${cfg.custom ? 'checked' : ''}> 自己出題（主持人輸入兩個詞）</label>
+      <div class="row" id="customBox" ${cfg.custom ? '' : 'hidden'}><input class="inp" id="cw1" maxlength="10" placeholder="平民的詞"><input class="inp" id="cw2" maxlength="10" placeholder="臥底的詞"></div>` : ''}
+    ${m === 'host' || m === 'join' ? `<div class="opt"><small>你的名字</small><input class="inp" id="nmI" maxlength="8" value="${esc(name)}" placeholder="最多 8 個字"></div>` : ''}
+    ${m === 'join' ? `<div class="opt"><small>房號</small><input class="inp" id="codeI" maxlength="4" value="${esc(cfg.code || qs.get('room') || '')}" placeholder="例如 K7QF" style="text-transform:uppercase;letter-spacing:.3em;font-size:1.3rem;max-width:200px" autocapitalize="characters"></div>` : ''}
+    <button class="btn big" id="goBtn" type="button">${m === 'host' ? '建立房間' : m === 'join' ? '加入房間' : '開始'}</button>
+    ${m === 'host' || m === 'join' ? '<span class="small muted">需要網路。房主的手機負責計算，遊戲中請房主不要關掉這個網頁。</span>' : ''}
+  </div>`;
+  $('rulesBtn').onclick = showRules;
+  const keep = () => { const b = $('blankI'); if (b) cfg.blank = b.checked; const r = $('revealI'); if (r) cfg.reveal = r.checked; const c = $('customI'); if (c) cfg.custom = c.checked; const n = $('nmI'); if (n) cfg.netName = n.value; const k = $('codeI'); if (k) cfg.code = k.value; };
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.k, v = b.dataset.v; cfg[k] = isNaN(+v) ? v : +v; NET.err = ''; renderSetup(); });
+  const ci = $('customI'); if (ci) ci.onchange = () => { keep(); renderSetup(); };
+  $('goBtn').onclick = () => {
+    keep();
+    ['mode', 'n', 'spies'].forEach(k => store.set('uc-' + k, cfg[k])); store.set('uc-blank', cfg.blank ? '1' : '0'); store.set('uc-reveal', cfg.reveal ? '1' : '0');
+    if (m === 'party') {
+      let words = null;
+      if (cfg.custom) { const a = $('cw1').value.trim(), b = $('cw2').value.trim(); if (!a || !b || a === b) { toast('請輸入兩個不一樣的詞'); return; } words = [a, b]; }
+      return startParty(cfg.n, words);
+    }
+    if (m === 'cpu') {
+      const seats = [{ name: '你', av: '🙂', human: true }, ...shuffle(BOTS.slice()).slice(0, cfg.n - 1).map(b => ({ ...b, human: false }))];
+      return newGame(seats, { spies: cfg.spies, blank: cfg.blank, reveal: cfg.reveal });
+    }
+    const nm2 = ($('nmI').value || '').trim().slice(0, 8); if (!nm2) { $('nmI').focus(); return; }
+    store.set('uc-name', nm2); cfg.netName = nm2;
+    if (m === 'host') hostRoom(nm2);
+    else { const code = ($('codeI').value || '').trim().toUpperCase(); if (code.length !== 4) { $('codeI').focus(); return; } cfg.code = code; joinRoom(code, nm2); }
+  };
+}
+
+// ---------- 聚會主持模式 (一支手機輪流傳, 現場用講的) ----------
+function startParty(n, words) {
+  clearBots();
+  let civW, spyW;
+  if (words) [civW, spyW] = words;
+  else { const pr = pick(PAIRS); [civW, spyW] = Math.random() < .5 ? [pr.a, pr.b] : [pr.b, pr.a]; }
+  const { spies, blank } = setupCounts(n, cfg);
+  const roles = shuffle([...Array(spies).fill('spy'), ...Array(blank).fill('blank'), ...Array(n - spies - blank).fill('civ')]);
+  S = { party: true, civW, spyW, cfg: { spies, blank, reveal: cfg.reveal }, players: roles.map((r, i) => ({ name: (i + 1) + ' 號', role: r, word: r === 'civ' ? civW : r === 'spy' ? spyW : '', alive: true, seen: false })), step: 'deal', dealI: 0, showing: false, round: 0, pick: -1, log: [] };
+  render();
+}
+function partyAlive() { return S.players.map((p, i) => i).filter(i => S.players[i].alive); }
+function renderParty() {
+  $('bar').hidden = true;
+  const ps = S.players;
+  let body = '';
+  if (S.step === 'deal') {
+    const i = S.dealI, p = ps[i];
+    body = S.showing
+      ? `<div class="bigcard"><div class="who">${esc(p.name)}</div><div class="muted">${p.role === 'blank' ? '你是白板' : '你的詞'}</div><div class="w">${esc(p.role === 'blank' ? '（沒有詞）' : p.word)}</div><div class="muted small">${p.role === 'blank' ? '聽大家怎麼說，假裝你也知道！' : '記住它，不要給別人看！'}</div></div><button class="btn big" id="nextBtn" type="button">記住了，蓋起來</button>`
+      : `<div class="bigcard"><div class="who">請 ${esc(p.name)} 拿手機</div><div class="muted">其他人不要偷看喔</div></div><button class="btn big" id="showBtn" type="button">我是 ${esc(p.name)}，看我的詞</button><p class="muted small" style="text-align:center">第 ${i + 1} / ${ps.length} 位</p>`;
+  } else if (S.step === 'talk') {
+    const al = partyAlive(), st = al[S.start % al.length];
+    const order = al.slice(al.indexOf(st)).concat(al.slice(0, al.indexOf(st)));
+    body = `<div class="bigcard"><div class="muted">第 ${S.round} 輪</div><div class="who">從 ${esc(ps[st].name)} 開始描述</div><div class="muted">順序：${order.map(i => esc(ps[i].name)).join(' → ')}</div></div>
+      <p class="muted" style="text-align:center">每個人用一句話描述自己的詞。都說完後，大家一起指出臥底（舉手或同時指），再把結果點在下面。</p>
+      <button class="btn big" id="toVote" type="button">描述完了，去投票</button>`;
+  } else if (S.step === 'vote') {
+    body = `<h2 style="margin:0;text-align:center">誰被投出去？</h2><p class="muted" style="text-align:center">點票最多的人，再按確定。平手可以讓平手的人再說一次，或按「平手，沒人出局」。</p>
+      <div class="grid2">${ps.map((p, i) => `<button type="button" data-pv="${i}" class="${p.alive ? '' : 'dead'} ${S.pick === i ? 'on' : ''}" ${p.alive ? '' : 'disabled'}>${esc(p.name)}</button>`).join('')}</div>
+      <div class="row"><button class="btn" id="outBtn" type="button" ${S.pick >= 0 ? '' : 'disabled'}>確定出局</button><button class="btn alt" id="tieBtn" type="button">平手，沒人出局</button></div>`;
+  } else if (S.step === 'out') {
+    const p = ps[S.lastOut];
+    body = `<div class="bigcard"><div class="who">${esc(p.name)} 出局</div>${S.cfg.reveal ? `<div class="w" style="font-size:2rem">${RNAME[p.role]}</div>` : '<div class="muted">身分先不公布</div>'}</div>
+      ${S.win ? '' : '<button class="btn big" id="nextRound" type="button">下一輪</button>'}`;
+  }
+  if (S.win) body += `<div class="bigcard"><div class="who">${S.win === 'civ' ? '🎉 平民贏了！' : '🕵️ 臥底贏了！'}</div><div>平民：「${esc(S.civW)}」　臥底：「${esc(S.spyW)}」</div></div>
+    <div class="end">${ps.map(p => `<div><span>${esc(p.name)}</span><span><span class="role ${p.role}">${RNAME[p.role]}</span> ${esc(p.word || '—')}</span></div>`).join('')}</div>
+    <div class="row"><button class="btn big" id="againP" type="button">再玩一局</button><button class="btn alt" id="setP" type="button">換設定</button></div>`;
+  $('app').innerHTML = `<div class="top"><h1>誰是臥底</h1><small>聚會主持</small><div class="grow"></div><button class="tb" id="rulesBtn" type="button">規則</button>${S.step !== 'deal' && !S.win ? '<button class="tb" id="peekBtn" type="button">忘記詞</button>' : ''}<button class="tb" id="quitBtn" type="button">結束</button></div>
+    <div class="party">${body}</div>`;
+  $('rulesBtn').onclick = showRules;
+  $('quitBtn').onclick = () => { if (S.win || confirm('結束這一局？')) { S = null; render(); } };
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+  on('showBtn', () => { S.showing = true; render(); });
+  on('nextBtn', () => { S.showing = false; S.players[S.dealI].seen = true; S.dealI++; if (S.dealI >= ps.length) { S.step = 'talk'; S.round = 1; S.start = rint(ps.length); } render(); });
+  on('toVote', () => { S.step = 'vote'; S.pick = -1; render(); });
+  document.querySelectorAll('[data-pv]').forEach(b => b.onclick = () => { S.pick = +b.dataset.pv; render(); });
+  on('outBtn', () => { const p = ps[S.pick]; p.alive = false; S.lastOut = S.pick; S.step = 'out'; const al = partyAlive(), civ = al.filter(i => ps[i].role === 'civ').length, bad = al.length - civ; if (!bad) S.win = 'civ'; else if (bad >= civ || al.length <= 3) S.win = 'spy'; render(); });
+  on('tieBtn', () => { S.round++; S.start++; S.step = 'talk'; render(); });
+  on('nextRound', () => { S.round++; S.start = rint(ps.length); S.step = 'talk'; render(); });
+  on('againP', () => startParty(ps.length, null));
+  on('setP', () => { S = null; render(); });
+  on('peekBtn', () => {
+    const m = openSheet(`<h2>忘記自己的詞？</h2><p style="text-align:center">點你的號碼（別人先轉過頭）。</p><div class="grid2">${ps.map((p, i) => `<button type="button" data-pk="${i}">${esc(p.name)}</button>`).join('')}</div><div id="pkOut"></div><button class="btn alt" id="x" type="button">關閉</button>`);
+    m.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const p = ps[+b.dataset.pk]; $('pkOut').innerHTML = `<div class="bigcard"><div class="who">${esc(p.name)}</div><div class="w">${esc(p.role === 'blank' ? '（沒有詞）' : p.word)}</div></div>`; });
+  });
+}
+
+// ---------- 線上 (PeerJS: 房主的瀏覽器跑整局) ----------
+const NET = { role: null, code: '', peer: null, conns: [], host: null, chat: [], unread: 0, chatOpen: false, lobby: null, myName: '', status: '', err: '' };
+const PEER_PREFIX = 'hannibal-undercover-';
+const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const EMOS = ['😂', '😡', '🤔', '😱', '👍', '🙏', '😏', '🤫', '🕵️', '😭', '👀', '🙈'];
+function peerOpts() { const h = qs.get('peerhost'); if (!h) return { debug: 0 }; const [host, port] = h.split(':'); return { host, port: +port, path: '/', secure: false, debug: 0 }; }
+let peerLib = null;
+function loadPeer() {
+  if (window.Peer) return Promise.resolve(window.Peer);
+  if (peerLib) return peerLib;
+  const srcs = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+  peerLib = new Promise((res, rej) => { let i = 0; const next = () => { if (i >= srcs.length) { peerLib = null; rej(new Error('load')); return; } const s = document.createElement('script'); s.src = srcs[i++]; s.onload = () => window.Peer ? res(window.Peer) : next(); s.onerror = () => { s.remove(); next(); }; document.head.appendChild(s); }; next(); });
+  return peerLib;
+}
+function send(c, o) { try { if (c && c.open) c.send(o); } catch (e) {} }
+function bcast(o) { NET.conns.forEach(r => send(r.c, o)); }
+const newCode = () => Array.from({ length: 4 }, () => CODE_CH[rint(CODE_CH.length)]).join('');
+function netReset() { if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} } Object.assign(NET, { role: null, code: '', peer: null, conns: [], host: null, chat: [], unread: 0, chatOpen: false, lobby: null, status: '' }); renderChat(); }
+function netFail(msg) { netReset(); NET.err = msg; clearBots(); S = null; closeSheet(); render(); }
+function netLeave() { if (NET.role === 'host') bcast({ t: 'bye', reason: '房主關閉了房間。' }); const p = NET.peer; NET.peer = null; setTimeout(() => { try { p && p.destroy(); } catch (e) {} }, 300); netReset(); NET.err = ''; clearBots(); S = null; closeSheet(); render(); }
+async function hostRoom(name) {
+  NET.role = 'host'; NET.myName = name; NET.err = ''; NET.status = '正在建立房間…'; NET.lobby = { n: 6, spies: cfg.spies, blank: cfg.blank, reveal: cfg.reveal };
+  render();
+  let Peer; try { Peer = await loadPeer(); } catch (e) { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+  if (NET.role !== 'host') return;
+  for (let tries = 0; tries < 6 && !NET.peer; tries++) {
+    const code = newCode();
+    const r = await new Promise(res => { const p = new Peer(PEER_PREFIX + code, peerOpts()); let done = false; p.on('open', () => { done = true; res({ p, code }); }); p.on('error', e => { if (!done) { done = true; try { p.destroy(); } catch (x) {} res({ err: e }); } else if (e && e.type === 'network') sysChat('連線伺服器暫時斷線，已經在房間裡的人不受影響。'); }); setTimeout(() => { if (!done) { done = true; try { p.destroy(); } catch (x) {} res({ err: { type: 'timeout' } }); } }, 15000); });
+    if (NET.role !== 'host') { if (r.p) r.p.destroy(); return; }
+    if (r.p) { NET.peer = r.p; NET.code = r.code; break; }
+    if (r.err && r.err.type !== 'unavailable-id') return netFail('無法建立房間（' + (r.err.type || '網路錯誤') + '），請確認網路後再試一次。');
+  }
+  if (!NET.peer) return netFail('無法建立房間，請再試一次。');
+  NET.peer.on('connection', hostConn);
+  NET.peer.on('disconnected', () => { try { NET.peer && NET.peer.reconnect(); } catch (e) {} });
+  NET.status = ''; sysChat(`房間 ${NET.code} 建好了`); render();
+}
+function hostConn(c) { const rec = { c, name: '', seat: -1, last: now() }; c.on('data', d => { rec.last = now(); hostRecv(rec, d); }); c.on('close', () => hostDrop(rec)); c.on('error', () => hostDrop(rec)); }
+function hostRecv(rec, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello' && !rec.name) {
+    const name = String(d.name || '').trim().slice(0, 8) || '玩家';
+    if (S) {
+      const j = S.players.findIndex((p, k) => k !== ME && p.human && p.baseName === name);
+      const old = NET.conns.find(r => r.seat === j && j >= 0);
+      if (old) { NET.conns.splice(NET.conns.indexOf(old), 1); old.name = ''; try { old.c.close(); } catch (e) {} }
+      if (j < 0) { send(rec.c, { t: 'bye', reason: '這局已經開始了，等下一局再加入吧。（斷線的人用原本的名字可以接回座位）' }); return; }
+      const p = P(j); p.off = false; p.name = p.baseName; rec.name = name; rec.seat = j; NET.conns.push(rec);
+      sysChat(`${name} 重新連線，接回座位`); render(); return;
+    }
+    if (1 + NET.conns.length >= 10) { send(rec.c, { t: 'bye', reason: '房間已滿。' }); return; }
+    let nm2 = name, k = 2; const taken = () => [NET.myName, ...NET.conns.map(r => r.name)];
+    while (taken().includes(nm2)) nm2 = name.slice(0, 6) + k++;
+    rec.name = nm2; NET.conns.push(rec); sysChat(`${nm2} 加入了房間`); render(); return;
+  }
+  if (!rec.name) return;
+  if (d.t === 'pong') return;
+  if (d.t === 'chat') { const text = String(d.text || '').trim().slice(0, 120); if (text) { addChat(rec.name, text); if (S && rec.seat >= 0 && S.phase !== 'over') say(rec.seat, text); } return; }
+  if (d.t === 'emo') { if (EMOS.includes(d.e)) addEmo(rec.name, d.e); return; }
+  if (d.t === 'act' && S && rec.seat >= 0) { if (!act(rec.seat, d.a)) { send(rec.c, { t: 'nack' }); doSync(); } }
+}
+function hostDrop(rec) {
+  const i = NET.conns.indexOf(rec); if (i < 0) return; NET.conns.splice(i, 1); if (!rec.name) return;
+  const inGame = S && rec.seat >= 0 && S.phase !== 'over';
+  sysChat(`${rec.name} 離線了${inGame ? '，先由電腦代打' : ''}`);
+  if (S && rec.seat >= 0) {
+    const p = P(rec.seat); p.off = true; p.name = p.baseName + '（離線）';
+    if (S.phase === 'look' && !S.ready[rec.seat]) act(rec.seat, { k: 'ready' });
+    else if (S.phase === 'describe' && S.order[S.turn] === rec.seat) botLater(() => act(rec.seat, { k: 'say', text: botClue(rec.seat) }), 1.5);
+    else if (S.phase === 'vote' && p.alive && !(rec.seat in S.votes)) botLater(() => act(rec.seat, { k: 'vote', t: botVote(rec.seat) }), 1.5);
+  }
+  render();
+}
+setInterval(() => {
+  if (NET.role === 'host') { const t = now(); NET.conns.slice().forEach(r => { if (t - r.last > 12000) { try { r.c.close(); } catch (e) {} hostDrop(r); } }); bcast({ t: 'ping' }); }
+  else if (NET.role === 'client' && NET.host && NET.host.open) { if (now() - (NET.hostLast || now()) > 15000) netFail('和房主的連線中斷了。用同一個名字重新加入可以接回座位。'); }
+}, 3000);
+let syncT = null;
+function syncSoon() { if (NET.role !== 'host' || syncT) return; syncT = setTimeout(() => { syncT = null; doSync(); }, 40); }
+function doSync() {
+  if (NET.role !== 'host') return;
+  if (!S) { const L = NET.lobby; bcast({ t: 'lobby', code: NET.code, players: [NET.myName, ...NET.conns.map(r => r.name)], n: lobbyN(), spies: L.spies, blank: L.blank, reveal: L.reveal }); return; }
+  NET.conns.forEach(r => { if (r.seat >= 0) send(r.c, { t: 'view', v: viewFor(r.seat) }); });
+}
+function viewFor(j) {   // 只給自己的身分和詞; 出局公布或遊戲結束才給別人的
+  const over = S.phase === 'over';
+  const players = S.players.map((p, i) => { const show = i === j || over || (!p.alive && S.cfg.reveal); return { name: p.name, baseName: p.baseName, av: p.av, human: p.human, off: p.off, alive: p.alive, said: p.said.map(s => ({ round: s.round, text: s.text })), role: show ? p.role : '', word: show ? p.word : '' }; });
+  // 自己是平民或臥底時, 給自己那一邊的提示用 (pairId 和 civSide 不傳)
+  const me = S.players[j], pr = PAIRS[S.pairId], side = sideOf(j);
+  const sug = side ? [...pr.clue[side], ...pr.clue.s] : [...pr.clue.s, ...BLANK_CLUES];
+  return { me: j, S: { gid: S.gid, online: true, players, round: S.round, phase: S.phase, order: S.order, turn: S.turn, cands: S.cands, votes: S.votes, log: S.log.slice(-120), deadline: S.deadline ? S.deadline - now() : 0, tk: S.tk, ready: S.ready, used: S.used, cfg: S.cfg, winner: S.winner, civW: over ? S.civW : '', spyW: over ? S.spyW : '', sug, myRole: me.role } };
+}
+function lobbyN() { const h = 1 + NET.conns.length; return Math.min(10, Math.max(4, NET.lobby.n, h)); }
+function startOnline() {
+  const n = lobbyN(), L = NET.lobby;
+  const seats = [{ name: NET.myName, av: HUMAN_AV[0], human: true }, ...NET.conns.map((r, i) => ({ name: r.name, av: HUMAN_AV[i + 1], human: true, remote: true }))];
+  NET.conns.forEach((r, i) => r.seat = i + 1);
+  const bots = shuffle(BOTS.slice()); while (seats.length < n) seats.push({ ...bots.pop(), human: false });
+  sysChat(`開始遊戲！${n} 人`);
+  newGame(seats, { spies: L.spies, blank: L.blank, reveal: L.reveal }, true);
+}
+async function joinRoom(code, name) {
+  NET.role = 'client'; NET.myName = name; NET.code = code; NET.err = ''; NET.status = '正在連線到房間 ' + code + '…'; render();
+  let Peer; try { Peer = await loadPeer(); } catch (e) { return netFail('連線元件載入失敗，請確認網路後再試一次。'); }
+  if (NET.role !== 'client') return;
+  const p = new Peer(undefined, peerOpts()); NET.peer = p;
+  p.on('error', e => { if (NET.role !== 'client') return; if (e.type === 'peer-unavailable') netFail(`找不到房間 ${code}，請確認房號，或請房主重新開房。`); else if (!NET.host || !NET.host.open) netFail('連線失敗（' + (e.type || '網路錯誤') + '），請再試一次。'); });
+  p.on('open', () => {
+    const c = p.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' }); NET.host = c;
+    c.on('open', () => { NET.hostLast = now(); send(c, { t: 'hello', name }); NET.status = '已連線，等待房主…'; render(); });
+    c.on('data', clientRecv);
+    c.on('close', () => { if (NET.role === 'client') netFail(S && S.phase !== 'over' ? '和房主的連線中斷了。用同一個名字重新加入可以接回座位。' : '房間已經關閉了。'); });
+  });
+  setTimeout(() => { if (NET.role === 'client' && NET.code === code && !NET.lobby && !S) netFail('連線逾時。請確認房號，或請房主重新開房。'); }, 20000);
+}
+function clientRecv(d) {
+  if (!d || typeof d !== 'object') return;
+  NET.hostLast = now();
+  if (d.t === 'ping') { send(NET.host, { t: 'pong' }); return; }
+  if (d.t === 'lobby') { NET.lobby = d; NET.status = ''; if (S) { S = null; closeSheet(); } render(); }
+  else if (d.t === 'view') applyView(d.v);
+  else if (d.t === 'nack') { UI.sent = 0; toast('現在不能這樣做'); render(); }
+  else if (d.t === 'chat') addChat(d.from, d.text, d.sys);
+  else if (d.t === 'emo') addEmo(d.from, d.e);
+  else if (d.t === 'bye') netFail(d.reason);
+}
+function applyView(v) {
+  const prev = S;
+  S = { ...v.S, client: true, deadline: v.S.deadline ? now() + v.S.deadline : 0 };
+  ME = v.me;
+  S.players[ME].role = v.S.myRole;
+  if (!prev || prev.gid !== S.gid) UI = { pick: -1, hideWord: false };
+  if (prev && prev.phase !== S.phase) UI.pick = -1;
+  render();
+}
+// 線上時電腦用的提示和判斷要用 PAIRS; 加入的人沒有 pairId, 所以提示改用房主給的 sug
+const _renderBar = renderBar;
+renderBar = function (canVote) {
+  if (S && S.client && myTurnSay()) {
+    const el = $('barIn'); $('bar').hidden = false;
+    const used = new Set(S.used), me = P(ME);
+    let sug = shuffle(S.sug.filter(c => !used.has(c))).slice(0, 3);
+    if (sug.length < 2) sug = sug.concat(shuffle(EXTRA_CLUES.filter(c => !used.has(c)))).slice(0, 3);
+    el.innerHTML = `${timerHTML()}<div class="msg">輪到你<b>描述</b>了：用一句話說你的詞，不能直接說出來。</div>
+      <form class="row" id="sayF"><input class="inp" id="sayI" maxlength="40" placeholder="例如：${esc(sug[0] || '生活中很常見')}" autocomplete="off"><button class="btn" type="submit">說</button></form>
+      <div class="chips"><span class="muted small">想不到？</span>${sug.map(c => `<button type="button" data-sug="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+    $('sayF').onsubmit = e => { e.preventDefault(); const t = $('sayI').value.trim(); if (!t) return; if (me.word && t.replace(/\s/g, '').includes(me.word)) { toast('不能直接說出詞喔！'); return; } send2({ k: 'say', text: t }); };
+    document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('sayI').value = b.dataset.sug; $('sayI').focus(); });
+    return;
+  }
+  _renderBar(canVote);
+};
+// ----- 聊天 -----
+function addChat(from, text, sys) { NET.chat.push({ from, text, sys: !!sys }); if (NET.chat.length > 150) NET.chat.shift(); if (NET.role === 'host') bcast({ t: 'chat', from, text, sys: !!sys }); if (!NET.chatOpen && !sys) NET.unread++; renderChat(); if (!S) render(); else { const b = $('chatBtn'); if (b) b.innerHTML = `💬 聊天${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}`; } }
+function sysChat(text) { addChat('', text, true); }
+function addEmo(from, e) { if (NET.role === 'host') bcast({ t: 'emo', from, e }); NET.chat.push({ from, text: e, emo: true }); renderChat(); const old = $('bubble'); if (old) old.remove(); const b = document.createElement('div'); b.className = 'bubble'; b.id = 'bubble'; b.innerHTML = `<span class="e">${e}</span>${esc(from)}`; document.body.appendChild(b); setTimeout(() => { if (b.isConnected) b.remove(); }, 2300); }
+function sendChat(text) { text = text.trim().slice(0, 120); if (!text) return; if (NET.role === 'host') { addChat(NET.myName, text); if (S && S.phase !== 'over') say(ME, text); } else send(NET.host, { t: 'chat', text }); }
+function sendEmo(e) { if (NET.role === 'host') addEmo(NET.myName, e); else send(NET.host, { t: 'emo', e }); }
+function renderChat() {
+  let el = $('chat');
+  if (!NET.chatOpen || !NET.role) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.className = 'chat'; el.id = 'chat';
+    el.innerHTML = `<div class="cin"><div class="chd"><b>💬 聊天</b><button class="tb" id="chatX" type="button">關閉</button></div><div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="emos">${EMOS.map(e => `<button type="button" data-emo="${e}" aria-label="送出 ${e}">${e}</button>`).join('')}</div>
+      <form id="chatF" class="row"><input class="inp" id="chatI" maxlength="120" placeholder="說說你懷疑誰…" autocomplete="off"><button class="btn" type="submit">送出</button></form></div>`;
+    document.body.appendChild(el);
+    $('chatX').onclick = () => { NET.chatOpen = false; renderChat(); };
+    el.onclick = e => { if (e.target === el) { NET.chatOpen = false; renderChat(); } };
+    el.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => sendEmo(b.dataset.emo));
+    $('chatF').onsubmit = ev => { ev.preventDefault(); const i = $('chatI'); sendChat(i.value); i.value = ''; i.focus(); };
+  }
+  const box = $('msgs');
+  box.innerHTML = NET.chat.map(m => m.sys ? `<div class="sys">— ${esc(m.text)} —</div>` : `<div><b>${esc(m.from)}</b>：${m.emo ? `<span style="font-size:1.3rem">${m.text}</span>` : esc(m.text)}</div>`).join('') || '<div class="sys">還沒有訊息</div>';
+  box.scrollTop = box.scrollHeight;
+}
+function renderLobby() {
+  $('bar').hidden = true;
+  const host = NET.role === 'host', L = NET.lobby;
+  let body;
+  if (NET.status || !L || (host && !NET.code)) body = `<p>${esc(NET.status || '連線中…')}</p>`;
+  else {
+    const players = host ? [NET.myName, ...NET.conns.map(r => r.name)] : L.players, n = host ? lobbyN() : L.n;
+    const ns = []; for (let k = Math.max(4, players.length); k <= 10; k++) ns.push(k);
+    body = `<div style="text-align:center"><span class="small muted">房號</span><div class="code">${esc(NET.code)}</div>${host ? '<button class="btn alt" id="share" type="button">分享邀請連結</button>' : ''}</div>
+      <div class="plist">${players.map((p, i) => `<div><span>${HUMAN_AV[i]} ${esc(p)}${p === NET.myName ? '（你）' : ''}</span><small>${i === 0 ? '房主' : '已加入'}</small></div>`).join('')}${n > players.length ? `<div><span class="muted">電腦 × ${n - players.length}</span><small>補空位</small></div>` : ''}</div>
+      ${host ? `<div class="opt"><small>總人數</small><div class="seg">${ns.map(k => `<button type="button" data-ln="${k}" aria-pressed="${n === k}">${k}</button>`).join('')}</div></div>
+        <p class="small">${L.spies} 個臥底${L.blank ? '、1 個白板' : ''}・${L.reveal ? '出局公布身分' : '出局不公布身分'}（在開始畫面設定）</p>
+        <button class="btn big" id="startOn" type="button">開始遊戲</button>` : `<p class="small">共 ${n} 人・${L.spies} 個臥底${L.blank ? '、1 個白板' : ''}。等房主開始…</p>`}`;
+  }
+  $('app').innerHTML = `<div class="top"><h1>誰是臥底</h1><small>線上房間</small><div class="grow"></div><button class="tb" id="chatBtn" type="button">💬 聊天${NET.unread ? `<span class="badge">${NET.unread}</span>` : ''}</button><button class="tb" id="leave" type="button">離開</button></div><div class="dlg" style="width:100%">${body}</div>`;
+  $('chatBtn').onclick = () => { NET.chatOpen = true; NET.unread = 0; renderChat(); render(); };
+  $('leave').onclick = netLeave;
+  document.querySelectorAll('[data-ln]').forEach(b => b.onclick = () => { NET.lobby.n = +b.dataset.ln; render(); });
+  const so = $('startOn'); if (so) so.onclick = startOnline;
+  const sh = $('share'); if (sh) sh.onclick = async () => { const link = location.href.split('?')[0].split('#')[0] + '?room=' + NET.code; const text = `來玩誰是臥底！房號 ${NET.code}`; try { if (navigator.share) { await navigator.share({ title: '誰是臥底', text, url: link }); return; } } catch (e) { return; } try { await navigator.clipboard.writeText(text + ' ' + link); sh.textContent = '已複製連結'; } catch (e) { sh.textContent = '房號：' + NET.code; } };
+  syncSoon();
+}
+
+window.__uc = { get S() { return S; }, get ME() { return ME; }, get NET() { return NET; }, PAIRS, act, send2, botClue, botVote, newGame, startParty, speed: v => { SPEED = v; } };
+render();
+})();
+</script>
+</html>
