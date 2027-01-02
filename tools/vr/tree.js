@@ -69,11 +69,11 @@ export function tree(){reseed(77);const g=new THREE.Group(),IM=(geo,m,n)=>{const
   for(let i=0;i<NB;i++){const s=SP[i],w=lip(s.h,s.a),h=cl(w.h,-.2,HT+.5),q=surf(h,w.a,prof(h)*(s.r/prof(s.h)),ro);
    // 眼睛附近的枝葉讓開
    const f=wrap(w.a-PI/2),e=Math.min(Math.hypot((f*prof(h)+1.75),(h-HE)),Math.hypot((f*prof(h)-1.75),(h-HE)));const sh=Math.abs(f)<1.3?mix(1,ss(.6,2.3,e),Z.eyeIn):1;
-   const c=Math.cos(w.a),sn=Math.sin(w.a);let dy=s.t+(Z.legs?.55*(1-ss(0,3,s.h)):0),tx=s.s;const nr=Math.abs(f)<1.7?1-ss(1,2.2,w.d):0;if(nr>0){const l=Math.hypot(w.u,w.v)||1;dy+=nr*1.0*w.v/l;tx+=-nr*1.0*w.u/l*-1}
+   const c=Math.cos(w.a),sn=Math.sin(w.a);let dy=s.t+(.55*cl(Z.lift/4)*(1-ss(0,3,s.h))),tx=s.s;const nr=Math.abs(f)<1.7?1-ss(1,2.2,w.d):0;if(nr>0){const l=Math.hypot(w.u,w.v)||1;dy+=nr*1.0*w.v/l;tx+=-nr*1.0*w.u/l*-1}
    const wb=.06*Math.sin(t*1.7+i*.7)*Z.stand;const d=V(c-sn*(tx+wb),dy,sn+c*(tx+wb));if(nr>0){d.x+=nr*w.u/ (Math.hypot(w.u,w.v)||1)*.5}d.normalize().applyQuaternion(q);q1.setFromUnitVectors(YU,d);const S_=s.l*mix(.25,1,sh)*(1-.35*nr);m4.compose(ro,q1,sc.set(S_,S_*(1-.2*Z.scr),S_));sI.setMatrixAt(i,m4);sI.setColorAt(i,s.c)}
   sI.instanceMatrix.needsUpdate=sI.instanceColor.needsUpdate=true;
   const put=(h,a,k)=>{const w=lip(h,a);const q=surf(w.h,w.a,prof(w.h)+k,ro);return q};
-  for(const b of balls){put(b.h,b.a,.75);b.o.position.copy(ro);b.o.position.y-=b.r;b.o.rotation.z=.08*Math.sin(t*2.2+b.h)*(1+Z.stand)}
+  for(const b of balls){b.o.visible=b!==Z.hide;put(b.h,b.a,.75);b.o.position.copy(ro);b.o.position.y-=b.r;b.o.rotation.z=.08*Math.sin(t*2.2+b.h)*(1+Z.stand)}
   TS.forEach((s,i)=>{put(s.h,s.a,.95);q1.set(Math.sin(i*3.1),Math.cos(i*1.7),Math.sin(i*5.3),Math.cos(i*2.9)).normalize();m4.compose(ro,q1,sc.set(s.s,s.s,s.s));tI.setMatrixAt(i,m4);tI.setColorAt(i,s.c)});tI.instanceMatrix.needsUpdate=tI.instanceColor.needsUpdate=true;
   LT.forEach((s,i)=>{put(s.h,s.a,.85);m4.makeTranslation(ro.x,ro.y,ro.z);const z=.9+.35*Math.min(Z.glow,2)/2;m4.scale(sc.set(z,z,z));lI.setMatrixAt(i,m4);lI.setColorAt(i,s.c.clone().multiplyScalar((Z.glow>1.2?1:.45+.55*Math.sin(t*2.4+s.p)**2)*2.2*Z.glow))});lI.instanceMatrix.needsUpdate=lI.instanceColor.needsUpdate=true;
   // 嘴裡的小燈
@@ -81,7 +81,7 @@ export function tree(){reseed(77);const g=new THREE.Group(),IM=(geo,m,n)=>{const
   tongue.visible=Z.mo>.6;if(tongue.visible){const p=tg.attributes.position,a=V(),b=V(),sd=V(1,0,0).applyQuaternion(at(Z.mh,O).q);mouthAt(0,-.55,prof(Z.mh)*.5,a);mouthAt(0,-.80,-.6-Z.tong*.9,b);const dn=V(0,-1,0).applyQuaternion(O.q);for(let j=0;j<=TL;j++)for(let i=0;i<=TW;i++){const k=1-j/TL,s=i/TW*2-1,w=Z.mw*.55*Math.sqrt(Math.max(0,1-Math.max(0,(k-.55)/.45)**2))*(.8+.2*k)+.02;ro.copy(a).lerp(b,Math.min(k*1.25,1)).addScaledVector(sd,s*w).addScaledVector(dn,-.35*s*s+.1+Z.tong*2.4*Math.max(0,k-.72)/.28-.45*Math.sin(k*PI));p.setXYZ(j*(TW+1)+i,ro.x,ro.y,ro.z)}p.needsUpdate=true;tg.computeVertexNormals()}
   // 眼睛
   EY.forEach((E,i)=>{const s=i?1:-1,h=HE,r=prof(h);const q=surf(h,PI/2-s*1.75/r,r+.35,ro);E.o.position.copy(ro);E.o.quaternion.copy(q);const sz=i?1.28:1.38;E.o.scale.setScalar(sz);E.un.gz.value.set(...Z.gaze);E.un.pu.value=Z.pupil;E.un.hl.value=Z.hl||0;const op=Z.open[i];E.up.rotation.set(mix(.02,-1.25,op),0,-s*(Z.brow[1]||0)*.5*(1-.0));E.dn.rotation.set(mix(.02,1.2,cl(op-Z.sq)),0,0)});
-  bI.visible=Z.eyeIn>.5&&!Z.noBrow;for(let i=0;i<22;i++){const s=i<11?-1:1,k=(i%11)/10*2-1,h=HE+1.95+Z.brow[0]+s*k*Z.brow[1]*-.9*1+.28*(1-k*k),u=s*1.75+k*1.15;surf(h,PI/2-u/prof(HE),prof(HE)+1.25,ro);q1.set(Math.sin(i*3.1),Math.cos(i*1.7),Math.sin(i*5.3),Math.cos(i*2.9)).normalize();const z=1.0*(1-.35*k*k);m4.compose(ro,q1,sc.set(z,z,z));bI.setMatrixAt(i,m4);bI.setColorAt(i,C(RD[i%3]))}bI.instanceMatrix.needsUpdate=bI.instanceColor.needsUpdate=true;
+  bI.visible=Z.eyeIn>.5&&!Z.noBrow;for(let i=0;i<22;i++){const s=i<11?-1:1,k=(i%11)/10*2-1,h=HE+1.95+Z.brow[0]+s*k*Z.brow[1]*-.9*1+.28*(1-k*k),u=s*1.75+k*1.15;surf(h,PI/2-u/prof(HE),prof(HE)+1.25,ro);q1.set(Math.sin(i*3.1),Math.cos(i*1.7),Math.sin(i*5.3),Math.cos(i*2.9)).normalize();const z=Math.max(.001,Z.browK??1)*(1-.35*k*k);m4.compose(ro,q1,sc.set(z,z,z));bI.setMatrixAt(i,m4);bI.setColorAt(i,C(RD[i%3]))}bI.instanceMatrix.needsUpdate=bI.instanceColor.needsUpdate=true;
   cream.visible=cream2.visible=Z.cream>0;if(Z.cream){mouthAt(.80,.62,-1.3,ro);cream.position.copy(ro);cream.scale.setScalar(.95);mouthAt(-.50,-1.12,-1.35,ro);cream2.position.copy(ro);cream2.scale.setScalar(.72);cream2.rotation.z=.5}
   const q=at(HT,O);star.position.copy(q.p).add(V(0,2.1,0).applyQuaternion(q.q));star.quaternion.copy(q.q);star.userData.m.emissiveIntensity=.25*Z.glow;
   // 手腳
@@ -90,4 +90,4 @@ export function tree(){reseed(77);const g=new THREE.Group(),IM=(geo,m,n)=>{const
   sB.count=Math.max(B.n,1);sB.visible=B.n>0;sB.instanceMatrix.needsUpdate=sB.instanceColor.needsUpdate=true};
  // 嘴中央與嘴內方向 (相對樹的原點)
  const mouth=()=>{mouthAt(0,0,0,ro);return{p:ro.clone(),q:at(Z.mh,O).q.clone()}};
- return{g,pose,mouth}}
+ return{g,pose,mouth,balls,ballGeo:bg,gold:mB.gold}}
